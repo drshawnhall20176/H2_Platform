@@ -93,6 +93,9 @@ def warm_page(page, url: str, done, wait_s: int = 100):
     return None
 
 
+LOOP_EVERY = 480            # seconds between Pick'em visits in --loop mode (its lines are saved 10 minutes)
+
+
 def visit_pickem(url: str = URL) -> dict:
     """Nov 28 (owner: speed on a big college Saturday): just the Pick'em board, every 10 minutes (warm-pickem.yml) --
     its lines are saved for 10 minutes, so a visit this often keeps a member's first open quick. Opening the board
@@ -111,14 +114,29 @@ def main(argv=None) -> int:
     argv = list(argv if argv is not None else sys.argv[1:])
     pickem_only = "--pickem" in argv
     argv = [a for a in argv if a != "--pickem"]
-    url = argv[0] if argv else URL
+    url = next((a for a in argv if a.startswith("http")), URL)
     if not url:
         print("keep-warm: PUBLIC_APP_URL isn't set -- nothing to visit (the owner site is private)")
         return 0
     if pickem_only:
-        m = visit_pickem(url)
-        print("keep-warm (pick'em):", m)
-        return 0 if m.get("pickem_board") is not None else 1
+        # Nov 28: --loop MIN keeps the job up, reopening the board every 8 minutes (a busy afternoon: one run started
+        # by hand covers the hours until clockwork's next start)
+        loop = 0
+        if "--loop" in argv:
+            i = argv.index("--loop")
+            loop = int(argv[i + 1]) if i + 1 < len(argv) else 0
+            argv = argv[:i] + argv[i + 2:]
+            url = argv[0] if argv else URL
+        t_end = time.time() + loop * 60
+        ok = False
+        while True:
+            m = visit_pickem(url)
+            print("keep-warm (pick'em):", time.strftime("%H:%M"), m, flush=True)
+            ok = ok or m.get("pickem_board") is not None
+            if time.time() + LOOP_EVERY > t_end:
+                break
+            time.sleep(LOOP_EVERY)
+        return 0 if ok else 1
     m = visit(url)
     print("keep-warm:", m)
     return 0 if "done" in m else 1

@@ -63,3 +63,16 @@ def test_the_pickem_only_visit_is_its_own_mode(monkeypatch):
     import pathlib
     wf = pathlib.Path(".github/workflows/warm-pickem.yml").read_text()
     assert "keep_warm.py --pickem" in wf and "workflow_dispatch" in wf
+
+
+def test_the_pickem_loop_reopens_the_board_until_its_time_is_up(monkeypatch):
+    t = [0.0]
+    seen = []
+    monkeypatch.setattr(KW.time, "time", lambda: t[0])
+    monkeypatch.setattr(KW.time, "sleep", lambda s: t.__setitem__(0, t[0] + s))
+    monkeypatch.setattr(KW.time, "strftime", lambda f: "00:00")
+    monkeypatch.setattr(KW, "visit_pickem", lambda url: seen.append(url) or {"pickem_board": 7.0})
+    assert KW.main(["--pickem", "--loop", "30", "https://x.app"]) == 0
+    assert len(seen) == 4 and seen[0] == "https://x.app"                    # 0, 8, 16, 24 minutes
+    seen.clear()
+    assert KW.main(["--pickem", "--loop", "0", "https://x.app"]) == 0 and len(seen) == 1

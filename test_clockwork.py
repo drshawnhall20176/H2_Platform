@@ -46,3 +46,8 @@ def test_schedules_are_read_from_main_and_fall_back_to_the_checkout():
     got = CW.live_crons(["warm-slates", "analyst-lock"], fetch)
     assert got["warm-slates"] == ["41 12-23 * * *"]
     assert got["analyst-lock"] == CW.crons_of("analyst-lock")              # the checkout's copy
+
+
+def test_clockwork_starts_the_pickem_warmup():
+    import clockwork as C
+    assert "warm-pickem" in C.WORKFLOWS and C.crons_of("warm-pickem")

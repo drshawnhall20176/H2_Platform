@@ -109,3 +109,12 @@ def test_paper_rule_uses_gate_one_and_season_end_rolls_over():
     assert f["state"] == "on_track" and "60 more picks" in f["text"]
     assert RS.season_end("NFL", "2026-11-26").isoformat() == "2027-01-10"
     assert RS.season_end("NBA", "2026-11-26").isoformat() == "2027-04-12"
+
+
+def test_the_scoreboard_runs_as_a_script(monkeypatch, tmp_path):
+    """Nov 28: the scheduled job died with NameError -- the __main__ block ran before load_stages was defined."""
+    import runpy, sys
+    import rule_scoreboard as RS
+    src = open("rule_scoreboard.py").read()
+    assert src.rstrip().endswith("sys.exit(main())")
+    assert src.index('if __name__ == "__main__"') > src.index("def load_stages")

@@ -35,7 +35,9 @@ WORKFLOWS = ("warm-slates", "settle-results", "capture-closing-lines", "capture-
              # Nov 26: the Rule scoreboard (owner: the rules must run with no intervention)
              "rule-scoreboard",
              # Nov 26: open the site after each board build -- awake, caches full (owner: initial-load speed)
-             "keep-warm")
+             "keep-warm",
+             # Nov 28: the Pick'em board every 10 minutes -- GitHub never ran its own schedule on the first afternoon
+             "warm-pickem")
 # Inputs for a dispatch, where the defaults would change what the run does. A run started by clockwork (GitHub's
 # token) doesn't set off the workflow_run chain the scheduled one would, so morning-brief is dispatched on its own
 # crons -- as "auto" (whatever note is due, never resent), which also runs the morning review when it's due.
