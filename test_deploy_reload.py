@@ -33,3 +33,21 @@ def test_stamp_sees_a_new_file(tmp_path):
     (tmp_path / "views").mkdir()
     (tmp_path / "views" / "b.py").write_text("y = 1")
     assert DR.stamp(tmp_path) != s1
+
+
+def test_empty_caches_frees_old_module_caches_but_keeps_their_shape():
+    import threading
+    import types
+    import deploy_reload as DR
+    m = types.ModuleType("old_mod")
+    m._response_cache = {("u", ()): {"big": list(range(1000))}}
+    m._cache = {"at": 123.0, "map": {"k": 1}}
+    m._player_game_index_cache = {"source_id": 7, "index": {"a": 1}}
+    m._cache_lock = threading.Lock()
+    m.keep = {"not": "a cache"}
+    assert DR.empty_caches(m) == 3
+    assert m._response_cache == {}
+    assert m._cache == {"at": 0.0, "map": {}}
+    assert m._player_game_index_cache == {"source_id": None, "index": {}}
+    assert m.keep == {"not": "a cache"}
+    assert DR.empty_caches(None) == 0

@@ -14,6 +14,7 @@ the same as a restart for the code, without dropping anyone's session or the dat
 """
 from __future__ import annotations
 
+import gc
 import os
 import sys
 import time
@@ -62,6 +63,42 @@ def project_modules(modules: Optional[Dict] = None, root: Path = ROOT) -> List[s
     return out
 
 
+def _empty(v) -> bool:
+    if isinstance(v, dict):
+        if "at" in v or "source_id" in v:                       # a one-entry cache record: {"at", "map"} and the like
+            for k, x in list(v.items()):
+                if isinstance(x, (dict, list, set)):
+                    x.clear()
+                elif k == "at":
+                    v[k] = 0.0
+                elif k == "source_id":
+                    v[k] = None
+        else:
+            v.clear()
+        return True
+    if isinstance(v, (list, set)):
+        v.clear()
+        return True
+    return False
+
+
+def empty_caches(module) -> int:
+    """Empty an old module's module-level caches (dict/list/set globals named *cache*) before it is dropped.
+
+    Nov 28: the public site went over its memory limit after a day of merges. Dropping a module from sys.modules
+    doesn't free it while anything (a session's callbacks, a running thread) still holds its functions -- and with it
+    every cache it filled (the college football records alone were ~250 MB). Emptying the caches in place gives that
+    memory back whatever still holds the old module. Locks and everything else are left alone."""
+    n = 0
+    try:
+        for name, v in list(vars(module).items()):
+            if "cache" in name.lower() and not name.startswith("__") and _empty(v):
+                n += 1
+    except Exception:                                           # noqa: BLE001
+        pass
+    return n
+
+
 def check(now: Optional[float] = None, stamp_fn: Callable = stamp, modules: Optional[Dict] = None,
           log: Callable = print) -> bool:
     """True when new code was found and the project modules were dropped for a fresh import."""
@@ -79,10 +116,13 @@ def check(now: Optional[float] = None, stamp_fn: Callable = stamp, modules: Opti
         _STATE["stamp"] = s
         mods = modules if modules is not None else sys.modules
         names = project_modules(mods)
+        freed = 0
         for n in names:
+            freed += empty_caches(mods.get(n))
             mods.pop(n, None)
+        gc.collect()
         _STATE["reloads"] += 1
-        log(f"[deploy_reload] new code on disk: {len(names)} modules will load fresh (reload {_STATE['reloads']})")
+        log(f"[deploy_reload] new code on disk: {len(names)} modules will load fresh, {freed} old caches emptied (reload {_STATE['reloads']})")
         return True
     except Exception:                                           # noqa: BLE001 -- never costs a page
         return False
