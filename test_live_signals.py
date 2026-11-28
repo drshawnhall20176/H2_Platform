@@ -321,7 +321,7 @@ def test_live_prop_lines_keep_one_main_line_and_blend():
             {"description": "A B", "name": "Over", "point": 20.5, "price": -105},
             {"description": "A B", "name": "Under", "point": 20.5, "price": -115}]}]}]}
     lines = LP.live_prop_lines("NBA", "e1", ["Points"], "k", fetch=lambda e, ks: data)
-    assert len(lines) == 1 and lines[0]["line"] == 20.5 and lines[0]["over"] == -107.5 and lines[0]["best_over"] == -105
+    assert len(lines) == 1 and lines[0]["line"] == 20.5 and lines[0]["over"] == -107 and lines[0]["best_over"] == -105
     assert lines[0]["books"] == 2
     assert 0.45 < lines[0]["p_over_mkt"] < 0.52
 
@@ -367,3 +367,24 @@ def test_the_record_counts_one_bet_per_call():
     rec = LS.record(rows)
     assert rec["n"] == 3 and rec["w"] == 3                       # first total over, the under, A B's first prop
     assert LS.count_for_games(rows, "2026-11-27") == {"g1": 3}
+
+
+def test_the_typical_live_price_is_taken_in_payout_terms():
+    """Nov 28: -110 and +105 averaged to -2.5 in American odds, which graded as a 40-to-1 win."""
+    import live_props as LP
+    assert LP._median_odds([-110, 105]) in (-103, -102, 102)
+    assert LP._median_odds([-110, -120, -115]) == -115
+    assert LP._median_odds([150, 200]) == 175
+    assert LP._median_odds([]) is None
+    m = LP._median_odds([-110, 105])
+    assert abs(m) >= 100
+
+
+def test_a_broken_price_never_counts_in_the_record():
+    rows = [{"day": "2026-11-27", "league": "NBA", "game_id": "g", "type": "Prop", "side": "over", "player": "A",
+             "seen_at": "1", "result": "win", "price": -2.5, "ver": LS.VER},
+            {"day": "2026-11-27", "league": "NBA", "game_id": "g", "type": "Prop", "side": "over", "player": "B",
+             "seen_at": "2", "result": "win", "price": -110, "ver": LS.VER}]
+    rec = LS.record(rows)
+    assert rec["n"] == 1 and round(rec["units"], 3) == round(100 / 110, 3)
+    assert not LS.worth({"edge": 0.3, "price": -2.5})

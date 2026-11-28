@@ -30,9 +30,17 @@ def key(day: str, league: str, game_id, bet: str) -> str:
     return f"{str(day)[:10]}|{league}|{game_id}|{bet}"
 
 
+def valid_price(p) -> bool:
+    """An American price: +100 or longer, or -100 or shorter. Anything between is a broken number (Nov 28)."""
+    try:
+        return abs(float(p)) >= 100
+    except (TypeError, ValueError):
+        return False
+
+
 def worth(b: Dict) -> bool:
     e = b.get("edge")
-    return (e is not None and e >= MIN_EDGE and b.get("price") is not None
+    return (e is not None and e >= MIN_EDGE and valid_price(b.get("price"))
             and str(b.get("signal") or "🟢").startswith("🟢"))           # props carry a stricter 🟢 of their own
 
 
@@ -216,7 +224,8 @@ def record(rows: Iterable[Dict]) -> Dict:
     def blank():
         return {"n": 0, "w": 0, "l": 0, "p": 0, "units": 0.0}
     tot, by, open_ = blank(), {}, 0
-    rows = first_per_call(r for r in rows if not (r.get("type") == "Prop" and int(r.get("ver") or 1) < VER))
+    rows = first_per_call(r for r in rows if not (r.get("type") == "Prop" and int(r.get("ver") or 1) < VER)
+                          and valid_price(r.get("price")))     # Nov 28: drop broken prices (see live_props._median_odds)
     for r in rows:
         res = r.get("result")
         if not res:
