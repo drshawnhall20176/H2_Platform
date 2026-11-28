@@ -6,8 +6,11 @@ rebuilt from the saved reads and archived alternate prices (long_shots_scan.rebu
 ticket with today's rules, grade every leg, and count: tickets that hit, units at one unit a ticket, legs hit vs the
 model's expected, and the same for each leg as a single (one unit each at its price). Model picks only.
 """
+import os
 import sys
 from datetime import date, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import long_shots_scan as LSS
 import longshot_ticket as LT
