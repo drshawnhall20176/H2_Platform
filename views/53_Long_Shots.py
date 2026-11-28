@@ -262,12 +262,17 @@ def _ticket_section():
     hist = [h for h in _ticket_history(SPORT, date_str) if h.get("day") != date_str]
     rec = _LT.record(hist)
     if rec["n"]:
-        st.caption(f"📒 Paper record (one unit a ticket at its price, graded from box scores): {rec['won']} of "
-                   f"{rec['n']} tickets hit · {rec['units']:+.1f} units · legs hit {rec['legs_hit']} of {rec['legs']} "
-                   f"(the model expected {rec['legs_expected']:.1f}). Tracking — not a proven rule.")
+        st.caption(f"📒 Paper record (graded from box scores): {rec['won']} of {rec['n']} tickets hit "
+                   f"({rec['units']:+.1f} units at one a ticket) · the legs as singles: {rec['legs_hit']} of "
+                   f"{rec['legs']} hit (the model expected {rec['legs_expected']:.1f}), {rec['singles_units']:+.1f} "
+                   "units. Tickets this long hit a few times a year at best; the legs are where the edge shows. "
+                   "Tracking — not a proven rule.")
     else:
         st.caption("📒 Paper record: starts with today's ticket — each one is graded from the box scores when its "
-                   "games end. Tracking — not a proven rule.")
+                   "games end. Backtest (Oct 30 – Nov 27, the same rules on saved scans): NBA 0 of 12 tickets — "
+                   "expected at 1-in-100s-to-1,000s odds — but the legs hit 10 of 43 (model expected 8.9) and made "
+                   "+69% a bet as singles; NFL 0 of 3 (legs +9%), college 0 of 3 (legs 0 of 11). "
+                   "Tracking — not a proven rule.")
 
 
 try:

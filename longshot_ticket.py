@@ -228,8 +228,10 @@ def grade_recent(today: date, days: int = 3, sports: Sequence[str] = SPORTS) -> 
 
 
 def record(tickets: Iterable[Dict]) -> Dict:
-    """{"n", "won", "units", "legs", "legs_hit", "legs_expected", "open"} -- one unit a ticket at its price."""
-    out = {"n": 0, "won": 0, "units": 0.0, "legs": 0, "legs_hit": 0, "legs_expected": 0.0, "open": 0}
+    """{"n", "won", "units", "legs", "legs_hit", "legs_expected", "open", "singles_units"} -- one unit a ticket at its
+    price; singles_units = the same legs bet one unit each."""
+    out = {"n": 0, "won": 0, "units": 0.0, "legs": 0, "legs_hit": 0, "legs_expected": 0.0, "open": 0,
+           "singles_units": 0.0}
     for t in tickets:
         if not t:
             continue
@@ -238,6 +240,9 @@ def record(tickets: Iterable[Dict]) -> Dict:
                 out["legs"] += 1
                 out["legs_hit"] += leg["Hit"] == "✅"
                 out["legs_expected"] += float(leg.get("Honest chance") or 0)
+                # Nov 28: the backtest's honest headline -- the legs as singles (NBA: +69% a bet on 43; the tickets
+                # 0 of 12, as their 1-in-100s-to-1,000s odds say)
+                out["singles_units"] += ((dec(leg.get("Price")) or 1) - 1) if leg["Hit"] == "✅" else -1
         r = t.get("result")
         if not r:
             out["open"] += 1

@@ -315,6 +315,7 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
             continue
         try:
             res = scan(sp, day, api)
+            fresh = list(res.get("rows") or [])               # Nov 28: games not started yet (the ticket's pool)
             # Nov 19: a late rescan skips the games that have started -- keep their rows as they were (the 11:25 PM
             # scan on Nov 18 saved an empty list over the day's long shots)
             old = load(sp, day, live=False) or {}
@@ -327,7 +328,8 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
             try:                                                # Nov 28: the day's first long-shot ticket, saved once
                 import longshot_ticket as LT
                 if sp in LT.SPORTS:
-                    LT.save_first(sp, day, LT.build(recheck(res, sp)["rows"] if res.get("rows") else []),
+                    # only games that haven't started: the record is what a member could still have bet
+                    LT.save_first(sp, day, LT.build((recheck({"rows": fresh}, sp) or {}).get("rows") or []),
                                   res.get("at") or "")
             except Exception:                                   # noqa: BLE001
                 pass

@@ -79,6 +79,8 @@ def test_grading_and_the_record():
     rec = LT.record([g, store2["lsticket:NBA:2026-11-26"], store3["lsticket:NBA:2026-11-25"]])
     assert rec["n"] == 2 and rec["won"] == 1 and rec["open"] == 1
     assert abs(rec["units"] - (t["dec"] - 1 - 1)) < 1e-9 and rec["legs"] == 8 and rec["legs_hit"] == 7
+    wins = sum(LT.dec(l["Price"]) - 1 for l in t["legs"]) * 2 - (LT.dec(t["legs"][0]["Price"]) - 1)
+    assert abs(rec["singles_units"] - (wins - 1)) < 1e-9
 
 
 def test_the_discord_post_names_the_absences_and_both_odds():
@@ -93,3 +95,30 @@ def test_absences_list_who_is_out_in_each_legs_game():
             {"name": "Someone", "team": "Washington Wizards", "abbr": "WSH", "status": "questionable"}]
     out = LT.absences("NBA", LT.build(ROWS)["legs"], entries=ents)
     assert out["Orlando Magic @ Washington Wizards"] == ["Anthony Black (ORL)"]
+
+
+def test_the_scan_job_saves_a_ticket_only_from_games_not_started(monkeypatch):
+    import long_shots_scan as LSS
+    import model_store as MS
+    import sports
+    store = {}
+    monkeypatch.setenv("ODDS_API_KEY", "k")
+    monkeypatch.setattr(LSS, "SPORTS", ("NBA",))
+    monkeypatch.setattr(sports, "in_season", lambda sp: True)
+    monkeypatch.setattr(MS, "get_setting", lambda k, default=None: store.get(k, default))
+    monkeypatch.setattr(MS, "save_setting", lambda k, v: store.__setitem__(k, v) or True)
+    monkeypatch.setattr(LSS, "recheck", lambda saved, sport, status=None: saved)
+    # this morning's scan saved every game; this rescan sees only the 8:10 / 8:40 games (the early ones started)
+    store[LSS.KEY.format(sport="NBA", date="2026-11-28")] = {"at": "2026-11-28T00:00:00+00:00", "rows": ROWS}
+    late = [r for r in ROWS if r["time"] in ("8:10 PM", "8:40 PM")]
+    monkeypatch.setattr(LSS, "scan", lambda sp, day, api: {"at": "2026-11-28T23:00:00+00:00", "rows": list(late),
+                                                            "top": [], "games": 3})
+    import lab_long_shots as LLS
+    monkeypatch.setattr(LLS, "run_scorers", lambda day, force=False: {})
+    LSS.run("2026-11-28", force=True)
+    assert "lsticket:NBA:2026-11-28" not in store            # two games left: under three legs, no ticket
+    store.clear()
+    monkeypatch.setattr(LSS, "scan", lambda sp, day, api: {"at": "2026-11-28T15:00:00+00:00", "rows": list(ROWS),
+                                                            "top": [], "games": 5})
+    LSS.run("2026-11-28", force=True)
+    assert [l["Player"] for l in store["lsticket:NBA:2026-11-28"]["legs"]][0] == "Desmond Bane"
