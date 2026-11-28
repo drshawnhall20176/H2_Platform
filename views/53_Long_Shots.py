@@ -203,6 +203,78 @@ def _scan(sport_key, d):
 
 
 _saved = _scan(SPORT, date_str)
+
+
+# Nov 28 (owner, after a 4-leg assists ticket built by hand from this scan for a Discord post: "is that a rule or
+# something that can generate a view that is separate from the normal long shots?") -- the day's long-shot ticket
+@st.cache_data(ttl=600, show_spinner=False)
+def _ticket_history(sport_key, d):
+    import longshot_ticket as _LT
+    return _LT.history(sport_key, datetime.strptime(d, "%Y-%m-%d").date(), days=60)
+
+
+def _ticket_section():
+    import longshot_ticket as _LT
+    if SPORT not in _LT.SPORTS:
+        return
+    t = _LT.saved(SPORT, date_str)
+    fixed = bool(t)
+    if not t:
+        t = _LT.build((_saved or {}).get("rows") or [])
+    C.section_header("🎟️", f"Tonight's {SPORT} long-shot ticket",
+                     "A few legs from the scan below, one per game, tested markets only — the model's best shot at a "
+                     "big ticket, with the odds both ways.")
+    if not t:
+        st.info(f"No ticket yet — it needs at least {_LT.MIN_LEGS} games with a value long shot in a tested market "
+                "where the model and the book agree on the player's normal night.")
+        return
+    legs = t.get("legs") or []
+    outs = _LT.absences(SPORT, legs)
+    now_out = {r.get("Player") for r in legs} - {r.get("Player") for r in (_saved or {}).get("rows") or []}
+    for col, leg in zip(st.columns(len(legs)), legs):
+        with col.container(border=True):
+            st.markdown(f"**{leg.get('pick')}**")
+            st.metric("Price", f"{float(leg['Price']):+.0f}", label_visibility="collapsed")
+            st.caption(f"Model {leg['Honest chance']:.0%} · book {leg['Book says']:.0%}  \n{leg.get('game')}"
+                       + (f" · {leg.get('time')}" if leg.get("time") else ""))
+            o = outs.get(leg.get("game") or "")
+            if o:
+                st.caption("🩹 Out tonight in this game: " + ", ".join(o))
+            if leg.get("Player") in now_out:
+                st.warning("Ruled out since the ticket was set — the leg is void at most books.")
+            if leg.get("Hit"):
+                st.caption(f"Result: {leg['Hit']} ({leg.get('Actual')})")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Ticket pays", f"{t['american']:+,d}")
+    m2.metric("Model's chance", _LT.one_in(t["model_p"]))
+    m3.metric("Price's chance", _LT.one_in(t["book_p"]))
+    b = t.get("bigger")
+    if b:
+        st.caption(f"💥 Bigger payout: swap **{b['from']}** for **{b['to'].get('pick')}** "
+                   f"({float(b['to']['Price']):+.0f}, model {b['to']['Honest chance']:.0%}) — the ticket pays "
+                   f"{b['american']:+,d}, model {_LT.one_in(b['model_p'])}.")
+    st.caption(("Set at the day's first scan" + (f" ({t.get('at', '')[11:16]} UTC)" if t.get("at") else "")
+                + " and kept for the record. " if fixed else "From the latest scan — it's kept once the scan job saves it. ")
+               + "The scan's chances run a little hot on long rungs, so read the model's odds as a ceiling. Most nights "
+                 "a ticket like this loses: small stakes.")
+    with st.expander("📋 Copy for Discord"):
+        st.code(_LT.discord_post(t, SPORT, outs), language=None)
+    hist = [h for h in _ticket_history(SPORT, date_str) if h.get("day") != date_str]
+    rec = _LT.record(hist)
+    if rec["n"]:
+        st.caption(f"📒 Paper record (one unit a ticket at its price, graded from box scores): {rec['won']} of "
+                   f"{rec['n']} tickets hit · {rec['units']:+.1f} units · legs hit {rec['legs_hit']} of {rec['legs']} "
+                   f"(the model expected {rec['legs_expected']:.1f}). Tracking — not a proven rule.")
+    else:
+        st.caption("📒 Paper record: starts with today's ticket — each one is graded from the box scores when its "
+                   "games end. Tracking — not a proven rule.")
+
+
+try:
+    _ticket_section()
+except Exception:                                               # noqa: BLE001 -- the ticket never blanks the page
+    pass
+st.divider()
 _cards = _LSS.lead_cards(_saved)
 C.section_header("💎", f"Tonight's top {SPORT} long shots",
                  "From today's scan of every game: the most likely long shots still worth their price.")

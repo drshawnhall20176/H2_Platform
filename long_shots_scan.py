@@ -324,10 +324,22 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
                 res["rows"] = (res.get("rows") or []) + kept
                 res["top"] = pick_top(res["rows"])
             MS.save_setting(KEY.format(sport=sp, date=day), res)
+            try:                                                # Nov 28: the day's first long-shot ticket, saved once
+                import longshot_ticket as LT
+                if sp in LT.SPORTS:
+                    LT.save_first(sp, day, LT.build(recheck(res, sp)["rows"] if res.get("rows") else []),
+                                  res.get("at") or "")
+            except Exception:                                   # noqa: BLE001
+                pass
             out[sp] = {"games": res["games"], "value_rungs": len(res["rows"]),
                        "top": [f"{r['Player']} {r['Bet']} {int(r['Price']):+d} ({r['Honest chance']:.0%})" for r in res["top"]]}
         except Exception as exc:                                # noqa: BLE001 -- one sport never stops the other
             out[sp] = {"error": f"{type(exc).__name__}: {exc}"}
+    try:                                                        # Nov 28: grade the last few days' tickets
+        import longshot_ticket as LT
+        out["TICKETS"] = LT.grade_recent(datetime.strptime(day, "%Y-%m-%d").date())
+    except Exception as exc:                                    # noqa: BLE001
+        out["TICKETS"] = {"error": f"{type(exc).__name__}: {exc}"}
     try:                                                        # Nov 14: soccer anytime goalscorers (lab_long_shots)
         import lab_long_shots as LLS
         out["SOCCER"] = LLS.run_scorers(day, force=force)
