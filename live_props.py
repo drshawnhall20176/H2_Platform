@@ -250,9 +250,9 @@ def live_prop_lines(league: str, event_id: str, markets: Sequence[str], api_key:
         # Nov 27: the edge is taken at the books' typical (median) live price -- the best price anywhere is often a
         # stale quote at one book, an "edge" by itself that's gone by the time you look
         out.append({"player": main["player"], "market": main["market"], "line": main["line"],
-                    "over": _median(list(ov.values())), "under": _median(list(un.values())),
+                    "over": _median_odds(list(ov.values())), "under": _median_odds(list(un.values())),
                     "best_over": max(ov.values()), "best_under": max(un.values()),
-                    "p_over_mkt": _no_vig(_median(list(ov.values())), _median(list(un.values()))),
+                    "p_over_mkt": _no_vig(_median_odds(list(ov.values())), _median_odds(list(un.values()))),
                     "books": len(set(ov) | set(un))})
     return out
 
@@ -266,6 +266,26 @@ def _median(xs):
     xs = sorted(xs)
     n = len(xs)
     return None if not n else (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2)
+
+
+def _median_odds(xs):
+    """Nov 28: the books' typical price, taken in payout terms. The middle of American odds that straddle even money
+    is nonsense (-110 and +105 average to -2.5, which "pays" 40 to 1) -- it put +431 units of fake wins in the live
+    record. Median of the decimal payouts, back to American."""
+    dec = []
+    for a in xs or []:
+        try:
+            a = float(a)
+        except (TypeError, ValueError):
+            continue
+        if a >= 100:
+            dec.append(1 + a / 100)
+        elif a <= -100:
+            dec.append(1 + 100 / -a)
+    m = _median(dec)
+    if m is None or m <= 1:
+        return None
+    return round((m - 1) * 100) if m >= 2 else round(-100 / (m - 1))
 
 
 def _implied(a):
