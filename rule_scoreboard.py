@@ -299,8 +299,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
 
 
 # --------------------------------------------------------------------------- when could each rule clear? (Nov 26)
@@ -503,3 +501,7 @@ def stage_of(key: str, stages: Optional[Dict] = None) -> Optional[str]:
     """The stage a rule's record moved it to (None = never moved: its default)."""
     st_ = (stages if stages is not None else load_stages()).get(key) or {}
     return st_.get("stage")
+
+
+if __name__ == "__main__":                              # Nov 28: last, after every function it uses
+    sys.exit(main())
