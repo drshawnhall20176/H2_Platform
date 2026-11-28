@@ -284,16 +284,22 @@ _df["Type"] = [_SHORT.get(r["kind"], r["kind"]) for r in rows]
 _df.insert(_df.columns.get_loc("Type") + 1, "Stage", [r.get("stage_text") or "—" for r in rows])
 # Nov 26 (owner: "the table does not fit the screen well"): the columns a decision needs, the rest one switch away
 _all = st.toggle("Show all columns", value=False, key="tl_all_cols",
-                 help="Adds the sport, Bet or paper, the board's own price / needs / edge, the selected book's "
-                      "break-even, the pick'em app, the line move, why each pick is here and the game.")
-_core = ["Time", "Pick", "Type", "Stage", f"{_base_l} now", f"{_base_l} move"]
-if book != base:
-    _core += [f"{_bl} now", f"{_bl} vs {_base_l}"]
-_core += ["Go?", "Best price now"]
+                 help="Adds the sport, why each pick is here, Bet or paper, the board's own price / needs / edge, the "
+                      "selected book's break-even, the pick'em app and the line move.")
+# Nov 28 (owner: "Why it's here and Game all the way at the end ... hard to know what game to place the bet on"):
+# read left to right -- when, which game, the pick, why it's listed, whether to bet it and where, then the price detail
+_prices = [f"{_base_l} now", f"{_base_l} move"] + ([f"{_bl} now", f"{_bl} vs {_base_l}"] if book != base else [])
+_core = ["Time", "Game", "Pick", "Type", "Stage", "Go?", "Best price now"] + _prices
+_order = (["Time", "Sport", "Game", "Pick", "Why it's here", "Type", "Stage", "Bet or paper", "Go?",
+           "Best price now"] + _prices + [f"{_bl} needs", MB.app_label(app), "Board price", "Board needs",
+                                           "Board edge", "Chance", "Line move"])
+_df = _df[[c for c in _order if c in _df.columns] + [c for c in _df.columns if c not in _order]]
 _view_df = _df if _all else _df[[c for c in _core if c in _df.columns]]
 CL.table(_view_df, key=f"tl_table_{day}", items=rows, open_fn=_open, hide_index=True,
          width="stretch", caption="Tap a row for its card — the read, the recent games and the line history.",
          column_config={"Pick": st.column_config.TextColumn("Pick", width="medium"),
+                        "Game": st.column_config.TextColumn("Game", width="medium"),
+                        "Why it's here": st.column_config.TextColumn("Why it's here", width="medium"),
                         "Time": st.column_config.TextColumn("Time", width="small"),
                         "Type": st.column_config.TextColumn("Type", width="small"),
                         "Stage": st.column_config.TextColumn("Stage", width="medium")})
