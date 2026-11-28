@@ -58,3 +58,30 @@ def test_nfl_past_date_uses_nfl_markets_and_warning(monkeypatch):
     assert "Rush Yards" in at.warning[0].value
     df = next(d.value for d in at.dataframe if "Bet" in d.value.columns)
     assert any("Rush Yards" in b for b in df["Bet"])
+
+
+def test_today_leads_with_the_long_shot_ticket(monkeypatch):
+    """Nov 28: tonight's ticket -- legs, both odds, the bigger payout and a post for Discord -- above the scan."""
+    import best_bets_data as BBD
+    import injury_check as IC
+    import long_shots_scan as LSS
+    import longshot_ticket as LT
+    import nba_engine
+    from test_longshot_ticket import ROWS
+    monkeypatch.setattr(LSS, "load", lambda sport, day, get=None, live=None: {"at": "2026-11-28T18:58:00+00:00",
+                                                                             "rows": [dict(r) for r in ROWS], "games": 5})
+    monkeypatch.setattr(LT, "saved", lambda sport, day, get=None: None)
+    monkeypatch.setattr(LT, "history", lambda sport, today, days=60, get=None: [])
+    monkeypatch.setattr(IC, "entries", lambda sport, now=None: [
+        {"name": "Anthony Black", "team": "Orlando Magic", "abbr": "ORL", "status": "out"}])
+    monkeypatch.setattr(nba_engine, "build_slate", lambda d, *a, **k: ([], []))
+    monkeypatch.setattr(BBD, "get_odds_api_key", lambda: None)
+    at = AppTest.from_file(str(HERE / "views" / "53_Long_Shots.py"), default_timeout=60)
+    at.session_state["sport"] = "NBA"
+    at.run()
+    assert not at.exception, at.exception
+    txt = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "long-shot ticket" in txt and "Desmond Bane 6+ Assists" in txt and "Marcus Smart 4+ Assists" in txt
+    assert "Anthony Black (ORL)" in txt and "Bigger payout" in txt and "Paper record" in txt
+    assert any("Model: about 1 in" in c.value for c in at.code)
+    assert any(m.label == "Ticket pays" for m in at.metric)
