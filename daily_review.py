@@ -294,7 +294,7 @@ def settle(sport: str, open_bets: Sequence[Dict], fetch: Callable = PG._http, wr
     if write:                                                   # Nov 6: also tickets whose legs settled elsewhere
         try:
             for t in B.ticket_settlements(B.list_bets(**kw)):
-                B.update_bet(t["id"], result=t["result"], **kw)
+                B.update_bet(t["id"], **dict(t.get("fields") or {"result": t["result"]}, **kw))
                 tickets.append(t)
         except Exception as exc:                                    # noqa: BLE001
             print(f"  [{sport}] ticket settlement failed: {type(exc).__name__}: {exc}")
@@ -313,7 +313,7 @@ def review_sport(sport: str, morning: str, open_bets: Sequence[Dict], fetch: Cal
             kw = {"db_path": bet_db} if bet_db else {}
             try:
                 for t in B.ticket_settlements(B.list_bets(**kw)):
-                    B.update_bet(t["id"], result=t["result"], **kw)
+                    B.update_bet(t["id"], **dict(t.get("fields") or {"result": t["result"]}, **kw))
                     rep["settlement"]["tickets"].append(t)
             except Exception as exc:                                # noqa: BLE001
                 print(f"  [UFC] ticket settlement failed: {type(exc).__name__}: {exc}")
@@ -427,6 +427,16 @@ def run(morning: str, fetch: Callable = PG._http, db_path: Optional[str] = None,
             print("   ", n)
     if write:
         settle_game_lines(bet_db)
+        # Nov 29 (owner: pick'em in the learning loop): grade what the Pick'em board suggested yesterday
+        try:
+            import pickem_slip as PKS
+            from datetime import date as _d, timedelta as _td
+            _y = (_d.fromisoformat(morning) - _td(days=1)).isoformat()
+            for _app, _s in PKS.grade_day(_y, fetch=fetch).items():
+                print(f"[PICKEM] {_app} {_y}: {_s['hits']}/{_s['n']} lines hit (avg chance {_s['avg_chance']}); "
+                      f"entry-grade lines {_s['cleared'][1]}/{_s['cleared'][0]}")
+        except Exception as exc:                                    # noqa: BLE001
+            print(f"[PICKEM] grading failed: {type(exc).__name__}: {exc}")
     # Nov 12: tennis -- refit how far the Tennis Lab's chances are pulled toward 50% (tennis_calibration.py) and apply
     # it when it holds up on held-out days; saved as a TENNIS report so the morning brief lists it with the rest
     try:
@@ -496,7 +506,7 @@ def settle_game_lines(bet_db: Optional[str] = None) -> int:
     kw = {"db_path": bet_db} if bet_db else {}
     try:
         for t in B.ticket_settlements(B.list_bets(**kw)):
-            B.update_bet(t["id"], result=t["result"], **kw)
+            B.update_bet(t["id"], **dict(t.get("fields") or {"result": t["result"]}, **kw))
             n += 1
             print(f"ticket {t.get('ticket') or t['id']} -> {t['result']}")
     except Exception as exc:                                        # noqa: BLE001

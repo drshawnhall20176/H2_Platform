@@ -564,7 +564,7 @@ def test_a_parlay_ticket_is_booked_once_and_settles_from_its_legs():
         assert B.ticket_settlements(B.list_bets(db)) == []                               # one leg still open
         B.update_bet(out["leg_ids"][1], db, result="win")
         upd = B.ticket_settlements(B.list_bets(db))
-        assert upd == [{"id": out["header_id"], "ticket": "Deezy SGP", "result": "win"}]
+        assert upd == [{"id": out["header_id"], "ticket": "Deezy SGP", "result": "win", "fields": {"result": "win"}}]
         B.update_bet(out["header_id"], db, result="win")
         B.update_bet(single, db, result="loss")
         s = B.summary(B.list_bets(db))
