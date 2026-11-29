@@ -283,7 +283,7 @@ try:
         import betlog as _B
         import coach as _CO
         import log_ui as _LU
-        _cbets = _B.list_bets()
+        _cbets = _LU._bets_for_coach()
 
         def _coach(r):
             it = FL.log_item(r, book)

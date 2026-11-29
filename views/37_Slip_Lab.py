@@ -1191,7 +1191,7 @@ try:
         if _its:
             _chk = _COs.ticket_check(_its, "Singles" if mode == "singles" else "Parlay",
                                      float(stakes[0]) if mode == "singles" and stakes else 0.0,
-                                     0.0 if mode == "singles" else float(stake or 0), None, _Bs.list_bets(), date_str,
+                                     0.0 if mode == "singles" else float(stake or 0), None, _LUs2._bets_for_coach(), date_str,
                                      tag_records_for=_LUs2._tag_records)
             _LUs2.show_check(_chk, "slip_lab_coach")
 except Exception as _e:                                         # noqa: BLE001
