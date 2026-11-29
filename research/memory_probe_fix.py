@@ -5,7 +5,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ.setdefault("PROBE_ROUNDS", "3")
+os.environ.setdefault("PROBE_ROUNDS", "4")
+os.environ["PROBE_TRACE"] = "0"
 libc = ctypes.CDLL("libc.so.6")
 print("mallopt M_ARENA_MAX=2:", libc.mallopt(-8, 2))
 

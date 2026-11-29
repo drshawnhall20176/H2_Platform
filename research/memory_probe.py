@@ -25,7 +25,9 @@ def rss_mb() -> float:
 
 def main() -> int:
     from streamlit.testing.v1 import AppTest
-    tracemalloc.start(8)
+    trace = os.environ.get("PROBE_TRACE", "1") != "0"
+    if trace:
+        tracemalloc.start(8)
     first = None
     print(f"start: {rss_mb():.0f} MB")
     for rnd in range(1, ROUNDS + 1):
@@ -41,11 +43,14 @@ def main() -> int:
             gc.collect()
             print(f"round {rnd} {p}: {time.time() - t0:.0f}s, errors {err}, rss {rss_mb():.0f} MB", flush=True)
         gc.collect()
+        if not trace:
+            print(f"== after round {rnd}: rss {rss_mb():.0f} MB")
+            continue
         snap = tracemalloc.take_snapshot()
         print(f"== after round {rnd}: rss {rss_mb():.0f} MB, traced {sum(s.size for s in snap.statistics('filename')) / 1e6:.0f} MB")
         if rnd == 1:
             first = snap
-    if first is not None:
+    if trace and first is not None:
         print("== biggest growth, round 1 -> last (by line):")
         for s in snap.compare_to(first, "lineno")[:25]:
             print("  ", s)
