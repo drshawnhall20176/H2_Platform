@@ -36,7 +36,10 @@ CLOSE_GAP_GATE = {"n": 200, "hit": 0.55}
 MIN_BEAT = 0.50
 LABELS = {"money_props": "💰 Money props", "lock": "🔒 Most probable", "money_games": "💰 Money Score game lines",
           "close_gap": "🧪 Close gap", "nfl_under_vs_fav": "🧪 NFL Under vs the favorite",
-          "ncaaf_under": "🧪 College football Under", "ncaaf_under_same": "🧪 College football Under, model & market agree"}
+          "ncaaf_under": "🧪 College football Under", "ncaaf_under_same": "🧪 College football Under, model & market agree",
+          "longshot_single": "🎯 Long shots as singles", "longshot_ticket": "🎟️ Long-shot ticket",
+          "longshot_def": "🛡️ Defensive long shots", "pickem_entry": "📱 Pick'em entry lines"}
+DEF_MARKETS = ("Sacks", "Solo Tackles", "Tackles + Assists")
 
 
 def _dec(price) -> Optional[float]:
@@ -114,6 +117,53 @@ def from_close_gap(start: str, end: str, get=None) -> List:
     for p in PP.ledger_picks("cand", ("NCAAMB",), start, end, get):
         if p["result"] in ("win", "loss"):
             out.append([p["day"], 1 if p["result"] == "win" else 0, round(p.get("dec") or _dec(-110), 4), None])
+    return out
+
+
+def from_longshots(today: str, days: int = WINDOW, get=None) -> Dict[str, List]:
+    """Nov 29 (grades plan 6): the daily long-shot ticket, its legs bet as singles, and the defensive rungs on their
+    own -- from the saved, graded tickets (longshot_ticket.py), at the prices they carried."""
+    import longshot_ticket as LT
+    out: Dict[str, List] = {}
+    t0 = date.fromisoformat(today)
+    for i in range(1, days + 1):
+        d = (t0 - timedelta(days=i)).isoformat()
+        for sp in LT.SPORTS:
+            try:
+                t = LT.saved(sp, d, get)
+            except Exception:                                   # noqa: BLE001
+                t = None
+            if not t:
+                continue
+            for leg in t.get("legs") or []:
+                if leg.get("Hit") not in ("✅", "❌"):
+                    continue
+                p = _p(d, leg["Hit"] == "✅", leg.get("Price"))
+                out.setdefault(f"longshot_single|{sp}", []).append(p)
+                if leg.get("Market") in DEF_MARKETS:
+                    out.setdefault(f"longshot_def|{sp}", []).append(p)
+            if t.get("result") in ("win", "loss") and t.get("dec"):
+                out.setdefault(f"longshot_ticket|{sp}", []).append(
+                    [d, 1 if t["result"] == "win" else 0, round(float(t["dec"]), 4), None])
+    return out
+
+
+def from_pickem(today: str, days: int = WINDOW, get=None) -> Dict[str, List]:
+    """Nov 29 (grades plan 6): the Pick'em board's entry-grade lines (books-checked, clearing their own bar), each
+    priced at its app's break-even (a line that needs 54.3% pays like 1/0.543 per leg). Graded each morning by
+    pickem_slip.grade_day; the app is the rule's "sport"."""
+    import pickem as PK
+    import pickem_slip as PKS
+    out: Dict[str, List] = {}
+    t0 = date.fromisoformat(today)
+    for app in PK.APPS:
+        name = (PK.APPS.get(app) or {}).get("name", app) if isinstance(PK.APPS, dict) else app
+        for i in range(1, days + 1):
+            d = (t0 - timedelta(days=i)).isoformat()
+            g = ((PKS.board(app, d, get) or {}).get("graded") or {})
+            for hit, need in g.get("picks") or []:
+                if need and 0 < float(need) < 1:
+                    out.setdefault(f"pickem_entry|{name}", []).append([d, int(hit), round(1 / float(need), 4), None])
     return out
 
 
@@ -215,9 +265,9 @@ def stage(rule: str, sport: str, today: str, stages: Optional[Dict] = None) -> s
 
 
 def build(graded_by: Dict[str, Sequence[Dict]], games: Sequence[Dict], today: str, get=None,
-          close_gap: Optional[List] = None, stages: Optional[Dict] = None) -> Dict:
-    """Every rule's picks and metrics for the page."""
-    picks: Dict[str, List] = {}
+          close_gap: Optional[List] = None, stages: Optional[Dict] = None, extra: Optional[Dict[str, List]] = None) -> Dict:
+    """Every rule's picks and metrics for the page. `extra`: more {rule|sport: picks} (long shots, pick'em)."""
+    picks: Dict[str, List] = {k: list(v) for k, v in (extra or {}).items()}
     for sp, graded in (graded_by or {}).items():
         for k, v in from_graded(sp, graded).items():
             picks.setdefault(k, []).extend(v)
@@ -281,11 +331,18 @@ def run(today: Optional[str] = None) -> Dict:
             pass
         d0 += timedelta(days=1)
     stages = load_stages()
-    rec = build(graded_by, games, today, stages=stages)
+    extra: Dict[str, List] = {}
+    for f in (from_longshots, from_pickem):                     # Nov 29 (grades plan 6)
+        try:
+            for k, v in f(today).items():
+                extra.setdefault(k, []).extend(v)
+        except Exception as exc:                                # noqa: BLE001
+            print(f"{f.__name__}: failed ({type(exc).__name__})")
+    rec = build(graded_by, games, today, stages=stages, extra=extra)
     new, moves = advance(rec, stages, today)                     # Nov 27: the Rulebook's gates move rules by themselves
     if moves:
         save_stages(new)
-        rec = build(graded_by, games, today, stages=new)
+        rec = build(graded_by, games, today, stages=new, extra=extra)
         for m in moves:
             print(f"stage: {m['key']} {m['from']} -> {m['to']} ({m['why']})")
     rec["moves"] = moves
@@ -444,7 +501,8 @@ def by_key(rec: Optional[Dict]) -> Dict[str, Dict]:
 # 💰 Money props and 🔒 Most probable keep their own automatic switches (the weekly money review and the shut-off), so
 # they are scored here but not moved. Saved under STAGES_KEY with the date and the reason; every move is printed.
 STAGES_KEY = "rules:stages"
-MANAGED = ("money_games", "close_gap", "nfl_under_vs_fav", "ncaaf_under", "ncaaf_under_same")
+MANAGED = ("money_games", "close_gap", "nfl_under_vs_fav", "ncaaf_under", "ncaaf_under_same",
+           "longshot_single", "longshot_ticket", "longshot_def", "pickem_entry")
 LIVE = ("Live test", "Proven")
 
 
