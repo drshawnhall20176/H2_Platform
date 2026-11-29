@@ -12,7 +12,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = os.environ.get("PROFILE_PAGES", "39_,18_,41_,49_,53_,51_,64_,61_").split(",")
+PAGES = os.environ.get("PROFILE_PAGES", "39_,53_,18_,64_,51_,61_").split(",")
 
 
 def main() -> int:
@@ -28,6 +28,7 @@ def main() -> int:
         pr.enable()
         try:
             at = AppTest.from_file(f, default_timeout=600)
+            at.session_state["sport"] = os.environ.get("PROFILE_SPORT", "NFL")
             at.run()
             exc = len(at.exception)
         except Exception as e:                                  # noqa: BLE001
@@ -45,6 +46,9 @@ def main() -> int:
         st = pstats.Stats(pr, stream=s).sort_stats("cumulative")
         st.print_stats(r"H2_Platform/(?!views/)[a-z_0-9]+\.py", 22)
         lines = [ln for ln in s.getvalue().splitlines() if "H2_Platform" in ln]
+        if exc and not isinstance(exc, str):
+            for e in at.exception[:2]:
+                print("  EXC", str(e.value)[:300])
         for ln in lines[:22]:
             parts = ln.split()
             if len(parts) >= 6:
