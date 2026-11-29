@@ -381,7 +381,7 @@ bets = B.list_bets(sport=_active.key)
 _ticket_updates = B.ticket_settlements(bets)
 if _ticket_updates:
     for _u in _ticket_updates:
-        B.update_bet(int(_u["id"]), result=_u["result"])
+        B.update_bet(int(_u["id"]), **(_u.get("fields") or {"result": _u["result"]}))
     bets = B.list_bets(sport=_active.key)
 if not bets:
     st.info(f"No {_active.label} bets logged yet. Use **Log a bet** above to start your record.")

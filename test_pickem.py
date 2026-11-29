@@ -144,3 +144,12 @@ def test_a_pickem_only_line_is_never_a_lock():
     import todays_best as TB
     rows = TB.props_rows("NBA", [dict(p, Use=PE.USE_PARLAY, Player="G B", Market="Rebounds", Side="Under", Line=5.5)])
     assert rows and not rows[0]["lock"] and rows[0]["pickem_only"]
+
+
+def test_a_near_certain_pick_is_a_status_question_not_an_edge():
+    """Nov 29: a backup QB's Less on pass yards at 99% topped the strongest entry -- the apps void a DNP."""
+    import pickem as PK
+    x = {"chance": 0.99, "kickoff": "2099-01-01T00:00:00Z"}
+    assert "barely play" in PK.flag(x) and x["blocked"]
+    y = {"chance": 0.70, "kickoff": "2099-01-01T00:00:00Z"}
+    assert PK.flag(y) is None and not y["blocked"]

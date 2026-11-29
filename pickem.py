@@ -315,6 +315,9 @@ def started(x: Dict, now=None) -> bool:
     return t <= (now or datetime.now(timezone.utc))
 
 
+TOO_SURE = 0.85            # a pick'em chance at or above this is a status question, not an edge (Nov 29)
+
+
 def flag(x: Dict, my_book: Optional[str] = None, injury: Optional[str] = None, now=None,
          pulled: bool = False, dropped: Optional[Tuple[int, int]] = None) -> Optional[str]:
     """The one warning that matters most for this pick, or None. Sets x["blocked"] when the entry must skip it."""
@@ -328,6 +331,11 @@ def flag(x: Dict, my_book: Optional[str] = None, injury: Optional[str] = None, n
         msg, block = "⛔ Listed out", True
     elif injury == "questionable":
         msg, block = "⚠️ Questionable — check his status", True
+    elif float(x.get("chance") or 0) >= TOO_SURE:
+        # Nov 29 (audit: "Anthony Richardson Sr. Less 164.5 Pass Yards -- 99%" topped the strongest entry): a chance
+        # this high means the books expect him to barely play (a backup, a role in doubt). On the apps a player who
+        # doesn't play is voided, not a win -- the entry shrinks -- so it's never a lock. Check he's starting.
+        msg, block = "⚠️ Books expect him to barely play — check he's starting", True
     elif dropped and dropped[1] >= DROP_MIN_BOOKS and dropped[0] / dropped[1] >= DROP_BLOCK:
         # Nov 27 (owner: check against all the books, not one): most of the books that posted him earlier today have
         # taken him down -- the market's own status alarm

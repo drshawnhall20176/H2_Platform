@@ -195,7 +195,7 @@ def roll_tickets(**kw) -> int:
     n = 0
     try:
         for t in B.ticket_settlements(B.list_bets(**kw)):
-            B.update_bet(t["id"], result=t["result"], **kw)
+            B.update_bet(t["id"], **dict(t.get("fields") or {"result": t["result"]}, **kw))
             print(f"  ticket {t['ticket']} (#{t['id']}): {t['result']}")
             n += 1
     except Exception as exc:                                    # noqa: BLE001

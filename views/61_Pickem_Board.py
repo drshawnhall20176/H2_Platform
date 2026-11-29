@@ -177,6 +177,16 @@ for x in legs:
             pulled=bool(_mine) and PK.pulled_by(_snaps.get(x["sport"]) or {}, x["player"], x.get("market_key"),
                                                _mine))
 
+# Nov 29 (owner: pick'em wired into the cards, and graded): keep the day's lines -- the player cards show them, the
+# daily review grades what the board suggested
+import pickem_slip as PS
+st.session_state.setdefault("pk_board_legs", {})
+_prev = {PS.leg_key(x): x for x in (st.session_state["pk_board_legs"].get(app) or [])}
+_prev.update({PS.leg_key(x): PS.slim(x) for x in legs})
+st.session_state["pk_board_legs"][app] = list(_prev.values())
+if _pick_sport in (None, SC.ALL):
+    PS.save_board(app, date_str, legs)
+
 f1, f2 = st.columns([1, 1])
 hide_started = f2.toggle("Hide games that have started", value=True, key="pk_hide_started",
                          help="The apps lock a pick when its game starts. Off shows them, marked 🔒.")
@@ -230,6 +240,10 @@ def _entry_box():
             st.markdown(f"- **{x['player']}** {x['side']} {x['app_line']:g} {x['market']}{_px} — "
                         f"**{x['chance']:.0%}** (books at {x['book_line']:g}) · {x['sport']} · {x.get('game') or ''} · "
                         f"{PK.start_label(x.get('kickoff'), _today)}")
+        if st.button(f"➕ Use this entry", key="pk_use_entry", help="Put these picks in your entry below"):
+            for x in entry:
+                PS.add(x, app)
+            st.rerun()
         if res:
             if flex and res.get("table"):
                 _paid = sum(v for k, v in res["dist"].items() if res["table"].get(k))
@@ -252,6 +266,21 @@ def _entry_box():
 
 with st.container(border=True):
     _entry_box()
+    try:                                                        # Nov 29: how this board's suggestions have done
+        _rec = PS.record(app, _today)
+        if _rec["cleared_n"]:
+            st.caption(f"📊 This board's track record on {cfg['name']} (last 30 days, graded each morning): lines good "
+                       f"enough for an entry hit **{_rec['cleared_hits']} of {_rec['cleared_n']}** "
+                       f"({_rec['cleared_hits'] / _rec['cleared_n']:.0%}) against an average chance of "
+                       f"{_rec['cleared_chance'] / _rec['cleared_n']:.0%}; every line read: {_rec['hits']} of "
+                       f"{_rec['n']}.")
+        else:
+            st.caption(f"📊 Track record: from today, every line this board suggests on {cfg['name']} is kept and graded "
+                       "each morning, so its chances can be checked against what happened.")
+    except Exception:                                           # noqa: BLE001
+        pass
+with st.container(border=True):
+    PS.render_slip(app, n)
 
 # ---- every line
 def _fmt(x):
@@ -292,6 +321,17 @@ if rows:
         "vs break-even": st.column_config.NumberColumn(format="%+.1f pts"),
         "Needs": st.column_config.NumberColumn(format="percent"),
         "Books' line": st.column_config.NumberColumn(format="%.1f")})
+    # Nov 29: build your own entry from any lines here
+    _lab = [f"{x['player']} {x['side']} {x['app_line']:g} {x['market']} ({x['chance']:.0%})" for x in _shown]
+    a1, a2 = st.columns([5, 1])
+    _addp = a1.multiselect("➕ Add picks to your entry", list(range(len(_shown))), format_func=lambda i: _lab[i],
+                           key=f"pk_add_pick_{st.session_state.get('pk_add_n', 0)}", placeholder="Choose lines to add")
+    if a2.button("Add", key="pk_add_go", disabled=not _addp):
+        _msgs = [PS.add(_shown[i], app) for i in _addp]
+        st.session_state["pk_add_n"] = st.session_state.get("pk_add_n", 0) + 1     # a fresh, empty picker
+        if "same game" in _msgs:
+            st.toast("Added. Two picks from one game — the apps pay less for same-game lineups.")
+        st.rerun()
 else:
     st.caption("No books-checked lines in this slate.")
 

@@ -197,6 +197,11 @@ def player_view(row: Dict, sport: str, siblings: Optional[Sequence[Dict]] = None
                       key=f"{key}_split_{_norm(name).replace(' ', '_')}",
                       help="How many of his recent games the bars show (and the minutes under them).") or "L10"
     PC.render(c, sport, bet=GP.prop_bet(sport, str(c.get("Use") or ""), c), window=SPLITS.get(split, 10))
+    try:                                                        # Nov 29: his lines on your pick'em app + Add to entry
+        import pickem_slip as PS
+        PS.render_card_lines(name, sport, key=f"{key}_{_norm(name).replace(' ', '_')}")
+    except Exception:                                           # noqa: BLE001
+        pass
 
 
 def all_props(sport: str, day: Optional[str] = None) -> List[Dict]:

@@ -647,6 +647,9 @@ def _pnl_if_held(bet: Dict):
     result = _result(bet)
     stake = bet.get("stake") or 0.0
     odds = bet.get("entry_odds")
+    paid = note_value(bet, "paid")                              # Nov 29: a Flex entry's actual payout
+    if paid is not None and result in ("win", "loss"):
+        return round(paid - stake, 2)
     if result == "win" and odds is not None:
         return round(stake * (american_to_decimal(odds) - 1), 2)
     if result == "loss":
@@ -779,17 +782,68 @@ def ticket_result(legs: List[Dict]) -> Optional[str]:
     return "win" if "win" in res else "void"
 
 
+def note_value(bet: Dict, key: str) -> Optional[float]:
+    """A number stored in a bet's notes as key=value (comma-separated), else None."""
+    for part in str(bet.get("notes") or "").split(","):
+        k, _, v = part.strip().partition("=")
+        if k == key and v:
+            try:
+                return float(v)
+            except ValueError:
+                return None
+    return None
+
+
+def flex_table(bet: Dict) -> Optional[Dict[int, float]]:
+    """A Flex pick'em header's payout table from its notes ("flex=6:25|5:2|4:0.4"), else None."""
+    for part in str(bet.get("notes") or "").split(","):
+        k, _, v = part.strip().partition("=")
+        if k == "flex" and v:
+            try:
+                return {int(a): float(m) for a, m in (x.split(":") for x in v.split("|") if x)}
+            except ValueError:
+                return None
+    return None
+
+
+def flex_note(table: Dict[int, float]) -> str:
+    return "flex=" + "|".join(f"{k}:{v:g}" for k, v in sorted(table.items(), reverse=True))
+
+
+def flex_settlement(header: Dict, legs: List[Dict]) -> Optional[Dict]:
+    """Nov 29 (owner: Flex entries): a Flex entry pays by how many picks hit, not all-or-nothing. {"result",
+    "paid"} once every leg is settled; None while any is open, or when a leg was voided (the app re-sizes the entry,
+    so a person settles it)."""
+    table = flex_table(header)
+    res = [_result(b) for b in legs]
+    if table is None or not res or "" in res:
+        return None
+    if any(r in ("void", "push") for r in res):
+        return None
+    hits = sum(r == "win" for r in res)
+    paid = round(float(header.get("stake") or 0.0) * float(table.get(hits, 0.0)), 2)
+    return {"result": "win" if paid > float(header.get("stake") or 0.0) else "loss", "paid": paid, "hits": hits}
+
+
 def ticket_settlements(bets: List[Dict]) -> List[Dict]:
-    """[{"id", "ticket", "result"}] for open parlay headers whose legs now decide them."""
+    """[{"id", "ticket", "result", "fields"}] for open parlay headers whose legs now decide them. `fields` is what
+    to write (result, plus a paid= note for a Flex entry): update_bet(t["id"], **t["fields"])."""
     by = group_tickets(bets)
     out = []
     for b in bets:
         if not is_parlay_header(b) or _result(b):
             continue
         legs = [x for x in by.get(_ticket(b), []) if not is_parlay_header(x)]
+        if flex_table(b) is not None:
+            f = flex_settlement(b, legs)
+            if f:
+                notes = ",".join(x for x in (str(b.get("notes") or ""), f"paid={f['paid']:g}") if x)
+                out.append({"id": b.get("id"), "ticket": _ticket(b), "result": f["result"],
+                            "fields": {"result": f["result"], "notes": notes}})
+            continue
         r = ticket_result(legs)
         if r:
-            out.append({"id": b.get("id"), "ticket": _ticket(b), "result": r})
+            out.append({"id": b.get("id"), "ticket": _ticket(b), "result": r, "fields": {"result": r}})
     return out
 
 
@@ -821,7 +875,8 @@ def log_parlay_ticket(ticket: str, legs: List[Dict], total_odds: int, stake: flo
         ids.append(add_bet(db_path, slate_date=slate_date, game=l.get("game") or game, player=l.get("player"),
                            market=l.get("market"), side=l.get("side") or "Over", line=l.get("line"),
                            entry_odds=None, model_prob=l.get("model_prob"), stake=0.0, book=book,
-                           notes=leg_notes, ticket=ticket, sport=sport))
+                           # Nov 29: a pick'em entry mixes sports -- each leg settles under its own
+                           notes=leg_notes, ticket=ticket, sport=l.get("sport") or sport))
     conv = []
     for b in existing or []:
         update_bet(int(b["id"]), db_path, stake=0.0, entry_odds=None)
