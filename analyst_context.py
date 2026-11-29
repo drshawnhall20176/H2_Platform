@@ -144,6 +144,22 @@ def load_matchups(sport_key: str, date_str: str, engine, projections) -> Tuple[D
     return idx, ""
 
 
+def shared_matchups(sport_key: str, date_str: str, engine, projections, **kw) -> Tuple[Dict[Tuple[str, str], Dict], str]:
+    """load_matchups computed once and shared through the model database (day_store), Nov 29: the NBA's took 26 s
+    cold on the Analyst Desk (every opponent's recent box scores). The scheduled lock run (analyst_publisher) saves it
+    before each part of the slate, so the page reads it back. An empty index is never saved."""
+    import day_store as DS
+
+    def fn():
+        idx, note = load_matchups(sport_key, date_str, engine, projections)
+        return {"rows": [[p, m, v] for (p, m), v in idx.items()], "note": note}
+    try:
+        rec = DS.get(f"matchups-{sport_key}", date_str, fn, keep=lambda v: bool(v.get("rows")), **kw)
+    except Exception:                                           # noqa: BLE001
+        return load_matchups(sport_key, date_str, engine, projections)
+    return {(p, m): v for p, m, v in rec.get("rows") or []}, rec.get("note") or ""
+
+
 def load_game_env(sport_key: str, date_str: str, meta: Iterable[Dict], api_key: Optional[str],
                   odds_sport_key: str, fetch=None) -> Tuple[Dict[str, Dict], str]:
     """Game-environment dict for the slate (spreads and totals from the odds feed). `fetch` is injectable

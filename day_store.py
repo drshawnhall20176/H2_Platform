@@ -36,9 +36,10 @@ def _fresh(at: Optional[str], now: datetime) -> bool:
 
 
 def get(name: str, day: str, fn: Callable, now: Optional[datetime] = None, load: Callable = None,
-        save: Callable = None, force: bool = False):
+        save: Callable = None, force: bool = False, keep: Optional[Callable] = None):
     """fn() once per day for everyone: the saved value when fresh, else computed now and saved. JSON round-trip, so
-    tuples come back as lists. Never fails because of the store -- it falls back to computing."""
+    tuples come back as lists. Never fails because of the store -- it falls back to computing. `keep(v)` False = return
+    v without saving it (an empty answer is never shared)."""
     now = now or datetime.now(timezone.utc)
     k = KEY.format(name=name, day=day)
     try:
@@ -53,7 +54,7 @@ def get(name: str, day: str, fn: Callable, now: Optional[datetime] = None, load:
         load = None
     v = fn()
     try:
-        if save is not None:
+        if save is not None and (keep is None or keep(v)):
             save(k, {"at": now.isoformat(timespec="seconds"), "v": json.loads(json.dumps(v, default=str))})
     except Exception:                                           # noqa: BLE001
         pass

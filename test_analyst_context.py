@@ -426,3 +426,26 @@ def test_both_posted_spreads_are_kept_as_they_are_when_the_books_disagree_slight
     env = AC.build_game_env(META, [ev("New York Knicks", "Boston Celtics", {"New York Knicks": -7.5, "Boston Celtics": 7.0})], "NBA")
     e = env["Boston Celtics @ New York Knicks"]
     assert (e["home_spread"], e["away_spread"]) == (-7.5, 7.0)
+
+
+def test_shared_matchups_round_trips_tuple_keys(monkeypatch):
+    store = {}
+    calls = []
+
+    def fake(sport, d, eng, proj):
+        calls.append(1)
+        return {("jalen brunson", "Points"): {"factor": 1.1, "opp": "BOS", "allows": 24.0}}, ""
+    monkeypatch.setattr(AC, "load_matchups", fake)
+    kw = dict(load=lambda k, d: store.get(k, d), save=lambda k, v: store.__setitem__(k, v))
+    idx, note = AC.shared_matchups("NBA", "2026-11-29", None, None, **kw)
+    assert idx == {("jalen brunson", "Points"): {"factor": 1.1, "opp": "BOS", "allows": 24.0}} and note == ""
+    idx2, _ = AC.shared_matchups("NBA", "2026-11-29", None, None, **kw)
+    assert idx2 == idx and len(calls) == 1                     # the second visit reads the saved index
+
+
+def test_shared_matchups_never_saves_an_empty_index(monkeypatch):
+    store = {}
+    monkeypatch.setattr(AC, "load_matchups", lambda *a: ({}, "no opponent-matchup data is available for this slate yet"))
+    idx, note = AC.shared_matchups("NBA", "2026-11-29", None, None,
+                                   load=lambda k, d: store.get(k, d), save=lambda k, v: store.__setitem__(k, v))
+    assert idx == {} and "no opponent" in note and store == {}
