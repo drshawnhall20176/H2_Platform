@@ -90,7 +90,12 @@ else:
 
 def _load(sk):
     """This sport's app lines the model has read, as legs (pickem.legs), or (None, why) when there are none."""
-    offers = BBD.pickem_offers(sk, date_str, api)        # Nov 29: shared by both sites for 10 minutes
+    main = BBD.fetch_generic_offers(sk, date_str, api)
+    # Nov 18: only the games the books already posted props for (college basketball lists 70+ games a night)
+    _ids = tuple(sorted({o["event_id"] for o in main if o.get("event_id")}))
+    # Nov 29 (members' site out of memory right after the shared copy went in): back to the process's own cached
+    # fetch -- a fresh multi-megabyte copy parsed out of the database on every visit was too much memory
+    offers = BBD.merge_offers(main, BBD.fetch_pickem_extra_offers(sk, date_str, api, _ids))
     reads = BBD.load_slate_reads(sk, date_str, BBD.O.DEFAULT_BOOK)
     got = PK.legs(reads or {}, offers or [], app, sk)
     if got:
