@@ -125,10 +125,22 @@ if not rows:
             "check back, or lower the smallest edge.")
     st.stop()
 
+import log_ui as LU
+_cg = LU.coach_grader(date_str)                                 # Nov 29 (owner): My Coach's call on each row
+
+
+def _coach(r):
+    m = _model(r)
+    return _cg({"sport": SK, "kind": "Prop", "player": r["player"], "market": r["market"], "side": r["side"],
+                "line": r["line"], "price": r["price"], "book": r["book"], "chance": m if m is not None else r["fair"],
+                "pick": f"{r['player']} {r['market']} {r['side']} {r['line']:g}"})
+
+
 df = pd.DataFrame([{
+    **({"Coach": _coach(r)} if _cg else {}), "Game": r["game"],
     "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
     "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
-    "Books": r["n_books"], "Model": _model(r), "Game": r["game"],
+    "Books": r["n_books"], "Model": _model(r),
     "Check": "⚠ Price may be stale" if r["stale"] else ""} for r in rows])
 items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in rows]
 import card_links as CL
