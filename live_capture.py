@@ -121,14 +121,23 @@ def main(argv=None) -> int:
         print("no ODDS_API_KEY: nothing to check")
         return 0
     stop = time.time() + a.loop * 60
+    tick = 0
     while True:
-        day = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
-        res = capture(day, api)
-        print(f"{datetime.now(pytz.timezone('US/Eastern')):%-I:%M %p} ET  " +
-              (", ".join(f"{k}: {v}" for k, v in res.items()) or "no games in progress"), flush=True)
-        if time.time() + EVERY_MIN * 60 > stop:
+        et = datetime.now(pytz.timezone("US/Eastern"))
+        day = et.strftime("%Y-%m-%d")
+        if tick % 2 == 0:                                       # live edges every EVERY_MIN minutes (credits)
+            res = capture(day, api)
+            print(f"{et:%-I:%M %p} ET  " + (", ".join(f"{k}: {v}" for k, v in res.items()) or "no games in progress"),
+                  flush=True)
+        try:                                                    # Nov 29: alerts every half step (no credits)
+            import alerts as AL
+            print(f"{et:%-I:%M %p} ET  alerts: {AL.run(day)}", flush=True)
+        except Exception as exc:                                # noqa: BLE001
+            print(f"alerts failed: {type(exc).__name__}: {exc}", flush=True)
+        tick += 1
+        if time.time() + EVERY_MIN * 30 > stop:
             break
-        time.sleep(EVERY_MIN * 60)
+        time.sleep(EVERY_MIN * 30)
     return 0
 
 
