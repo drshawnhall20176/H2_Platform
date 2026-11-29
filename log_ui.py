@@ -105,13 +105,38 @@ def relined(it: Dict, line) -> Dict:
                 best_tested=bool(it.get("best_tested")) and ch is not None)
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
+_MEMO: Dict = {}
+TAG_TTL = 600            # the tag records change once a morning
+BETS_TTL = 60            # the coach column's Bet Log read; the log box itself always reads it fresh
+
+
 def _tag_records(sport: str) -> Dict:
+    """Nov 29 (owner: "things have slowed down"): kept 10 minutes per sport -- it reads the sport's morning review
+    (a large report), and the Coach columns asked for it on every rerun of every page."""
+    import time
+    k = ("tags", sport)
+    hit = _MEMO.get(k)
+    if hit and time.time() - hit[0] < TAG_TTL:
+        return hit[1]
     try:
         import pick_records as PR
-        return PR.tag_records(sport)
+        v = PR.tag_records(sport)
     except Exception:                                           # noqa: BLE001
-        return {}
+        v = {}
+    _MEMO[k] = (time.time(), v)
+    return v
+
+
+def _bets_for_coach():
+    """The Bet Log for the Coach columns, read at most once a minute (it was read on every rerun of every page)."""
+    import time
+    hit = _MEMO.get("bets")
+    if hit and time.time() - hit[0] < BETS_TTL:
+        return hit[1]
+    import betlog as B
+    v = B.list_bets()
+    _MEMO["bets"] = (time.time(), v)
+    return v
 
 
 def picked(items: Sequence[Dict], rows: Sequence[int]) -> List[Dict]:
@@ -129,9 +154,8 @@ def coach_grader(day: str):
     if not C.is_owner():
         return None
     try:
-        import betlog as B
         import coach as CO
-        bets = B.list_bets()
+        bets = _bets_for_coach()
     except Exception:                                           # noqa: BLE001
         return None
 
