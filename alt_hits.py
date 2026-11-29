@@ -100,6 +100,15 @@ def for_day(sport: str, day: str, rows: List[Dict], load_odds: Optional[Callable
     if load_odds is None:
         import model_store as MS
         load_odds = lambda h, a: MS.load_odds(sport, day, h, a, LSS.ALT_ARCHIVE)   # noqa: E731
+    # Nov 29 (audit: "No alternate prices saved" on a 10-game NBA night): the board's saved reads carry the market's
+    # display name but no odds key, so no rung could find its player. Fill the key from the sport's market map.
+    try:
+        import sports as _S
+        mm = getattr(_S.get(sport), "market_map", None) or {}
+    except Exception:                                           # noqa: BLE001
+        mm = {}
+    rows = [r if r.get("market_key") or r.get("market") not in mm else dict(r, market_key=mm[r["market"]])
+            for r in rows or []]
     out = []
     for game in sorted({r.get("game") for r in rows or [] if " @ " in str(r.get("game") or "")}):
         away, home = game.split(" @ ", 1)

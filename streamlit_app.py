@@ -38,6 +38,7 @@ getattr(_CG, "tidy", lambda: None)()   # Nov 29: memory freed by earlier page ru
 import table_style as _TS
 _TS.install()             # Nov 23 (owner): every table's columns centered, headers included
 _TS.install_phone()       # Nov 23 (owner): phones get cards instead of wide tables
+_TS.install_dollars()     # Nov 29 (audit): "$5 ... $31" never turns a line into a math formula
 from pathlib import Path
 
 sports = _CG.safe_import("sports")   # Nov 20: survives a code reload landing mid-import

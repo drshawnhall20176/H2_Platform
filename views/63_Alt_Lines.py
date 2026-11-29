@@ -30,11 +30,16 @@ day = st.date_input("Date", datetime.now(eastern).date(), key="ah_day", format="
 @st.cache_data(ttl=900, show_spinner="Reading tonight's alternate prices…", max_entries=8)
 def _load(sport, d):
     rows = TB.load_reads(sport, d) or TB.load_all_props(sport, d)   # every player the model read, not just plays
-    return AH.for_day(sport, d, rows)
+    out = AH.for_day(sport, d, rows)
+    if not out:
+        raise LookupError(d)                                    # Nov 29: never cache an empty answer
+    return out
 
 
 try:
     rs = _load(SPORT, day)
+except LookupError:
+    rs = []
 except Exception as exc:                                        # noqa: BLE001
     st.warning(f"The alternate prices couldn't be read just now ({type(exc).__name__}). Try again shortly.")
     st.stop()

@@ -55,9 +55,7 @@ if not sports.require_trading_access("Bet Log"):
 
  
 if B.USING_POSTGRES:
-    st.success("**Durable storage: connected.** Bets are saved to your Postgres/Supabase database — "
-               "they persist through every reboot and redeploy, and are the same from any device.",
-               icon="✅")
+    pass                                                        # Nov 29 (audit): only a problem is worth a banner
 else:
     st.warning("**Ephemeral storage.** Bets are in a local SQLite file (`data/bets.db`). That's fine "
                "on your own machine, but on Streamlit Cloud this file **resets on every reboot/redeploy — "

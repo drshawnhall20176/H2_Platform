@@ -48,3 +48,14 @@ def test_card_rows_are_his_rungs_with_the_scans_honest_chance():
     assert [r["rung"] for r in got] == ["4+ Rebounds", "8+ Rebounds"] and got[1]["honest"] == 0.71
     assert got[0]["honest"] is None
     assert AH.card_rows({"Player": "X"}, "NBA", "2026-11-25") == []
+
+
+def test_board_reads_without_an_odds_key_still_find_their_rungs():
+    """Nov 29: the saved NBA reads carry the market's display name but no key -- every rung was dropped."""
+    import alt_hits as AH
+    rows = [{"player": "Bam Adebayo", "market": "Rebounds", "market_key": None, "game": "Miami Heat @ Cleveland Cavaliers",
+             "values": [10, 12, 8, 9, 11, 13, 7, 10, 9, 12]}]
+    quotes = [{"market": "player_rebounds_alternate", "name": "Over", "description": "Bam Adebayo", "point": 11.5,
+               "price": 250}]
+    rs = AH.for_day("NBA", "2026-11-29", rows, load_odds=lambda h, a: {"offers": quotes})
+    assert len(rs) == 1 and rs[0]["rung"].startswith("12+")

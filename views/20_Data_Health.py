@@ -14,26 +14,35 @@ import data_freshness as DF
 
 C.base_css()
 C.page_header("🩺", "Data Health",
-             "A single, honest answer to \"is the data behind this platform actually current, or "
-             "silently stale?\" — checked directly against each file's own real state, not a "
-             "workflow's own claimed success.")
+             "Is everything today's picks run on fresh? Checked against the data itself, not a job's say-so.")
+
+# Nov 29 (site audit): what today's slates run on comes first; the baseball files are off-season and go in a fold
+import season_health as SH
+_rows = SH.checks()
+_ov = SH.overall(_rows)
+st.markdown(f"### {SH.ICON[_ov]} " + {"ok": "Everything today's slates run on is fresh",
+                                     "stale": "Something today's slates run on is late",
+                                     "missing": "Something today's slates run on is missing"}[_ov])
+st.dataframe(pd.DataFrame([{"": SH.ICON[r["status"]], "Check": r["name"], "Status": r["note"]} for r in _rows]),
+             hide_index=True, width="stretch")
+st.caption("Morning reviews and refits run before 9 AM; long-shot scans every few hours on game days; the pick'em "
+           "board every 10 minutes while anyone has it open. Memory is this app's own process.")
 
 results = DF.check_all_sources()
 overall = DF.overall_status(results)
+_mlb = st.expander("⚾ Baseball files (off-season)", expanded=False)
 
 STATUS_ICON = {"green": "🟢", "yellow": "🟡", "red": "🔴"}
 STATUS_LABEL = {"green": "All tracked sources are healthy", "yellow": "One or more sources are stale",
                "red": "One or more sources need attention"}
 
-st.markdown(f"### {STATUS_ICON[overall]} {STATUS_LABEL[overall]}")
-st.caption("Green = fresh and healthy · Yellow = stale, likely a silently failed refresh · "
-          "Red = missing, unreadable, or an implausibly thin row count")
-
-st.divider()
+_mlb.markdown(f"**{STATUS_ICON[overall]} {STATUS_LABEL[overall]}**")
+_mlb.caption("Green = fresh and healthy · Yellow = stale, likely a silently failed refresh · "
+             "Red = missing, unreadable, or an implausibly thin row count")
 
 for r in results:
     icon = STATUS_ICON[r["status"]]
-    with st.container(border=True):
+    with _mlb.container(border=True):
         c1, c2, c3 = st.columns([2, 1, 1])
         with c1:
             st.markdown(f"**{icon} {r['name']}**")
@@ -47,11 +56,7 @@ for r in results:
         with c3:
             st.metric("Rows", r["row_count"] if r["row_count"] is not None else "—")
 
-st.divider()
-st.caption("Tracks the file-based sources refreshed by refresh-statcast.yml and "
-          "refresh-matchups.yml (both on a real, confirmed daily schedule) — the exact files "
-          "behind this session's real bugs. Line-history/CLV data lives in a database instead "
-          "of a committed file, a genuinely different mechanism, and isn't tracked here yet.")
+_mlb.caption("Baseball's daily files, refreshed by refresh-statcast and refresh-matchups.")
 
 st.divider()
 C.section_header("🪙", "Odds API credits — where they go")
