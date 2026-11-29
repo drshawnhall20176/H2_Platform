@@ -130,6 +130,19 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
     except Exception:                                                   # noqa: BLE001
         pass
 
+    # Nov 29: the Owner Office pages (tools/office_check.py, same nightly run)
+    try:
+        rec = get("officecheck:last", None) or {}
+        if rec:
+            age = _age(rec.get("at"), now)
+            failed = rec.get("failed") or []
+            st_ = "missing" if failed else ("stale" if (age is None or age > timedelta(hours=30)) else "ok")
+            out.append(_row("Owner Office page check", st_, _parse(rec.get("at")),
+                            f"{rec.get('pages')} pages opened" + (f" · failed: {', '.join(failed[:4])}" if failed else "")
+                            + (f" · over 30 s: {', '.join((rec.get('slow') or [])[:4])}" if rec.get("slow") else "")))
+    except Exception:                                                   # noqa: BLE001
+        pass
+
     # rule scoreboard and shut-off
     for key, name in (("rules:scoreboard", "Rule scoreboard"), ("shutoff:status", "Shut-off refit")):
         try:

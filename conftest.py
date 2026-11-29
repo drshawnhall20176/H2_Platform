@@ -98,3 +98,15 @@ def _no_live_injury_report(monkeypatch):
         monkeypatch.setattr(NZ, "_load", lambda season: [])
     except Exception:                                           # noqa: BLE001
         pass
+
+
+@pytest.fixture(autouse=True)
+def _espn_range_query_on(monkeypatch):
+    """Nov 29: the app no longer tries ESPN's date-range query (basketball_engine.RANGE_QUERY = False: it answers 400
+    for every range). The existing tests pin the range-then-fallback behaviour with fake fetchers, so they run with
+    the attempt on; test_espn_range_off covers the app's setting."""
+    try:
+        import basketball_engine as _BB
+        monkeypatch.setattr(_BB, "RANGE_QUERY", True)
+    except Exception:                                           # noqa: BLE001
+        pass
