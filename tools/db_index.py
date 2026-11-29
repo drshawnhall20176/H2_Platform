@@ -15,9 +15,19 @@ INDEXES = [
 
 
 def main() -> int:
+    for attempt in range(6):                                    # the pooler drops a fresh connection now and then
+        try:
+            return _run()
+        except Exception as e:                                  # noqa: BLE001
+            print(f"attempt {attempt + 1}: {type(e).__name__}: {str(e)[:120]}", flush=True)
+            time.sleep(15)
+    return 1
+
+
+def _run() -> int:
     import psycopg2
     url = os.environ["DATABASE_URL"]
-    con = psycopg2.connect(url)
+    con = psycopg2.connect(url, keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5)
     con.autocommit = True                                       # CONCURRENTLY can't run inside a transaction
     with con.cursor() as cur:
         cur.execute("SET statement_timeout = 0")
