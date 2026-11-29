@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS line_snapshots (
     commence_time TEXT
 );
 CREATE INDEX IF NOT EXISTS line_snapshots_sport_captured ON line_snapshots (sport, captured_at);
+CREATE INDEX IF NOT EXISTS line_snapshots_player ON line_snapshots (sport, player, market);
 """
 
 _FIELDS = ["captured_at", "sport", "game", "player", "market", "side", "line",
@@ -140,6 +141,8 @@ CREATE TABLE IF NOT EXISTS line_snapshots (
 -- table (12 s for NBA's 2,774 rows today).
 CREATE INDEX IF NOT EXISTS line_snapshots_sport_captured ON line_snapshots (sport, captured_at);
 """
+# Nov 29: the (sport, player, market) index the player cards' lookups need is built once, concurrently, by
+# tools/db_index.py (db-index.yml) -- never here, where every process would wait on the 386 MB table's lock.
 
 
 _PG_READY = False                            # the table is created once per process, not once per query
@@ -155,7 +158,11 @@ def _pg_conn():
     try:
         if not _PG_READY:
             with con.cursor() as cur:
-                cur.execute(_PG_SCHEMA)
+                # Nov 29 (owner: the site stalled): only when the table is missing -- CREATE INDEX IF NOT EXISTS
+                # still locks a 1.8M-row table against writes, and every new process ran it
+                cur.execute("SELECT to_regclass('public.line_snapshots')")
+                if cur.fetchone()[0] is None:
+                    cur.execute(_PG_SCHEMA)
             con.commit()
             _PG_READY = True
         yield con
