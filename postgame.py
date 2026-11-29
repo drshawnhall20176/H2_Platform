@@ -135,7 +135,31 @@ def football_box(summary: Optional[Dict]) -> Dict:
         if abbr:
             out["score"][abbr] = _num(c.get("score"))
     out["final"] = bool((((comp.get("status") or {}).get("type") or {}).get("completed")))
+    out["plays"] = _play_text(summary)
     return out
+
+
+def _play_text(summary: Dict) -> str:
+    """Every play's text, normalized, one " | " between plays (Nov 29). A receiver who was targeted but never caught
+    a pass is in no box-score group, only in the plays ("pass incomplete to Marcel Williams")."""
+    texts = []
+    drives = summary.get("drives") or {}
+    for d in (drives.get("previous") or []) + ([drives["current"]] if isinstance(drives.get("current"), dict) else []):
+        for pl in d.get("plays") or []:
+            texts.append(pl.get("text"))
+    for pl in summary.get("scoringPlays") or []:
+        texts.append(pl.get("text"))
+    return " | ".join(_norm(t) for t in texts if t)
+
+
+def in_plays(box: Dict, player: str) -> bool:
+    """True when the player's full name appears in the game's play-by-play (football only). Full names only: an
+    initial-and-surname match ("M.Williams") could be someone else."""
+    name = _norm(PE.norm_name(player))
+    plays = (box or {}).get("plays") or ""
+    if len(name.split()) < 2 or not plays:
+        return False
+    return re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", plays) is not None
 
 
 _BASKETBALL = {"MIN": "min", "PTS": "pts", "REB": "reb", "AST": "ast", "STL": "stl", "BLK": "blk", "TO": "tov",
