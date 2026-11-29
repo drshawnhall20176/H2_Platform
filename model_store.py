@@ -137,11 +137,18 @@ def _conn(db_path: Optional[str] = None):
         global _SNAP_SCHEMA_DONE
         with B._pg_conn() as con:
             if not _SNAP_SCHEMA_DONE:                           # Nov 17: once per process, not on every read
+                # Nov 29 (owner: the site slowed to a stall): ALTER TABLE takes the table's exclusive lock even when
+                # the column already exists, and a waiting ALTER queues every read of prop_snapshots behind it. With
+                # the live-capture and alert jobs starting new processes all day, each one's ~30 ALTERs kept the
+                # site's reads waiting. Only the missing columns are altered now -- usually none, so no lock at all.
                 with con.cursor() as cur:
-                    cur.execute(_SNAP_SCHEMA.format(pk="SERIAL PRIMARY KEY"))
+                    cur.execute("SELECT column_name FROM information_schema.columns WHERE table_name = 'prop_snapshots'")
+                    have = {r[0] for r in cur.fetchall()}
+                    cur.execute(_SNAP_SCHEMA.format(pk="SERIAL PRIMARY KEY"))   # CREATE ... IF NOT EXISTS: no lock
                     for c in _SNAP_ADDED + tuple(FIRST_COLS) + tuple(BET_COLS):
-                        cur.execute(f"ALTER TABLE prop_snapshots ADD COLUMN IF NOT EXISTS {c} "
-                                    f"{'TEXT' if c in _TEXT_ADDED else 'REAL'}")
+                        if c not in have:
+                            cur.execute(f"ALTER TABLE prop_snapshots ADD COLUMN IF NOT EXISTS {c} "
+                                        f"{'TEXT' if c in _TEXT_ADDED else 'REAL'}")
                 con.commit()
                 _SNAP_SCHEMA_DONE = True
             yield con, "%s"
