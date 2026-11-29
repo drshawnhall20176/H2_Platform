@@ -315,7 +315,8 @@ _USE_FILTER = {"All playable": ("🎟️ Parlay + Single", "🎟️ Parlay leg",
                "Singles": ("🎟️ Parlay + Single", "🎯 Single only"),
                "Parlay legs": ("🎟️ Parlay + Single", "🎟️ Parlay leg"),
                BBD_PE.MOST_PROBABLE: (),      # Nov 2: 60%+ to hit, 15%+ cushion, not held for news (any Use tag)
-               BBD_PE.MONEY_PICK + "s": ()}   # Nov 19: the edge band that has returned money in testing
+               BBD_PE.MONEY_PICK + "s": (),   # Nov 19: the edge band that has returned money in testing
+               "Every read": ()}              # Nov 29 (owner: a complete list): ⚪ No edge and reference rows too
 if _active.key == "NCAAMB" and _props_model:       # Nov 20 (weekend audit): say it where the picks are
     st.warning("College basketball props are new and running hot: their first ~70 graded picks said 53–57% and hit "
                "44–46%. Treat these chances as optimistic until the record catches up — the game-line 💰 picks "
@@ -328,12 +329,15 @@ _use_pick = (st.radio("Show", list(_USE_FILTER), horizontal=True, key="bb_use_fi
                            "that doesn't isn't promoted. A line only a pick'em app posts "
                            "is never a 🔒: no sportsbook price checks it. " + BBD_PE.MONEY_HELP)
              if _props_model else "All playable")
+if _props_model and _use_pick != "Every read" and any(p.get("RefOnly") and p["Market"] in mkt_pick for p in slot_plays):
+    st.caption("Anytime TD scorers under 50% are listed only under **Every read**: they're there so the market is "
+               "complete, not as picks.")
 # Nov 1: Over / Under only (other sides -- a team, "Yes" -- show under All Sides).
 _side_pick = C.side_filter(slot_plays, key="bb_side_filter")
 view = [p for p in slot_plays if p["Market"] in mkt_pick and p["Conviction"] >= min_conv
         and (not _props_model or (BBD_PE.play_is_lock(p) if _use_pick == BBD_PE.MOST_PROBABLE else
                                   BBD_PE.play_is_money(_active.key, p) if _use_pick == BBD_PE.MONEY_PICK + "s" else
-                                  p.get("Use") in _USE_FILTER[_use_pick]))
+                                  True if _use_pick == "Every read" else p.get("Use") in _USE_FILTER[_use_pick]))
         and (_side_pick == "All Sides" or p.get("Side") == _side_pick)]
 _held = [p for p in slot_plays if p["Market"] in mkt_pick and p.get("Lean") == "Check news"]
 view = grading.filter_min_probability(view, min_prob_pct / 100.0)

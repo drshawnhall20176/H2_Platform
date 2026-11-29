@@ -132,7 +132,8 @@ def test_anytime_td_reads_are_yes_plays():
            "under_price": None, "flags": [], "out": False, "book": {"best_over": ("draftkings", 110)}}
     p = SP.play_from_row(row, None)
     assert p["Side"] == "Yes" and p["Line"] is None
-    assert SP.play_from_row(dict(row, side="Under", p_final=0.4), None) is None
+    ref = SP.play_from_row(dict(row, side="Under", p_final=0.4), None)        # Nov 29: listed as a reference row
+    assert ref["RefOnly"] and ref["Use"] == "⚪ No edge" and ref["ModelProb"] == 0.4
 
 
 def test_only_games_with_posted_props_get_built(monkeypatch):
@@ -153,7 +154,16 @@ def test_anytime_td_yes_under_50_shows_when_the_price_pays(monkeypatch):
             "line_src": "book", "projection": 0.46, "values": [0, 1, 0, 0], "dist": "count", "side": "Under",
             "p_final": 0.28, "p_model": 0.37, "p_market": 0.21, "lean": "No lean", "ev": None, "over_price": 330,
             "under_price": None, "flags": [], "out": False, "book": {"best_over": ("draftkings", 330)}}
-    assert SP.TD_YES_UNDER_50 is False and SP.play_from_row(base, None) is None   # Nov 17: switched off
+    assert SP.TD_YES_UNDER_50 is False
+    monkeypatch.setattr(SP, "TD_YES_REFERENCE", False)
+    assert SP.play_from_row(base, None) is None                                      # Nov 17: switched off
+    monkeypatch.setattr(SP, "TD_YES_REFERENCE", True)                                 # Nov 29: listed, never a pick
+    ref = SP.play_from_row(base, None)
+    import props_engine as PE
+    assert ref["Use"] == "⚪ No edge" and ref["RefOnly"] and ref["Side"] == "Yes" and "not a pick" in ref["UseWhy"]
+    assert ref["Conviction"] == 1.0 and not PE.play_is_money("NFL", ref) and not PE.play_is_lock(ref)
+    assert not PE.play_in_money_band("NFL", ref)
+    monkeypatch.setattr(SP, "TD_YES_REFERENCE", False)
     monkeypatch.setattr(SP, "TD_YES_UNDER_50", True)
     p = SP.play_from_row(base, None)
     assert p["Side"] == "Yes" and p["Use"] == "🎯 Single only" and abs(p["EV"] - (0.28 * 4.3 - 1)) < 1e-9
