@@ -34,9 +34,9 @@ def test_report_is_cached(monkeypatch):
     calls = []
     monkeypatch.setattr(IC, "_fetch", lambda s: calls.append(s) or {"rj barrett": "out"})
     IC._cache.clear()
-    assert IC.report("NBA", now=1000) == {"rj barrett": "out"} and IC.report("NBA", now=1300)
+    assert IC.report("NBA", now=1000) == {"rj barrett": "out"} and IC.report("NBA", now=1200)
     assert calls == ["NBA"]
-    IC.report("NBA", now=2000)
+    IC.report("NBA", now=1400)
     assert calls == ["NBA", "NBA"]
     IC._cache.clear()
 

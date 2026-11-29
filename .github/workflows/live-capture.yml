@@ -1,0 +1,43 @@
+# Record the live edges (live_capture.py, Nov 29) and send the Discord alerts (alerts.py, every 5 minutes): every 10 minutes while games are in progress, the Live page's own
+# read of each live game against the books' live game lines and player props, each 🟢 edge kept at its first sighting
+# and graded when the game ends -- whether or not anyone has the page open. Each run checks for 28 minutes; a run
+# starts every half hour from 11 AM to 2 AM ET. Nothing is fetched from the odds feed for a league with no live game.
+name: live-capture
+
+on:
+  schedule:
+    - cron: "2,32 16-23 * * *"
+    - cron: "2,32 0-6 * * *"
+  workflow_dispatch:
+    inputs:
+      loop:
+        description: "Keep checking every 10 minutes for this many minutes (0 = once)"
+        default: "28"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Record the live edges
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+        run: python -u live_capture.py --loop "${{ inputs.loop || '28' }}"

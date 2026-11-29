@@ -1,0 +1,52 @@
+import ev_board as EV
+
+
+def _offer(over, under, ex=None, point=20.5):
+    o = {"market": "player_points", "player": "A", "point": point, "over": over, "under": under,
+         "home_team": "Knicks", "away_team": "Celtics", "commence_time": "2026-11-29T23:00:00Z", "event_id": "e"}
+    if ex:
+        o["pickem"] = {"novig": {"over": {"price": ex[0]}, "under": {"price": ex[1]}}}
+    return o
+
+
+def test_a_soft_price_against_the_others_is_found():
+    off = _offer({"draftkings": -110, "fanduel": -115, "betmgm": -110, "caesars": 130},
+                 {"draftkings": -110, "fanduel": -105, "betmgm": -110, "caesars": -160})
+    rows = EV.find([off], "NBA", {"player_points": "Points"})
+    r = rows[0]                                                # best edge first (FanDuel's Under also clears 2%)
+    assert r["book"] == "caesars" and r["side"] == "Over" and r["market"] == "Points" and r["n_books"] == 3
+    assert 0.08 < r["ev"] < 0.2 and r["game"] == "Celtics @ Knicks"
+
+
+def test_leave_one_out_and_min_books():
+    off = _offer({"draftkings": -110, "fanduel": 130}, {"draftkings": -110, "fanduel": -160})
+    assert EV.find([off], "NBA") == []                         # only one other book behind the fair price
+
+
+def test_exchange_counts_double_and_can_be_the_price():
+    tw = EV.two_way(_offer({"draftkings": -110}, {"draftkings": -110}, ex=(-150, 130)))
+    assert set(tw) == {"draftkings", "novig"}
+    p, n = EV.fair_over(tw)
+    assert n == 2 and p > 0.55                                 # pulled toward the exchange's ~58%
+
+
+def test_record_and_keys():
+    rows = [{"result": "win", "price": 120}, {"result": "loss", "price": -110}, {"result": None}]
+    rec = EV.record(rows)
+    assert rec["n"] == 2 and rec["w"] == 1 and abs(rec["units"] - 0.2) < 1e-9
+    saved = {}
+    r = {"sport": "NBA", "player": "A", "market_key": "player_points", "side": "Over", "line": 20.5, "stale": False}
+    assert EV.record_new("2026-11-29", [r, dict(r, stale=True, line=21.5)], "t", save=lambda it: saved.update(it) or len(it)) == 1
+    assert list(saved) == ["2026-11-29|NBA|A|player_points|Over|20.5"]
+
+
+def test_grade_days_marks_wins_and_losses(monkeypatch):
+    import json
+    import pickem_slip as PKS
+    store = {"2026-11-28|NBA|A|player_points|Over|20.5": json.dumps(
+        {"day": "2026-11-28", "sport": "NBA", "player": "A", "market": "Points", "market_key": "player_points",
+         "side": "Over", "line": 20.5, "game": "Celtics @ Knicks", "price": 120, "result": None})}
+    monkeypatch.setattr(PKS, "grade_lines", lambda lines, d, fetch=None: [dict(lines[0], hit=True, actual=25)])
+    out = {}
+    n = EV.grade_days(["2026-11-28"], get=lambda s: store, save=lambda it: out.update(it))
+    assert n == 1 and json.loads(next(iter(out.values())))["result"] == "win"

@@ -738,9 +738,44 @@ def _injuries(sport: str, away: str, home: str, day: str, key: str = "gc") -> No
                             f'{" (" + e["type"] + ")" if e.get("type") else ""}'
                             f'{" · back ~" + e["returns"][5:].replace("-", "/") if _future(e.get("returns")) and e["status"] == "out" else ""}'
                             f'</div>', unsafe_allow_html=True)
-    st.caption("🚑 out · ⚠️ questionable — ESPN's injury report, checked every 10 minutes. The saved projection was "
+    st.caption("🚑 out · ⚠️ questionable — ESPN's injury report, checked every 5 minutes. The saved projection was "
                "built before some of this news; picks on players ruled out are taken off the boards. Tap a name for "
                "his card.")
+    _who_gains(sport, away, home, rep, key)
+
+
+def _who_gains(sport: str, away: str, home: str, rep, key: str) -> None:
+    """Nov 29 (owner: "who benefits"): for each player ruled out tonight, the teammates who have played more and shot
+    more in this season's games without him (who_benefits.py). On demand: the first look reads up to 25 box scores a
+    team (kept 6 hours)."""
+    import streamlit as st
+    import injury_check as IC
+    import who_benefits as WB
+    if sport not in WB.PATH:
+        return
+    outs = [e for t in (away, home) for e in IC.for_team(sport, t, rep) if e["status"] == "out"]
+    if not outs:
+        return
+    if not st.toggle("📈 Who gains when they sit", key=f"{key}_gains", value=False,
+                     help="Each teammate's minutes, shots and points per game this season with and without the player "
+                          "who is out. The first look takes a few seconds."):
+        return
+
+    @st.cache_data(ttl=6 * 3600, show_spinner=False, max_entries=16)
+    def _boxes(sp, abbr):
+        return WB.team_boxes(sp, abbr)
+
+    for e in outs:
+        try:
+            rows = WB.split(_boxes(sport, e.get("abbr") or e.get("team")), e["name"])
+        except Exception:                                       # noqa: BLE001
+            rows = []
+        gains = WB.gainers(rows, n=4)
+        if gains:
+            st.markdown(f"**Without {e['name']}:** " + " · ".join(f"{g['player']} {g['what']}" for g in gains))
+        else:
+            st.caption(f"Without {e['name']}: not enough games without him this season to say "
+                       f"({WB.MIN_WITHOUT}+ needed).")
 
 
 def _nhl(away: str, home: str, day: str) -> None:

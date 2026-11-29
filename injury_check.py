@@ -1,5 +1,5 @@
 """
-injury_check.py — who is out tonight, from ESPN's league-wide injury report, checked at read time (Nov 18).
+injury_check.py — who is out tonight, from ESPN's league-wide injury report, checked at read time (Nov 18; every 5 minutes since Nov 29).
 
 The owner saw RJ Barrett 45+ Pts+Reb+Ast at the top of tonight's long shots after Barrett had been ruled out
 (Sportsnet, 5:55 PM ET). The long-shot scan had run at 4:13 PM, before the news, and its saved picks are shown for
@@ -22,7 +22,7 @@ from typing import Callable, Dict, Iterable, List, Optional
 LEAGUES = {"NBA": "basketball/nba", "NFL": "football/nfl", "NHL": "hockey/nhl", "WNBA": "basketball/wnba",
            "NCAAF": "football/college-football", "NCAAMB": "basketball/mens-college-basketball"}
 URL = "https://site.api.espn.com/apis/site/v2/sports/{path}/injuries"
-TTL = 600
+TTL = 300                   # Nov 29 (owner: news speed): 5 minutes (was 10)
 _OUT_STATUS = {"out", "doubtful", "injured reserve", "suspension", "ir", "out for season"}
 _OUT_TEXT = re.compile(r"\b(?:is|will be|has been ruled|ruled|remains?)\s+(?:out|doubtful)\b|\bwon't play\b|\bwill not play\b",
                        re.I)
