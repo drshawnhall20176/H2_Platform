@@ -131,3 +131,16 @@ def test_the_saved_scan_keeps_every_tested_rung_past_the_cap():
     rows = LSS.cap_rows(found, n=200)
     assert rows[:200] == found[:200]
     assert sum(r["tested"] for r in rows) == sum(r["tested"] for r in found)
+
+
+def test_nfl_long_shots_read_the_defense_but_never_ticket_it():
+    """Nov 29 (owner: "what about defensive?"): sacks and tackles ladders are scanned, labelled new, kept off the ticket."""
+    import long_shots as LS
+    import long_shots_scan as LSS
+    alt = LS.SPORTS["NFL"]["alt"]
+    assert alt["player_sacks_alternate"] == "player_sacks"
+    assert alt["player_tackles_assists_alternate"] == "player_tackles_assists"
+    assert "Sacks" not in LSS.TESTED["NFL"]
+    assert LSS.note({"sport": "NFL", "Market": "Sacks"}).startswith("🆕")
+    assert LSS.note({"sport": "NFL", "Market": "Pass Yards"}).startswith("Other market")
+    assert LSS.note({"sport": "NFL", "Market": "Rush Yards", "tested": True}).startswith("✅")
