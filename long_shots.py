@@ -80,6 +80,10 @@ def finder(reads: Dict, quotes: List[Dict], norm, prob_over, sport: str = "NBA")
         n = float(q["point"]) + 0.5                              # "Over 7.5" = 8+
         floor = r.get("sd_floor") or (0.25, 1.0)
         raw = prob_over(r["projection"], r.get("values") or [], n - 0.5, r.get("dist") or "normal", *floor)
+        if main in YES_MARKETS and r.get("p_final") is not None:
+            # Nov 29: a "Yes" uses the board's blended chance (model + the books' TD price, calibration.trust) -- the
+            # model alone ran high on touchdowns (sub-50% "Yes" reads lost 30.8 units, Nov 3-17)
+            raw = min(raw, float(r["p_final"]))
         real = honest(raw, r.get("market") or "", sport)
         price = float(q["price"])
         if real is None or real < MIN_REAL or price > MAX_SHOWN_ODDS:

@@ -189,13 +189,24 @@ ICON_KEY = ("🃏 Bet = a tested tag · 🧪 Tracking = the close-gap rule being
             "rule being tracked forward — information until it earns its tag).")
 
 
-def show_table(rows: Sequence[Dict]) -> None:
+def show_table(rows: Sequence[Dict], key: Optional[str] = None, day: Optional[str] = None) -> None:
+    """The game-lines table. Nov 29 (owner: "there is no way to get to the game card from here"): with a `key`, tapping
+    a row opens that game's card."""
     import pandas as pd
     import streamlit as st
     df = pd.DataFrame([{k: v for k, v in r.items() if not k.startswith("_")} for r in rows])
-    st.dataframe(df, hide_index=True, width="stretch",
-                 column_config={"Price": st.column_config.NumberColumn(format="%+d"),
-                                "Chance": st.column_config.NumberColumn(format="percent")})
+    cfg = {"Price": st.column_config.NumberColumn(format="%+d"),
+           "Chance": st.column_config.NumberColumn(format="percent")}
+    if key:
+        try:
+            import card_links as CL
+            items = [dict(r, date=day or r.get("date")) for r in rows]
+            CL.table(df, key, items, CL.open_game(lambda r: r.get("League") or r.get("sport")),
+                     caption="Tap a row to open its game card.", hide_index=True, width="stretch", column_config=cfg)
+            return
+        except Exception:                                       # noqa: BLE001 -- the plain table below
+            pass
+    st.dataframe(df, hide_index=True, width="stretch", column_config=cfg)
 
 
 def render(league: str, date_str: str, board_plays: Sequence[Dict]) -> None:
@@ -221,7 +232,7 @@ def render(league: str, date_str: str, board_plays: Sequence[Dict]) -> None:
         _ck = _GPc.bet_filter(f"cl_bet_{league}")               # Nov 24 (owner): filter buttons
         pl = [r for r in pl if r["Bet?"] in _ck]
     if pl:
-        show_table(pl)
+        show_table(pl, key=f"cl_tbl_{league}", day=date_str)
         cand = ""
         if league == "NCAAMB":
             try:

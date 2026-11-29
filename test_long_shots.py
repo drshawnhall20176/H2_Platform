@@ -102,3 +102,14 @@ def test_anytime_td_grades_as_one_plus():
     assert LSS._rung({"Bet": "8+ Assists", "Market": "Assists"}) == 8.0
     import long_shots as LS
     assert "player_anytime_td" in LS.SPORTS["NFL"]["alt"] and "player_anytime_td" in LS.SPORTS["NCAAF"]["alt"]
+
+
+def test_anytime_td_uses_the_blended_chance_when_lower():
+    import long_shots as LS
+    import props_engine as PE
+    reads = {(1, "player_anytime_td"): {"player": "Tight End", "market": "Anytime TD", "projection": 0.6,
+                                        "values": [1, 1, 0, 1, 0, 1, 0, 1], "dist": "count", "line": 0.5,
+                                        "game": "A @ B", "p_final": 0.21}}
+    quotes = [{"market": "player_anytime_td", "name": "Yes", "description": "Tight End", "point": None, "price": 450}]
+    r = LS.finder(reads, quotes, PE.norm_name, PE.prob_over, sport="NFL")[0]
+    assert abs(r["Model raw"] - 0.21) < 1e-9
