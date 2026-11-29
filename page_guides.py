@@ -1,0 +1,267 @@
+"""
+page_guides.py -- one "How to read this page" fold under every page's header (Nov 29, grades plan 4).
+
+The page-by-page grading found most pages explain themselves only in long captions, and the few with a guide each did it
+differently. Every page that uses components.page_header now gets the same collapsed fold right under its title, with
+three short lines: what the page is for, how to read it, and what to do with it.
+
+The guide is picked by the page file's number (views/39_Analyst_Desk.py -> "39"), read from the caller of page_header,
+so no page has to opt in. Pages that already carry their own full guide (My Coach, Position Matchups, Test list, NCAAF
+Game Lab) are left out so there is never two. Wording stays plain and never names a page (the customer build renames
+some pages).
+"""
+from __future__ import annotations
+
+import os
+import re
+from typing import Dict, Optional, Tuple
+
+# lead number -> (what it's for, how to read it, what to do with it)
+GUIDES: Dict[str, Tuple[str, str, str]] = {
+    "0": ("The one-screen overview of the whole model: how it prices, sizes and keeps itself honest.",
+          "Proof panels fill in only from real logged results; an empty panel means there isn't enough record yet, not a "
+          "bad record.",
+          "Use it to explain the platform to someone new, then go to the day's picks."),
+    "1": ("The model's strongest leans across the whole slate, with the reasons behind each.",
+          "Chance is the model's estimate the pick hits; Edge compares it with the book's price. The Use tag says how "
+          "the tested rules would play it (single, parlay leg, or ⚪ No edge).",
+          "Start with the plays tagged for singles, check the reason, then open the player card before you bet."),
+    "2": ("Every game on the slate, graded, so no game gets lost behind the two or three busiest matchups.",
+          "Games are sorted by their best play. Inside each game, plays run strongest first, with the same Chance, "
+          "Edge and Use columns as the main board.",
+          "Pick the game you care about and read down its list; skip anything marked ⚪ No edge."),
+    "3": ("Ready-made parlays built from the model's top graded plays, from safer two-leg tickets to long shots.",
+          "Each tier shows the ticket's combined chance of hitting and what it pays. More legs means a lower chance, "
+          "even when every leg looks strong.",
+          "Choose the tier that matches the risk you want, and keep parlay stakes smaller than singles."),
+    "4": ("Several small, independent long-shot positions, sized like a trader would size speculative buys.",
+          "Each position wins or loses on its own; the basket's range shows how many usually land on a normal night.",
+          "Stake each position small and expect most to miss: the point is that one or two hits cover the rest."),
+    "5": ("Which side of each baseball game has the fresher bullpen tonight.",
+          "Workload over the last few days is turned into a freshness read for each pen; the gap between the two sides "
+          "is what matters.",
+          "Use it as a check on a moneyline before you bet it, not as a pick by itself."),
+    "6": ("Each baseball game's key signals side by side, plus injuries.",
+          "Each signal says which side it favors; the summary only leans a side when several independent signals agree.",
+          "Use it to sanity-check a game-level bet and to spot games worth a closer look."),
+    "7": ("Starting pitchers: who is due to regress, and what each projects against tonight's lineup.",
+          "ERA well above FIP points to better days ahead, and well below points to worse. Projections are adjusted for "
+          "how often the opposing lineup strikes out and walks.",
+          "Compare a starter's projected strikeouts or outs with the posted line."),
+    "8": ("Every projected hitter on the slate ranked for a home run tonight.",
+          "Rankings blend the hitter's power, the pitcher he faces and the handedness matchup. The badge says whether "
+          "the lineup is confirmed or projected.",
+          "Wait for confirmed lineups before betting a home run prop."),
+    "9": ("One pitcher's arsenal against one hitter's weak spots, pitch type by pitch type.",
+          "Green marks a pitch the hitter struggles with; the more the pitcher throws it, the more it matters.",
+          "Use it to back or fade a hitter's prop in a single matchup."),
+    "10": ("Basketball players whose form and matchup line up tonight, ranked slate-wide.",
+           "Each row shows the player's recent average, how much the opponent allows at that stat, and the adjusted "
+           "projection against the line.",
+           "Look for a projection clearly past the line with a soft opponent, then check minutes and injuries."),
+    "11": ("One basketball player against one opponent: recent form, head-to-head this season, and the defense's trend.",
+           "The trend chart shows recent games against the line; the defense read says whether the opponent has been "
+           "getting looser or tighter lately.",
+           "Use it to confirm or talk yourself out of a single prop."),
+    "12": ("One football player against one opponent: recent form, head-to-head, and the defense's recent trend.",
+           "The chart shows each recent game against the line; the defense read compares the last few weeks with the "
+           "season.",
+           "Use it before betting a single player prop, and check the injury report it shows."),
+    "13": ("Who is most likely to score a touchdown this week.",
+           "The chance is shrunk toward the position's normal rate so a lucky few weeks don't overstate it. Fair odds "
+           "are what that chance would pay with no house edge.",
+           "Bet only when the book's price is longer than the fair odds shown."),
+    "14": ("Quarterbacks: passing-yard projections for this matchup, and who is due for touchdown or interception "
+           "regression.",
+           "Projections scale each quarterback's recent form by how much this defense allows. A touchdown-to-"
+           "interception ratio far from his normal tends to come back.",
+           "Compare the projection with the posted passing-yards line."),
+    "15": ("Every prop priced by the model, and, once odds are fetched, ranked by value at the book's own line.",
+           "Model board: chance and fair price with no odds needed. Live edges: EV% after the book's margin is "
+           "removed.",
+           "Fetch odds only when you're ready to bet (it uses credits), then work down the EV% list."),
+    "16": ("How the model's board held up against what actually happened on an earlier day.",
+           "Hits and misses are graded against the pre-game chance, and you can see where the players who produced were "
+           "ranked.",
+           "Use it to judge the model over many days, not to chase a single surprise."),
+    "17": ("The model's real bets and its own recommendations from last night, by market.",
+           "Real bets and the model's recommendations are kept apart on purpose; each chart shows hits against misses.",
+           "Use it to show the record, and keep in mind how few bets a small sample holds."),
+    "18": ("Your betting ledger: log bets, record closing lines, settle results and see what works.",
+           "ROI is profit per dollar staked. CLV says whether you beat the closing line, the best early sign of an edge. "
+           "The calibration chart checks whether 60% picks hit about 60% of the time.",
+           "Log every bet as you place it; the coach check at the top tells you where you stand for the day."),
+    "19": ("The proof page: closing-line value, results by market, calibration and graded picks.",
+           "Every number comes straight from logged bets. Markets with few bets have wide ranges.",
+           "Lean into the markets that hold up over a real sample, and cut the ones that don't."),
+    "20": ("Is everything the day's picks depend on fresh right now?",
+           "🟢 fresh, 🟡 late, 🔴 missing or failing, each with when it last ran.",
+           "Anything red or yellow: check it before trusting the day's picks."),
+    "21": ("Selections worth talking about on a show or in Discord, with the reasoning behind each.",
+           "Conviction ranks by how far the model is from a typical line; Live value ranks by real value against live "
+           "prices.",
+           "Pick a few that tell a story, and present them as interesting, not as locks."),
+    "22": ("A full show rundown, built fresh each day.",
+           "Segments run in order: yesterday's results, the slate, top selections, sleepers and fades, a teaching "
+           "segment and the game plan.",
+           "Copy the rundown into your show notes and fill in the prompts."),
+    "23": ("Tonight's fights with their odds and the chance each price implies.",
+           "Implied chance is what the price says after the house margin; there is no model pick here yet.",
+           "Use it to ground community picks in the real price."),
+    "24": ("Saved filters that flag matching plays on today's board automatically.",
+           "Each named filter lists today's plays that match it; an empty list means nobody fits today.",
+           "Build a filter once for an idea you check often, then look here each day."),
+    "25": ("Football players whose form and matchup line up this week, ranked slate-wide.",
+           "Each row shows recent form, what the opponent allows at that stat, and the adjusted projection against the "
+           "line.",
+           "Look for a projection clearly past the line against a soft defense, then check the injury report."),
+    "26": ("A baseball player's recent games against the line, with venue and time-of-day splits.",
+           "Bars above the line are games that cleared it. The splits filter to home or away, day or night.",
+           "Use it to see whether a player is trending toward or away from tonight's number."),
+    "27": ("A team's runs over the first three or five innings, one game and one side at a time.",
+           "The projection is compared with the posted team-total line for that part of the game.",
+           "Bet only when the projection clears the line by a real margin."),
+    "28": ("The season's schedule for the selected sport, week by week or day by day.",
+           "Each game shows its time and teams; tap through to the game card where one exists.",
+           "Use it to plan which slates to work on."),
+    "29": ("College quarterbacks: passing-yard projections for this matchup, and touchdown-to-interception regression.",
+           "Projections scale each quarterback's recent form by how much this defense allows.",
+           "Compare the projection with the posted passing-yards line."),
+    "30": ("One college football player against one opponent: recent form, head-to-head and the defense's trend.",
+           "The chart shows recent games against the line; the defense read compares recent weeks with the season.",
+           "Use it to confirm or talk yourself out of a single prop."),
+    "31": ("College football players' recent games against the line, every market for their position at once.",
+           "Bars above the line are games that cleared it.",
+           "Browse by position to spot a trend quickly, then check the matchup."),
+    "33": ("Football players' recent games against the line, every market for their position at once.",
+           "Bars above the line are games that cleared it.",
+           "Browse by position to spot a trend quickly, then check the matchup."),
+    "34": ("Football game-level reads: win chance, projected spread and total, and both teams' injury reports.",
+           "The model's spread and total are compared with the posted lines; injuries are the league's own report.",
+           "Bet a side or total only when the model's number is clearly away from the line."),
+    "35": ("College football players whose form and matchup line up this week, ranked slate-wide.",
+           "Each row shows recent form, what the opponent allows, and the adjusted projection against the line.",
+           "Look for a projection clearly past the line against a soft defense."),
+    "36": ("Who is most likely to score a college football touchdown this week.",
+           "The chance is shrunk toward the position's normal rate; fair odds are what that chance would pay.",
+           "Bet only when the book's price is longer than the fair odds shown."),
+    "37": ("Build and pressure-test singles and parlays from one book's real lines, then lock them in.",
+           "Suggested tickets come first. Each leg shows its chance and price, and the ticket shows its combined chance "
+           "and payout.",
+           "Pick the book you'll bet at, build the ticket, and log it from here."),
+    "39": ("The day's slate read like a handicapper: angles, hidden gems and a written read on each game.",
+           "An angle is one reason a play looks good. A 💎 gem is a play where several independent angles agree. Every "
+           "call is locked before kickoff and graded on the public record.",
+           "Start with the gems, read the cautions under each, then check the player card."),
+    "40": ("The analyst's public track record: every call locked before kickoff and graded afterwards.",
+           "Hit rate is compared with the chance the model stated, and each kind of angle has its own record.",
+           "Trust the angles with a long, steady record more than the newest ones."),
+    "41": ("What the model said at kickoff against the box score, and what the misses point to.",
+           "Each graded play shows why it hit or missed; suggested adjustments come from patterns across many plays.",
+           "Approve only adjustments backed by a real sample."),
+    "42": ("The plan for growing the bankroll in stages: prove, then scale, then go.",
+           "Shows which stage the record has earned, the gates still open, and the bankroll path against the plan.",
+           "Move up a stage only when the page says the gate is cleared."),
+    "43": ("Tennis match model, tracked until its record proves itself.",
+           "The model's win chance is compared with the market's no-vig chance, plus total games and handicaps.",
+           "Watch the record build; don't bet it until it clears its gate."),
+    "44": ("EuroLeague and Australia's NBL game model, tracked until its record proves itself.",
+           "The model's margin and total are compared with the consensus lines.",
+           "Watch the record build; don't bet it until it clears its gate."),
+    "45": ("College basketball spreads, totals and moneylines for every game the books price.",
+           "The model's margin and total are compared with the posted lines; tracked picks appear where it clears its "
+           "bar.",
+           "Treat it as tracking until the record says otherwise."),
+    "46": ("Basketball spreads, totals and moneylines for every game the books price.",
+           "The model's margin and total are compared with the posted lines; picks appear only where testing found an "
+           "edge.",
+           "Bet only the flagged picks, and keep stakes small until the record is long."),
+    "47": ("Hockey puck lines, totals and moneylines for every game the books price.",
+           "The model's margin and total are compared with the posted lines; picks appear only where testing found an "
+           "edge.",
+           "Bet only the flagged picks, and keep stakes small until the record is long."),
+    "48": ("Profit-and-loss statements for any period, from the Bet Log.",
+           "Starting balance, winnings and losses, deposits and withdrawals, then the ending balance, with breakdowns "
+           "below.",
+           "Pick the period, then download the CSV or PDF for your records."),
+    "49": ("The evidence an investor would ask for: does the model have an edge, and how sure can anyone be yet?",
+           "Every number carries its sample size and a 95% range. A range that crosses zero means it's too early to "
+           "tell.",
+           "Lead with the results whose range sits clearly above zero."),
+    "50": ("Every prop re-read under how the game is likely to play out.",
+           "Choose a game script (a blowout either way or a close game) to see which side each prop favors under it.",
+           "Use it when you have a strong view on how a game will go."),
+    "53": ("Alternate lines (8+ assists, 30+ points ...) where the book's price is longer than the model's honest "
+           "chance.",
+           "Chance is the model's estimate of the higher line; the price is the book's. Value is how far the price "
+           "beats the chance. Most of these miss: that is what long shots are.",
+           "Stake small and spread out; tick the rows you play and log them from the box below the table."),
+    "54": ("Games in progress: win chance, projected final score and fair live lines.",
+           "The fair spread and total are what the score and time left imply; compare them with the books' live lines.",
+           "Act only on a clear gap, and remember live lines move fast."),
+    "55": ("Soccer match model across the major leagues, tracked until its record proves itself.",
+           "The model's read is compared with Pinnacle's fair chance and the best US price.",
+           "Watch the record build; don't bet it until it clears its gate."),
+    "56": ("How the model's own picks have graded over the last 30 days.",
+           "A hit rate is before the price: above 50% isn't a profit on its own. Each pick type shows its record and "
+           "return.",
+           "Trust the pick types with both a good record and a decent sample."),
+    "57": ("The day's picks across every sport in season, each with its pick type's 30-day record.",
+           "Each pick shows its chance and its type's recent record; tap a pick for the player or game card.",
+           "Start at the top and check the record beside each pick type."),
+    "58": ("Every player tool for the selected sport in one place.",
+           "Choose a view from the switcher; each one works exactly as its own page does.",
+           "Use it to look up a player before you bet."),
+    "59": ("The sportsbooks' promotions today, and the tool that plays each one best.",
+           "Each promotion lists its rules and the page that helps use it.",
+           "Play the promotions that add value to bets you'd make anyway."),
+    "61": ("Pick'em app lines with the model's chance at the app's line, and the strongest entries.",
+           "A pick needs to clear the app's break-even chance to be worth it. Lines also priced at a sportsbook are "
+           "the most trustworthy.",
+           "Build your entry from the strongest checked lines, run the coach check, then log it."),
+    "62": ("Tonight's softest defense-against-position matchups.",
+           "Each defense's allowed-per-game to guards, forwards and centers, ranked across the league, with the players "
+           "who line up there.",
+           "Use it as context for a pick, not a pick by itself."),
+    "63": ("Every alternate line's last-10 hit rate next to the hit rate its price needs.",
+           "A rung that hits more often than its break-even has been paying; this is history, not a forecast.",
+           "Use it alongside the long-shot picks to see which rungs have held up."),
+    "65": ("Every rule's stage, forward record and distance to its next gate.",
+           "Stages run 📝 Paper, 🧪 Live test, ✅ Proven; ⏸ Paused and ⛔ Retired rules are off. A rule moves up only "
+           "when its forward record clears the gate.",
+           "Bet the rules at their earned stage, and watch the ones close to a gate."),
+}
+
+
+def lead_of(path: Optional[str]) -> Optional[str]:
+    """'.../views/39_Analyst_Desk.py' -> '39'; anything not under views/ -> None."""
+    if not path:
+        return None
+    parts = os.path.normpath(str(path)).split(os.sep)
+    if len(parts) < 2 or parts[-2] != "views":
+        return None
+    m = re.match(r"(\d+)_", parts[-1])
+    return m.group(1) if m else None
+
+
+def guide_for(path: Optional[str]) -> Optional[Tuple[str, str, str]]:
+    return GUIDES.get(lead_of(path) or "")
+
+
+def markdown(g: Tuple[str, str, str]) -> str:
+    what, read, do = g
+    return f"**What it's for:** {what}\n\n**How to read it:** {read}\n\n**What to do with it:** {do}"
+
+
+def show(path: Optional[str]) -> bool:
+    """Render the fold for the page at `path`. Never raises; False when the page has no guide."""
+    g = guide_for(path)
+    if not g:
+        return False
+    try:
+        import streamlit as st
+        with st.expander("📖 How to read this page", expanded=False):
+            st.markdown(markdown(g))
+        return True
+    except Exception:                                                   # noqa: BLE001
+        return False

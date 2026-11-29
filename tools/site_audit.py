@@ -82,7 +82,17 @@ def main() -> int:
         b = p.chromium.launch()
         desk = b.new_page(viewport={"width": 1440, "height": 900})
         t0 = time.time()
-        desk.goto(INNER + "/", wait_until="domcontentloaded", timeout=120000)
+        # Nov 29: a run right after a deploy found the site still restarting -- wait it out (up to ~8 min) before failing
+        for attempt in range(4):
+            try:
+                desk.goto(INNER + "/", wait_until="domcontentloaded", timeout=120000)
+                break
+            except Exception as e:                              # noqa: BLE001
+                print("home not up yet", attempt + 1, repr(e)[:100], flush=True)
+                if attempt == 3:
+                    raise
+                time.sleep(30)
+        report["home_tries"] = attempt + 1
         report["home_settle"] = settle(desk, t0, 200)
         seen = {}
         for sp in SPORTS:

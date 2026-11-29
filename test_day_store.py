@@ -32,3 +32,14 @@ def test_a_broken_store_still_answers():
     def bad(*a, **k):
         raise RuntimeError("db down")
     assert DS.get("x", "2026-11-29", lambda: 5, load=bad, save=bad) == 5
+
+
+def test_keep_false_returns_without_saving():
+    import day_store as DS
+    saved = {}
+    v = DS.get("x", "2026-11-29", lambda: {"rows": []}, load=lambda k, d: None,
+               save=lambda k, val: saved.__setitem__(k, val), keep=lambda v: bool(v["rows"]))
+    assert v == {"rows": []} and saved == {}
+    DS.get("x", "2026-11-29", lambda: {"rows": [1]}, load=lambda k, d: None,
+           save=lambda k, val: saved.__setitem__(k, val), keep=lambda v: bool(v["rows"]))
+    assert saved

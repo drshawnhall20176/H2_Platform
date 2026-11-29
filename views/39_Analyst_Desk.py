@@ -154,7 +154,7 @@ def _cached_game_env(sport_key: str, d: str, _meta, _api_key, odds_sport_key: st
 
 @st.cache_data(ttl=900, show_spinner=False)
 def _cached_matchups(sport_key: str, d: str):
-    return AC.load_matchups(sport_key, d, E, _active.projections)
+    return AC.shared_matchups(sport_key, d, E, _active.projections)   # Nov 29: saved by the lock run (26 s cold, NBA)
 
 
 ev1, ev2 = st.columns(2)

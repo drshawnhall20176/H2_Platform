@@ -168,6 +168,14 @@ def page_header(icon: str, title: str, subtitle: str) -> None:
     """, unsafe_allow_html=True)
     if needs_load_notice(title):
         load_notice()
+    # Nov 29 (grades plan 4): the same "How to read this page" fold under every page's header, chosen by the calling
+    # page file's number (page_guides.py)
+    try:
+        import sys as _sys
+        import page_guides as _PG
+        _PG.show(_sys._getframe(1).f_code.co_filename)
+    except Exception:                                                   # noqa: BLE001
+        pass
 
 
 def money_md(text) -> str:
