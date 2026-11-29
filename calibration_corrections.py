@@ -134,6 +134,11 @@ CREATE TABLE IF NOT EXISTS calibration_fits (
 """
 
 
+_MEMO: dict = {}
+MEMO_S = 600
+_SCHEMA_DONE = {"done": False}
+
+
 @contextmanager
 def _pg_conn():
     import psycopg2                          # imported lazily so offline paths never need it
@@ -141,9 +146,11 @@ def _pg_conn():
     kwargs = {} if "sslmode" in dsn else {"sslmode": "require"}   # Supabase requires SSL
     con = psycopg2.connect(dsn, **kwargs)
     try:
-        with con.cursor() as cur:
-            cur.execute(_PG_SCHEMA)
-        con.commit()
+        if not _SCHEMA_DONE["done"]:          # Nov 29: the CREATE TABLE once per process, not on every read
+            with con.cursor() as cur:
+                cur.execute(_PG_SCHEMA)
+            con.commit()
+            _SCHEMA_DONE["done"] = True
         yield con
         con.commit()
     finally:
@@ -199,6 +206,7 @@ def record_fit(sport: str, market: str, fit: Dict, min_n_used: Optional[int] = N
               "raw_slope": fit.get("raw_slope"), "raw_intercept": fit.get("raw_intercept"),
               "n": fit["n"], "weight": fit.get("weight"), "min_n_used": min_n_used}
     if USING_POSTGRES:
+        _MEMO.pop((sport, market), None)
         return _pg_insert(fields)
     return _sqlite_insert(db_path, fields)
 
@@ -211,7 +219,15 @@ def latest_fit(sport: str, market: str, db_path: Optional[str] = None) -> Option
     Same dynamic db_path resolution as record_fit, for the same reason."""
     db_path = db_path if db_path is not None else DB_PATH
     if USING_POSTGRES:
-        return _pg_latest(sport, market)
+        # Nov 29 (audit, plan 2: 13 s of one page load was this lookup, a fresh connection each time): fits change
+        # weekly, so each is read once per process every MEMO_S seconds
+        import time as _t
+        hit = _MEMO.get((sport, market))
+        if hit and _t.time() - hit[0] < MEMO_S:
+            return hit[1]
+        v = _pg_latest(sport, market)
+        _MEMO[(sport, market)] = (_t.time(), v)
+        return v
     return _sqlite_latest(db_path, sport, market)
 
 
