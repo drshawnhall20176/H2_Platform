@@ -20,7 +20,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 DB_PATH = os.path.join(DATA_DIR, "model.db")
@@ -770,6 +770,27 @@ def get_setting(key: str, default=None, db_path: Optional[str] = None):
         return default if raw is None else json.loads(raw)
     except Exception:                                           # noqa: BLE001
         return default
+
+
+def get_settings(keys: List[str], db_path: Optional[str] = None) -> Dict[str, Any]:
+    """Nov 29 (audit: Long Shots took 17 s reading 61 days of tickets one key at a time): many saved values in ONE
+    query. {key: value} for the keys that exist; {} on any failure."""
+    keys = list(dict.fromkeys(k for k in keys or [] if k))
+    if not keys or (db_path is None and not available()):
+        return {}
+    try:
+        out = {}
+        with _conn(db_path) as (con, ph):
+            cur = con.cursor()
+            for i in range(0, len(keys), 200):
+                part = keys[i:i + 200]
+                cur.execute(f"SELECT key, value FROM app_settings WHERE key IN ({','.join([ph] * len(part))})", part)
+                for k, raw in cur.fetchall():
+                    if raw is not None:
+                        out[k] = json.loads(raw)
+        return out
+    except Exception:                                           # noqa: BLE001
+        return {}
 
 
 def save_setting(key: str, value, db_path: Optional[str] = None) -> bool:
