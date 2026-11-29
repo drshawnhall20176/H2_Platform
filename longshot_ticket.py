@@ -257,9 +257,17 @@ def record(tickets: Iterable[Dict]) -> Dict:
 
 
 def history(sport: str, today: date, days: int = 60, get=None) -> List[Dict]:
+    """The saved tickets of the last `days` days, newest first. Nov 29: one database query (get_settings), not 61."""
+    ds = [(today - timedelta(days=i)).isoformat() for i in range(0, days + 1)]
+    if get is None:
+        try:
+            got = _ms().get_settings([KEY.format(sport=sport, date=d) for d in ds])
+            return [got[k] for k in (KEY.format(sport=sport, date=d) for d in ds) if got.get(k)]
+        except Exception:                                       # noqa: BLE001
+            pass
     out = []
-    for i in range(0, days + 1):
-        t = saved(sport, (today - timedelta(days=i)).isoformat(), get)
+    for d in ds:
+        t = saved(sport, d, get)
         if t:
             out.append(t)
     return out

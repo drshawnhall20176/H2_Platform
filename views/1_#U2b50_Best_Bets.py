@@ -195,81 +195,89 @@ if _short:
     st.divider()
     C.section_header("📋", "The full board")
 
-slots_present = sorted({p["Slot"] for p in plays}, key=lambda s: SLOT_ORDER.get(s, 9))
-f1, f2 = st.columns(2)
-with f1:
-    slot_pick = st.selectbox("Time slot", ["All slate"] + slots_present)
-slot_plays = plays if slot_pick == "All slate" else [p for p in plays if p["Slot"] == slot_pick]
+# Nov 29 (grades plan 5: on a phone the board sat below a screen of filters): on a phone the full board's filters fold
+# into one closed box ("Start here" above stays open)
+try:
+    import table_style as _TS_bb
+    _phone = bool(_TS_bb.phone_mode())
+except Exception:                                               # noqa: BLE001
+    _phone = False
+with (st.expander("🔎 Filters — time slot, game, markets, conviction", expanded=False) if _phone else st.container()):
+    slots_present = sorted({p["Slot"] for p in plays}, key=lambda s: SLOT_ORDER.get(s, 9))
+    f1, f2 = st.columns(2)
+    with f1:
+        slot_pick = st.selectbox("Time slot", ["All slate"] + slots_present)
+    slot_plays = plays if slot_pick == "All slate" else [p for p in plays if p["Slot"] == slot_pick]
 
-# Game filter, added directly on request — the same shared pattern Graded Picks/Bullpen Watch/
-# Game Watch already use: chronological by each game's own real start time, "Game" defaulting to
-# "All games in this slot" so nothing is hidden unless actively narrowed. Built from meta (now
-# returned in full by both loaders above) rather than re-deriving game times from the plays
-# list's own already-formatted "Time" strings, which aren't safe to sort chronologically as
-# plain text (e.g. "10:15 AM ET" would incorrectly string-sort before "3:07 PM ET").
-game_date_by_label = {m["label"]: m.get("game_date") for m in meta}
-games_in_slot = sorted({p["Game"] for p in slot_plays},
-                       key=lambda g: game_date_by_label.get(g) or "~")
+    # Game filter, added directly on request — the same shared pattern Graded Picks/Bullpen Watch/
+    # Game Watch already use: chronological by each game's own real start time, "Game" defaulting to
+    # "All games in this slot" so nothing is hidden unless actively narrowed. Built from meta (now
+    # returned in full by both loaders above) rather than re-deriving game times from the plays
+    # list's own already-formatted "Time" strings, which aren't safe to sort chronologically as
+    # plain text (e.g. "10:15 AM ET" would incorrectly string-sort before "3:07 PM ET").
+    game_date_by_label = {m["label"]: m.get("game_date") for m in meta}
+    games_in_slot = sorted({p["Game"] for p in slot_plays},
+                           key=lambda g: game_date_by_label.get(g) or "~")
 
 
-def _game_label_fmt(g: str) -> str:
-    dt = game_dt(game_date_by_label.get(g))   # already Eastern-localized by game_dt itself
-    return g if dt is None else f"{C.kickoff_label(dt)} — {g}"
+    def _game_label_fmt(g: str) -> str:
+        dt = game_dt(game_date_by_label.get(g))   # already Eastern-localized by game_dt itself
+        return g if dt is None else f"{C.kickoff_label(dt)} — {g}"
 
 
-with f2:
-    game_pick = st.selectbox("Game", ["All games in this slot"] + games_in_slot,
-                             format_func=lambda g: _game_label_fmt(g)
-                             if g != "All games in this slot" else g)
-slot_plays = (slot_plays if game_pick == "All games in this slot"
-             else [p for p in slot_plays if p["Game"] == game_pick])
-C.weather_note(_active.key, date_str, games_in_slot if game_pick == "All games in this slot" else [game_pick])
+    with f2:
+        game_pick = st.selectbox("Game", ["All games in this slot"] + games_in_slot,
+                                 format_func=lambda g: _game_label_fmt(g)
+                                 if g != "All games in this slot" else g)
+    slot_plays = (slot_plays if game_pick == "All games in this slot"
+                 else [p for p in slot_plays if p["Game"] == game_pick])
+    C.weather_note(_active.key, date_str, games_in_slot if game_pick == "All games in this slot" else [game_pick])
 
-f3, f4, f5 = st.columns(3)
-with f3:
-    markets = sorted({p["Market"] for p in plays})
-    # Nov 1: football boards mix offense, defense (sacks/tackles) and kicking -- narrow the Markets list by unit.
-    _all_markets = list(markets)
-    markets = C.market_group_filter(markets, key="bb_market_unit")
-    # Same real, deliberate curation as Suggested Parlays/Graded Picks/Speculative Basket -- see
-    # sports.py's own comment for the full reasoning. Intersected with markets so a curated-in
-    # market genuinely absent from tonight's board never appears as a phantom default; falls
-    # back to every market for any sport without a curation yet.
-    _default_markets = (_active.board_defaults() or markets)       # curated defaults + the sport's featured markets (MLB: HR, Stolen Bases)
-    _default_mkt_pick = [m for m in _default_markets if m in markets] or markets
-    if not markets:
-        st.caption("No markets in this group on tonight's board.")
-    # Nov 24 (owner: "the full board at the bottom does not have game lines as a filter ... across the site"): the
-    # game lines (spread / total / moneyline) are Markets too, on every sport with a game-line board
-    import todays_best as _TBM
-    import college_lines as _CLB
-    _gl_opts = (list(_CLB.GL_MARKETS) if _active.key in _TBM.WINNER_LEAGUES and len(markets) == len(_all_markets)
-                else [])                                        # a narrowed unit (Defense, Kicking) is props only
-    mkt_pick = st.multiselect("Markets", _gl_opts + markets, default=_gl_opts + _default_mkt_pick)
-# NBA reads players through the Player props model (slate_props): every play is a Position Matchups read at the
-# book's line, and only the ones Player props leans on carry Conviction above 1.0.
-_props_model = any(p.get("Model") == "player-props" for p in plays)
-with f4: min_conv = st.slider("Min conviction", 1.0, 3.0, 1.0 if _props_model else 1.2, 0.1,
-                              help="Conviction is now measured against the real, live no-vig "
-                                   "market probability for a play whenever one exists (📊 on "
-                                   "the grade badge elsewhere on this platform), not always this "
-                                   "platform's own hand-typed guess at what's typical for the "
-                                   "market. That's a genuinely harder, more honest bar to clear "
-                                   "— seeing fewer plays pass the same threshold than you might "
-                                   "remember isn't a bug, it's real market data replacing a "
-                                   "guess.")
-with f5:
-    # A separate, ABSOLUTE floor from Min conviction above -- Conviction is relative to each
-    # market's own typical reference rate, so the same Conviction value means different real
-    # probability depending on the market. Added directly on request: a real, sharp trader's
-    # own manual process wanted "only show me plays at least X% likely," which Conviction alone
-    # doesn't directly answer. Defaults to 0 (no floor) so nobody's existing view changes unless
-    # they actively set one.
-    min_prob_pct = st.slider("Min probability %", 0, 100, 0, 5,
-                             help="Raw ModelProb floor, independent of Min conviction -- 0 means "
-                                 "no floor. Two plays can share the same Conviction at very "
-                                 "different raw probabilities, since Conviction is relative to "
-                                 "each market's own typical reference rate.")
+    f3, f4, f5 = st.columns(3)
+    with f3:
+        markets = sorted({p["Market"] for p in plays})
+        # Nov 1: football boards mix offense, defense (sacks/tackles) and kicking -- narrow the Markets list by unit.
+        _all_markets = list(markets)
+        markets = C.market_group_filter(markets, key="bb_market_unit")
+        # Same real, deliberate curation as Suggested Parlays/Graded Picks/Speculative Basket -- see
+        # sports.py's own comment for the full reasoning. Intersected with markets so a curated-in
+        # market genuinely absent from tonight's board never appears as a phantom default; falls
+        # back to every market for any sport without a curation yet.
+        _default_markets = (_active.board_defaults() or markets)       # curated defaults + the sport's featured markets (MLB: HR, Stolen Bases)
+        _default_mkt_pick = [m for m in _default_markets if m in markets] or markets
+        if not markets:
+            st.caption("No markets in this group on tonight's board.")
+        # Nov 24 (owner: "the full board at the bottom does not have game lines as a filter ... across the site"): the
+        # game lines (spread / total / moneyline) are Markets too, on every sport with a game-line board
+        import todays_best as _TBM
+        import college_lines as _CLB
+        _gl_opts = (list(_CLB.GL_MARKETS) if _active.key in _TBM.WINNER_LEAGUES and len(markets) == len(_all_markets)
+                    else [])                                        # a narrowed unit (Defense, Kicking) is props only
+        mkt_pick = st.multiselect("Markets", _gl_opts + markets, default=_gl_opts + _default_mkt_pick)
+    # NBA reads players through the Player props model (slate_props): every play is a Position Matchups read at the
+    # book's line, and only the ones Player props leans on carry Conviction above 1.0.
+    _props_model = any(p.get("Model") == "player-props" for p in plays)
+    with f4: min_conv = st.slider("Min conviction", 1.0, 3.0, 1.0 if _props_model else 1.2, 0.1,
+                                  help="Conviction is now measured against the real, live no-vig "
+                                       "market probability for a play whenever one exists (📊 on "
+                                       "the grade badge elsewhere on this platform), not always this "
+                                       "platform's own hand-typed guess at what's typical for the "
+                                       "market. That's a genuinely harder, more honest bar to clear "
+                                       "— seeing fewer plays pass the same threshold than you might "
+                                       "remember isn't a bug, it's real market data replacing a "
+                                       "guess.")
+    with f5:
+        # A separate, ABSOLUTE floor from Min conviction above -- Conviction is relative to each
+        # market's own typical reference rate, so the same Conviction value means different real
+        # probability depending on the market. Added directly on request: a real, sharp trader's
+        # own manual process wanted "only show me plays at least X% likely," which Conviction alone
+        # doesn't directly answer. Defaults to 0 (no floor) so nobody's existing view changes unless
+        # they actively set one.
+        min_prob_pct = st.slider("Min probability %", 0, 100, 0, 5,
+                                 help="Raw ModelProb floor, independent of Min conviction -- 0 means "
+                                     "no floor. Two plays can share the same Conviction at very "
+                                     "different raw probabilities, since Conviction is relative to "
+                                     "each market's own typical reference rate.")
 
 # A REAL BUG FIX, caught directly in production: clearing the Markets multiselect down to zero
 # selections used to raise a raw KeyError, not a friendly message. Root cause: pd.DataFrame([])

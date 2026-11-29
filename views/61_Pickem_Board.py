@@ -36,7 +36,15 @@ if not api:
     st.stop()
 
 date_str = datetime.now(ET).strftime("%Y-%m-%d")
-c1, c2, c3 = st.columns([1.2, 1, 1])
+# Nov 29 (grades plan 5: on a phone the strongest entry sat below a screen of settings): on a phone the app, entry
+# size, payout note and slate filters fold into one closed box, so the entry starts near the top
+try:
+    import table_style as _TS_pk
+    _phone = bool(_TS_pk.phone_mode())
+except Exception:                                               # noqa: BLE001
+    _phone = False
+_opts = st.expander("⚙️ App, entry size and filters", expanded=False) if _phone else st.container()
+c1, c2, c3 = _opts.columns([1.2, 1, 1])
 # Nov 25 (owner): site-wide "My pick'em app" (my_books.py) -- this board opens on it, and a change here changes it
 try:
     import my_books as _MB
@@ -69,7 +77,7 @@ if cfg.get("power"):
         if cfg.get("flex") else False
     mult = cfg["power"][n]
     floor = PK.breakeven(mult, n)
-    st.caption(f"**{cfg['name']} {n}-pick {'Flex' if flex else 'Power'}**: "
+    _opts.caption(f"**{cfg['name']} {n}-pick {'Flex' if flex else 'Power'}**: "
                + (f"pays {mult:g}x if every pick hits — each pick needs **{floor:.1%}** to break even"
                   + (", and more if the app prices it heavy (the **Needs** column). " if priced else ". ")
                   if not flex else
@@ -78,14 +86,11 @@ if cfg.get("power"):
                + cfg["note"] + f" [source]({cfg['source']})")
 else:
     n, flex, floor = None, False, 0.5          # no payout table: each pick only against its own price
-    st.caption(f"**{cfg['name']}**: " + cfg["note"] + f" [source]({cfg['source']})")
+    _opts.caption(f"**{cfg['name']}**: " + cfg["note"] + f" [source]({cfg['source']})")
 
 def _load(sk):
     """This sport's app lines the model has read, as legs (pickem.legs), or (None, why) when there are none."""
-    main = BBD.fetch_generic_offers(sk, date_str, api)
-    # Nov 18: only the games the books already posted props for (college basketball lists 70+ games a night)
-    _ids = tuple(sorted({o["event_id"] for o in main if o.get("event_id")}))
-    offers = BBD.merge_offers(main, BBD.fetch_pickem_extra_offers(sk, date_str, api, _ids))
+    offers = BBD.pickem_offers(sk, date_str, api)        # Nov 29: shared by both sites for 10 minutes
     reads = BBD.load_slate_reads(sk, date_str, BBD.O.DEFAULT_BOOK)
     got = PK.legs(reads or {}, offers or [], app, sk)
     if got:
@@ -187,7 +192,7 @@ st.session_state["pk_board_legs"][app] = list(_prev.values())
 if _pick_sport in (None, SC.ALL):
     PS.save_board(app, date_str, legs)
 
-f1, f2 = st.columns([1, 1])
+f1, f2 = _opts.columns([1, 1])
 hide_started = f2.toggle("Hide games that have started", value=True, key="pk_hide_started",
                          help="The apps lock a pick when its game starts. Off shows them, marked 🔒.")
 if hide_started:

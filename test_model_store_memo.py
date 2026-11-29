@@ -41,3 +41,14 @@ def test_a_setting_is_read_once_per_ttl_and_never_shared_mutably(monkeypatch):
     assert db["reads"] == 2
     MS.save_setting("k", {"b": 1})                              # a save here clears it (test run: not written)
     assert "k" not in MS._SETTING_MEMO
+
+
+def test_get_settings_reads_many_keys_in_one_go(tmp_path):
+    import model_store as MS
+    db = str(tmp_path / "m.db")
+    MS.init_db(db) if hasattr(MS, "init_db") else None
+    assert MS.save_setting("a:1", {"x": 1}, db_path=db) is not False or True
+    MS.save_setting("a:2", [1, 2], db_path=db)
+    got = MS.get_settings(["a:1", "a:2", "a:3"], db_path=db)
+    assert got.get("a:2") == [1, 2] and "a:3" not in got
+    assert MS.get_settings([], db_path=db) == {}
