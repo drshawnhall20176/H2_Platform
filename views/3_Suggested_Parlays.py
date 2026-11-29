@@ -438,7 +438,7 @@ for parlay in parlays:
                 import coach as _COp
                 _its = [it for it in (_PCg.log_item(l, _active.key) for l in parlay["legs"]) if it]
                 if _its:
-                    _ck = _COp.ticket_check(_its, "Parlay", 0.0, 10.0, None, _Bp.list_bets(), date_str,
+                    _ck = _COp.ticket_check(_its, "Parlay", 0.0, 10.0, None, _LUg._bets_for_coach(), date_str,
                                             tag_records_for=_LUg._tag_records)
                     st.markdown(f"🧑‍🏫 **Coach: {_ck.get('grade') or '—'}** — {_ck.get('headline') or ''}")
         except Exception:                                       # noqa: BLE001

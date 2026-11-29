@@ -31,11 +31,15 @@ if not api:
     st.stop()
 date_str = datetime.now(ET).strftime("%Y-%m-%d")
 
-c1, c2, c3 = st.columns([1, 1, 1])
+c1, c2, c3, c4 = st.columns([1, 1, 1, 1])
 min_ev = c1.select_slider("Smallest edge", options=[0.01, 0.02, 0.03, 0.05, 0.08], value=0.02,
                           format_func=lambda v: f"{v:.0%} per $1", key="pe_min_ev")
 mine_only = c2.toggle("Only my sportsbook", value=False, key="pe_mine",
                       help="Off: the best price at any book. On: only prices at your sportsbook (sidebar).")
+with_ex = c4.toggle("Exchanges as a price", value=False, key="pe_ex",
+                    help="Novig and ProphetX: their quotes always count toward the fair price. On, their own prices can "
+                         "be the edge too — an exchange takes almost no margin, so one side often beats the books' fair "
+                         "price by a few percent. Only useful if you have an account there.")
 hide_stale = c3.toggle("Hide likely-stale prices", value=True, key="pe_stale",
                        help=f"An edge of {EV.STALE_EV:.0%}+ usually means one book hasn't moved its line yet — real "
                             "for a minute, then gone, and often voided. Off shows them, flagged.")
@@ -61,7 +65,8 @@ if mine_only:
         books = [MB.book()]
     except Exception:                                           # noqa: BLE001
         books = None
-rows = EV.find(offers, SK, names, min_ev=min_ev, books=books)
+rows = EV.find(offers, SK, names, min_ev=min_ev, books=books,
+               exclude=() if with_ex else EV.EXCHANGES)        # Nov 29: sportsbook prices only, by default
 now = datetime.now(pytz.utc)
 
 
