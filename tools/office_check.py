@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 KEY = "officecheck:last"
 SLOW_S = 30.0
-LINK_ONLY = ("Could not find page",)
+LINK_ONLY = ("Could not find page", "'url_pathname'")       # links to other pages, which a page run alone can't reach
 
 _ONE = r'''
 import json, os, sys, time
@@ -32,6 +32,7 @@ out = {"exc": [], "err": 0}
 try:
     at = AppTest.from_file(%(path)r, default_timeout=300)
     at.session_state["sport"] = "NBA"
+    at.secrets["AUDIENCE"] = "owner"                     # the owner build (the runner has no secrets file)
     at.run()
     out["exc"] = [str(getattr(e, "message", "") or type(e).__name__).split(":")[0].split("(")[0][:40]
                   for e in at.exception]                  # the error's type only, never its text

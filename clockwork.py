@@ -39,13 +39,16 @@ WORKFLOWS = ("warm-slates", "settle-results", "capture-closing-lines", "capture-
              # Nov 28: the Pick'em board every 10 minutes -- GitHub never ran its own schedule on the first afternoon
              "warm-pickem",
              # Nov 29 (audit plan 10): every page opened each morning; a failure shows on Data Health
-             "site-audit")
+             "site-audit",
+             # Nov 29 (owner): the live edges recorded whether or not anyone watches the Live page
+             "live-capture")
 # Inputs for a dispatch, where the defaults would change what the run does. A run started by clockwork (GitHub's
 # token) doesn't set off the workflow_run chain the scheduled one would, so morning-brief is dispatched on its own
 # crons -- as "auto" (whatever note is due, never resent), which also runs the morning review when it's due.
 # Nov 29 (audit: Pick'em's first open took 99-124 s when its 10-minute lines had lapsed between 20-minute dispatches):
 # each warm-pickem run stays up 16 minutes and reopens the board every 8, so the lines never lapse.
-INPUTS = {"morning-brief": {"kind": "auto"}, "community-post": {"kind": "auto"}, "warm-pickem": {"loop": "16"}}
+INPUTS = {"morning-brief": {"kind": "auto"}, "community-post": {"kind": "auto"}, "warm-pickem": {"loop": "16"},
+          "live-capture": {"loop": "28"}}
 WORKFLOWS = WORKFLOWS + tuple(k for k in INPUTS if k not in WORKFLOWS)
 DELAY = 8           # minutes after a due time before stepping in
 GRACE = 40          # minutes after a due time when it's let go

@@ -38,7 +38,9 @@ LABELS = {"money_props": "💰 Money props", "lock": "🔒 Most probable", "mone
           "close_gap": "🧪 Close gap", "nfl_under_vs_fav": "🧪 NFL Under vs the favorite",
           "ncaaf_under": "🧪 College football Under", "ncaaf_under_same": "🧪 College football Under, model & market agree",
           "longshot_single": "🎯 Long shots as singles", "longshot_ticket": "🎟️ Long-shot ticket",
-          "longshot_def": "🛡️ Defensive long shots", "pickem_entry": "📱 Pick'em entry lines"}
+          "longshot_def": "🛡️ Defensive long shots", "pickem_entry": "📱 Pick'em entry lines",
+          "live_prop": "📡 Live player props", "live_spread": "📡 Live spreads", "live_total": "📡 Live totals",
+          "live_moneyline": "📡 Live moneylines"}
 DEF_MARKETS = ("Sacks", "Solo Tackles", "Tackles + Assists")
 
 
@@ -167,6 +169,26 @@ def from_pickem(today: str, days: int = WINDOW, get=None) -> Dict[str, List]:
     return out
 
 
+def from_live(today: str, days: int = WINDOW, load=None) -> Dict[str, List]:
+    """Nov 29 (owner: the live feed into the learning loop): every graded live edge (live_signals.py) -- one per call,
+    at the price it first showed -- as rules by type and league: live props, spreads, totals and moneylines."""
+    import live_signals as LS
+    since = (date.fromisoformat(today) - timedelta(days=days)).isoformat()
+    rows = (load or LS.load)(since)
+    rows = LS.first_per_call(r for r in rows if not (r.get("type") == "Prop" and int(r.get("ver") or 1) < LS.VER)
+                             and LS.valid_price(r.get("price")))
+    out: Dict[str, List] = {}
+    for r in rows:
+        if r.get("result") not in ("win", "loss") or str(r.get("day") or "") >= today:
+            continue
+        kind = {"Prop": "live_prop", "Spread": "live_spread", "Total": "live_total",
+                "Moneyline": "live_moneyline"}.get(r.get("type"))
+        if not kind:
+            continue
+        out.setdefault(f"{kind}|{r.get('league')}", []).append(_p(r["day"], r["result"] == "win", r.get("price")))
+    return out
+
+
 # --------------------------------------------------------------------------- metrics
 def _roi(ps: Sequence[List]) -> Optional[float]:
     return (sum((p[2] - 1) if p[1] else -1.0 for p in ps) / len(ps)) if ps else None
@@ -199,6 +221,11 @@ def metrics(picks: Sequence[List], weekly: bool = False, today: Optional[str] = 
             "first": days[0], "last": days[-1]}
 
 
+def _pct(v, spec: str = "+.1%") -> str:
+    """Nov 29: a rule with one graded pick has no halves yet (None) -- the gate crashed formatting it."""
+    return "—" if v is None else format(v, spec)
+
+
 def gate(m: Dict, which: Dict) -> Dict:
     """Each check of a gate: {name: (passed, shown)}. The close counts as passed while too few picks have moved."""
     if not m.get("n"):
@@ -206,14 +233,14 @@ def gate(m: Dict, which: Dict) -> Dict:
     span_ok = m["weeks"] >= which["weeks"] if m.get("weekly") else m["days"] >= which["days"]
     span = f"{m['weeks']} of {which['weeks']} weeks" if m.get("weekly") else f"{m['days']} of {which['days']} days"
     checks = {"Sample": (m["n"] >= which["n"] and span_ok, f"{m['n']} of {which['n']} picks · {span}"),
-              "Return": (m["roi"] >= which["roi"], f"{m['roi']:+.1%} per $1 (needs {which['roi']:+.0%})")}
+              "Return": ((m["roi"] or 0) >= which["roi"], f"{_pct(m['roi'])} per $1 (needs {which['roi']:+.0%})")}
     if which is GATE2:
-        checks["Not luck"] = (m["lo"] > 0 and (m["h1"] or 0) > 0 and (m["h2"] or 0) > 0,
-                              f"90% low {m['lo']:+.1%} · halves {m['h1']:+.1%} / {m['h2']:+.1%}")
+        checks["Not luck"] = ((m["lo"] or 0) > 0 and (m["h1"] or 0) > 0 and (m["h2"] or 0) > 0,
+                              f"90% low {_pct(m['lo'])} · halves {_pct(m['h1'])} / {_pct(m['h2'])}")
     else:
         need = m["needed"]
         checks["Not luck"] = ((m["h1"] or 0) >= 0 and (m["h2"] or 0) >= 0,
-                              f"halves {m['h1']:+.1%} / {m['h2']:+.1%} (break-even {need:.1%})")
+                              f"halves {_pct(m['h1'])} / {_pct(m['h2'])} (break-even {_pct(need, '.1%')})")
     if m.get("moved", 0) >= 30:
         checks["Market agrees"] = (m["beat"] >= MIN_BEAT, f"close moved toward the pick {m['beat']:.0%} of {m['moved']}")
     else:
@@ -332,7 +359,7 @@ def run(today: Optional[str] = None) -> Dict:
         d0 += timedelta(days=1)
     stages = load_stages()
     extra: Dict[str, List] = {}
-    for f in (from_longshots, from_pickem):                     # Nov 29 (grades plan 6)
+    for f in (from_longshots, from_pickem, from_live):          # Nov 29 (grades plan 6; live, owner)
         try:
             for k, v in f(today).items():
                 extra.setdefault(k, []).extend(v)
@@ -502,7 +529,8 @@ def by_key(rec: Optional[Dict]) -> Dict[str, Dict]:
 # they are scored here but not moved. Saved under STAGES_KEY with the date and the reason; every move is printed.
 STAGES_KEY = "rules:stages"
 MANAGED = ("money_games", "close_gap", "nfl_under_vs_fav", "ncaaf_under", "ncaaf_under_same",
-           "longshot_single", "longshot_ticket", "longshot_def", "pickem_entry")
+           "longshot_single", "longshot_ticket", "longshot_def", "pickem_entry",
+           "live_prop", "live_spread", "live_total", "live_moneyline")
 LIVE = ("Live test", "Proven")
 
 
