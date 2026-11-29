@@ -30,6 +30,13 @@ jobs:
           PUBLIC_APP_URL: ${{ vars.PUBLIC_APP_URL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python tools/site_audit.py
+      # Nov 29: the Owner Office pages (private site) -- each opened once on the runner; page names, seconds and error
+      # types only in the log
+      - name: Open the Owner Office pages
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python tools/office_check.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

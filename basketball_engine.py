@@ -96,6 +96,9 @@ def find_team_stat(stats_by_name: Dict[str, str], *candidates: str, side: str = 
 # college basketball's March returns exactly `limit` events ending mid-month), so that month is
 # re-fetched one day at a time instead of trusted -- slower, but never silently short.
 _RANGE_BROKEN = weakref.WeakSet()    # fetch callables whose range query has already failed once
+# Nov 29: still a 400 for every range (NBA, NHL and college basketball, seen in today's runs) -- don't even try it; each
+# new process paid one failed request and a logged traceback before falling back. True re-enables the attempt.
+RANGE_QUERY = False
 _WINDOW_LOCK = threading.RLock()      # one thread assembles a window; the rest then hit fetch's cache
 _MONTH_LIMIT = 1000
 _TRUNCATION_SUSPECT = 400            # a month this large may have been cut off -> go day by day
@@ -126,7 +129,7 @@ def scoreboard_events_in_window(site_api: str, fetch: FetchFn, start: date, end:
         except TypeError:      # a callable that can't be weakly referenced -> just always retry it
             return False
 
-    if not _range_known_broken():
+    if RANGE_QUERY and not _range_known_broken():
         rng = {"dates": f"{start.strftime('%Y%m%d')}-{end.strftime('%Y%m%d')}", "limit": 500, **extra}
         data = fetch(url, params=rng)
         if data is not None:
