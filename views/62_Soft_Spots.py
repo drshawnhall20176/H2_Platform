@@ -88,11 +88,16 @@ if sport != "NBA":
     st.stop()
 
 
+class _NoGames(Exception):
+    """Raised inside the cached load so an empty answer is never cached (Nov 29 audit: a schedule read that failed once
+    kept "No NBA games on this date" up for 15 minutes on a 10-game night)."""
+
+
 @st.cache_data(ttl=900, show_spinner="Reading the league's defenses…", max_entries=4)
 def _load(day: str):
     games = PD.list_games("NBA", day)
     if not games:
-        return [], None
+        raise _NoGames(day)
     b = PD.load_bundle("NBA", day, games[0], False)
     pg = (b.get("props") or {}).get("pgames") or []
     return games, {"summary": PM.summarize(b.get("allowed") or {}, "NBA"),
@@ -106,6 +111,8 @@ def _picks(day: str):
 
 try:
     games, data = _load(day)
+except _NoGames:
+    games, data = [], None
 except Exception as exc:                                        # noqa: BLE001
     st.warning(f"The league's defensive numbers couldn't be read just now ({type(exc).__name__}). Try again shortly.")
     st.stop()

@@ -97,3 +97,11 @@ def test_league_leads_every_table_and_a_sport_column_reads_as_league():
     assert list(f.columns) == ["League", "Time", "Sport"] and cfg["Sport"] is None
     f, _ = TS.league_first(pd.DataFrame({"Time": ["1"], "Sport": ["NBA"]}), editable=True)
     assert list(f.columns) == ["Time", "Sport"]
+
+
+def test_two_dollar_signs_never_become_a_formula():
+    import table_style as TS
+    assert TS.escape_dollars("won $5 of $10") == "won \\$5 of \\$10"
+    assert TS.escape_dollars("only $5") == "only $5"
+    assert TS.escape_dollars("already \\$5 and \\$6") == "already \\$5 and \\$6"
+    assert TS.escape_dollars(None) is None

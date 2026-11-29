@@ -122,7 +122,23 @@ def main() -> int:
         b.close()
     with open(f"{OUT}/report.json", "w") as f:
         json.dump(report, f, indent=1, default=str)
-    return 0
+    # Nov 29 (audit plan 10): the nightly check -- a page that errors or never finishes is a failure; Data Health shows
+    # the last run (saved when the job has the database)
+    bad = [p["path"] or "home" for p in report["pages"]
+           if p.get("exceptions") or p.get("errors") or p.get("desktop_s") is None]
+    slow = [f"{p['path'] or 'home'} {p['desktop_s']:.0f}s" for p in report["pages"]
+            if p.get("desktop_s") is not None and p["desktop_s"] > 30]
+    summary = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "pages": len(report["pages"]),
+               "failed": bad, "slow": slow}
+    print("SUMMARY", json.dumps(summary), flush=True)
+    if os.environ.get("DATABASE_URL"):
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            import model_store as MS
+            MS.save_setting("siteaudit:last", summary)
+        except Exception as e:                                  # noqa: BLE001
+            print("couldn't save the summary", repr(e)[:120])
+    return 1 if bad or not report["pages"] else 0
 
 
 if __name__ == "__main__":
