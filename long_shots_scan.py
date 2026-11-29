@@ -138,8 +138,20 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
     return recheck(res, sport) or res                                       # Nov 18: tonight's injury report too
 
 
+def note(r: Dict) -> str:
+    """Tested (made money in testing), new (no tail study yet: the NFL defense, Nov 29), or tested and lost."""
+    import long_shots as LS
+    if r.get("tested"):
+        return TESTED_NOTE
+    tail = (LS.SPORTS.get(r.get("sport") or "") or {}).get("tail") or {}
+    if r.get("sport") not in (None, "NBA") and r.get("Market") not in tail:
+        return NEW_NOTE
+    return UNTESTED_NOTE
+
+
 TESTED_NOTE = "✅ Tested market: positive in testing so far (promising, not proven)"
 UNTESTED_NOTE = "Other market: these lost overall in testing"
+NEW_NOTE = "🆕 New market: collecting results — not tested yet"
 
 
 def lead_cards(saved: Optional[Dict], n: int = TOP_N) -> List[Dict]:
@@ -150,7 +162,7 @@ def lead_cards(saved: Optional[Dict], n: int = TOP_N) -> List[Dict]:
     return [{"pick": r.get("pick") or f"{r.get('Player')} {r.get('Bet')}", "price": r.get("Price"),
              "chance": r.get("Honest chance"), "book": r.get("Book says"), "ev": r.get("EV per $1"),
              "game": r.get("game") or "", "time": r.get("time") or "", "tested": bool(r.get("tested")),
-             "note": TESTED_NOTE if r.get("tested") else UNTESTED_NOTE} for r in top[:n]]
+             "note": note(r)} for r in top[:n]]
 
 
 def sorted_rows(saved: Optional[Dict]) -> List[Dict]:

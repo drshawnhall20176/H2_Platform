@@ -231,17 +231,26 @@ SPORTS = {
         "Pass Yards": [None, None, None, 0.91, 0.91, 0.89, 0.97, None],
         "Receptions": [1.56, 1.11, 1.04, 0.87, 0.93, 0.9, 0.92, 0.86],
         "Rush + Rec Yards": [2.03, 1.9, 1.25, 1.15, 0.94, 0.83, 0.8, None],
-        "Passing TDs": [1.28, 0.65, 1.18, 0.81, 1.04, 1.0, 1.07, 0.94]}, "count": {"Receptions", "Passing TDs"},
+        "Passing TDs": [1.28, 0.65, 1.18, 0.81, 1.04, 1.0, 1.07, 0.94]},
+            "count": {"Receptions", "Passing TDs", "Sacks", "Solo Tackles"},
             "ladder": {"Pass Yards": 25, "Rush Yards": 10, "Receiving Yards": 10, "Rush + Rec Yards": 10,
-                       "Receptions": 1, "Passing TDs": 1},
+                       "Receptions": 1, "Passing TDs": 1, "Sacks": 1, "Solo Tackles": 1, "Tackles + Assists": 1},
             "main_key": {"Pass Yards": "player_pass_yds", "Rush Yards": "player_rush_yds",
                          "Receiving Yards": "player_reception_yds", "Rush + Rec Yards": "player_rush_reception_yds",
-                         "Receptions": "player_receptions", "Passing TDs": "player_pass_tds"},
+                         "Receptions": "player_receptions", "Passing TDs": "player_pass_tds",
+                         "Sacks": "player_sacks", "Solo Tackles": "player_solo_tackles",
+                         "Tackles + Assists": "player_tackles_assists"},
             "alt": {"player_pass_yds_alternate": "player_pass_yds", "player_rush_yds_alternate": "player_rush_yds",
                     "player_reception_yds_alternate": "player_reception_yds",
                     "player_rush_reception_yds_alternate": "player_rush_reception_yds",
                     "player_receptions_alternate": "player_receptions",
-                    "player_pass_tds_alternate": "player_pass_tds"},
+                    "player_pass_tds_alternate": "player_pass_tds",
+                    # Nov 29 (owner: "what about defensive?"): the defense's alternate ladders. No tail study yet, so
+                    # their chances are the model's own and they're never on the ticket -- the rungs are archived
+                    # (alt_archive) so they can be tested like the offense's were
+                    "player_sacks_alternate": "player_sacks",
+                    "player_solo_tackles_alternate": "player_solo_tackles",
+                    "player_tackles_assists_alternate": "player_tackles_assists"},
             "cap": {"count": 1.8, "normal": 0.7, "floor": (0.45, 8.0)}},
     # Nov 14 (research/college_longshot_check.py: 2025 + 2026 FBS, walk-forward, ~28,900 player-games). Same shape as
     # the NFL: the model's 1-in-20 rungs happen about twice as often as it says, its 30-55% rungs a quarter less.
