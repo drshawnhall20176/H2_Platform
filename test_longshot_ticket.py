@@ -127,10 +127,12 @@ def test_the_scan_job_saves_a_ticket_only_from_games_not_started(monkeypatch):
 def test_the_saved_scan_keeps_every_tested_rung_past_the_cap():
     """Nov 29: on a 10-game NFL Sunday the 200-row cap left 34 rush-yard rungs (the tested market) of many more."""
     import long_shots_scan as LSS
-    found = [{"Honest chance": 0.5 - i / 1000, "tested": i % 5 == 0} for i in range(400)]
+    found = [{"Honest chance": 0.5 - i / 1000, "tested": i % 5 == 0, "Market": "Rec" if i < 300 else "Sacks"}
+             for i in range(400)]
     rows = LSS.cap_rows(found, n=200)
-    assert rows[:200] == found[:200]
     assert sum(r["tested"] for r in rows) == sum(r["tested"] for r in found)
+    assert sum(1 for r in rows if not r["tested"] and r["Market"] == "Rec") == LSS.PER_MARKET
+    assert sum(1 for r in rows if r["Market"] == "Sacks" and not r["tested"]) == LSS.PER_MARKET   # not crowded out
 
 
 def test_nfl_long_shots_read_the_defense_but_never_ticket_it():
