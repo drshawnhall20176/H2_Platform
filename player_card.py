@@ -339,19 +339,49 @@ def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> N
         rows = TV.long_shots_for(sport, p.get("Player") or p.get("player"))
     if not rows:
         return
-    chips = " ".join(
-        f'<span style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border-radius:12px;'
-        f'border:1px solid {HB.GOLD};color:{HB.INK};font-size:12.5px;">💎 <b>{r.get("Bet")}</b> '
-        f'{float(r["Price"]):+.0f} · honest {float(r.get("Honest chance") or 0):.0%}'
-        f'{" · book " + format(float(r["Book says"]), ".0%") if r.get("Book says") is not None else ""}'
-        f'{" · ✅ tested" if r.get("tested") else ""}</span>' for r in rows[:6] if r.get("Price") is not None)
-    if not chips:
+    rows = [r for r in rows[:6] if r.get("Price") is not None]
+    if not rows:
         return
-    st.markdown(f'<div style="margin:2px 0 8px;"><span style="color:{HB.GOLD};font-weight:700;font-size:13px;">'
-                f'Long shots tonight</span><br>{chips}</div>', unsafe_allow_html=True)
+    # Nov 29 (owner): each long shot is a chip you can tap, with My Coach's grade; tapping one switches "His props
+    # tonight" above to that market (when he has a prop in it on tonight's board)
+    try:
+        import log_ui as LU
+        from datetime import datetime as _dt
+        import pytz as _pz
+        grade = LU.coach_grader(_dt.now(_pz.timezone("US/Eastern")).strftime("%Y-%m-%d"))
+    except Exception:                                           # noqa: BLE001
+        grade = None
+
+    def _label(i):
+        r = rows[i]
+        g = grade(dict(r, sport=r.get("sport") or sport)) if grade else ""
+        return (f"💎 {r.get('Bet')} {float(r['Price']):+.0f} · honest {float(r.get('Honest chance') or 0):.0%}"
+                + (f" · {g.split(' · ')[0]}" if g and g != "—" else "") + (" · ✅" if r.get("tested") else ""))
+    name = str(p.get("Player") or p.get("player") or "")
+    import today_visual as _TV
+    ctx = (st.session_state.get("_pc_props_ctx") or {}).get(_TV._norm(name)) or {}
+    k = f"ls_strip_{sport}_{_TV._norm(name).replace(' ', '_')}"
+
+    def _switch():
+        i = st.session_state.get(k)
+        if i is None or not ctx.get("key"):
+            return
+        lbl = (ctx.get("labels") or {}).get(rows[i].get("Market"))
+        if lbl:
+            st.session_state[ctx["key"]] = lbl
+    st.markdown(f'<div style="margin:2px 0 0;"><span style="color:{HB.GOLD};font-weight:700;font-size:13px;">'
+                f'Long shots tonight</span></div>', unsafe_allow_html=True)
+    i = st.pills("Long shots tonight", list(range(len(rows))), format_func=_label, key=k, on_change=_switch,
+                 label_visibility="collapsed")
+    if i is not None:
+        mk = rows[i].get("Market")
+        if (ctx.get("labels") or {}).get(mk) and ctx.get("key"):
+            st.caption(f"Showing his {mk} prop above.")
+        else:
+            st.caption(f"He has no {mk} prop on tonight's board to switch to — the full alt ladder is lower on the card.")
     st.caption("Alternate lines priced +400 or longer where the honest (tail-corrected) chance is better than the price "
-               "says. Most long shots lose — small stakes. ✅ tested = a market whose long shots have made money in "
-               "testing. His full alt ladder for this prop is lower on the card.")
+               "says. Most long shots lose — small stakes. The letter is My Coach's grade; ✅ tested = a market whose "
+               "long shots have made money in testing. Tap one to switch his prop above.")
     log_long_shots(rows[:6], p, sport)
 
 

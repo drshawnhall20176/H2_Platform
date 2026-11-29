@@ -65,5 +65,23 @@ def test_long_shot_marks_and_strip(monkeypatch):
                                                                    "tested": True}])
     at = AppTest.from_function(app, default_timeout=30)
     at.run()
-    md = " ".join(m.value for m in at.markdown)
-    assert "10+ Assists" in md and "+650" in md and "honest 17%" in md and "tested" in md
+    md = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "Long shots tonight" in md and "tested" in md and not at.exception
+    # Nov 29: the long shots are tappable chips (pills) with the bet, price and honest chance
+    assert any("10+ Assists +650 · honest 17%" in str(o) for o in at.button_group[0].options)
+
+
+def test_tapping_a_long_shot_switches_his_prop():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import streamlit as st
+        import player_card as PC
+        st.session_state.setdefault("_pc_props_ctx", {"cam spencer": {
+            "key": "pv_mk_cam_spencer", "labels": {"Assists": "Assists · Over 5.5", "Points": "Points · Over 12.5"}}})
+        PC.long_shot_strip({"Player": "Cam Spencer"}, "NBA", rows=[
+            {"Bet": "10+ Assists", "Market": "Assists", "Price": 650, "Honest chance": 0.17, "tested": True}])
+    at = AppTest.from_function(app, default_timeout=30)
+    at.run()
+    at.button_group[0].set_value(0).run()
+    assert at.session_state["pv_mk_cam_spencer"] == "Assists · Over 5.5" and not at.exception

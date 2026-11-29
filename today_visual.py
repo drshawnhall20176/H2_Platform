@@ -186,8 +186,17 @@ def player_view(row: Dict, sport: str, siblings: Optional[Sequence[Dict]] = None
     for r in mine:
         by.setdefault(market_label(r), r)
     here = market_label(row) if market_label(row) in by else next(iter(by))
+    _pk = f"{key}_mk_{_norm(name).replace(' ', '_')}"
+    try:                                                        # Nov 29 (owner): a long-shot chip switches the props
+        _ctx = _st.session_state.setdefault("_pc_props_ctx", {})
+        _labels = {}
+        for lbl, r_ in by.items():
+            _labels.setdefault(r_.get("market") or r_.get("Market"), lbl)
+        _ctx[_norm(name)] = {"key": _pk if len(by) > 1 else None, "labels": _labels}
+    except Exception:                                           # noqa: BLE001
+        pass
     if len(by) > 1:
-        pick = _st.pills("His props tonight", list(by), default=here, key=f"{key}_mk_{_norm(name).replace(' ', '_')}",
+        pick = _st.pills("His props tonight", list(by), default=here, key=_pk,
                          help="Tap a prop to switch the card to it.") or here
         row = by.get(pick, row)
     c = PC.from_row(row)

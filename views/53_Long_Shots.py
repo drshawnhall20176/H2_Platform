@@ -149,8 +149,8 @@ def _look_back():
         st.caption("Box scores aren't final yet for this pick.")
     C.hit_miss_breakdown(rows, "Hit", "Honest chance", key="ls_past_hm", title="Rungs that hit and missed")
     show = C.show_filter(rows, "Hit", key="ls_past_show")      # Nov 19: all / only the hits / only the misses
-    cols = ["Player", "Bet", "Hit", "Actual", "Honest chance", "Fair price", "Price", "EV per $1", "Projection",
-            "Main line", "Game"]
+    cols = ["Game", "Player", "Bet", "Hit", "Actual", "Honest chance", "Fair price", "Price", "EV per $1",
+            "Projection", "Main line"]                          # Nov 29 (owner): the game on the left
     if not any(r["Price"] for r in show):
         cols = [c for c in cols if c not in ("Price", "EV per $1")]
     st.dataframe(pd.DataFrame([{**_lead(r), **{c: r[c] for c in cols}} for r in show]), hide_index=True, width="stretch",
@@ -300,8 +300,11 @@ if _cards:
     with st.expander(f"All {len(_all)} value long shots from today's scan"
                      + (f" ({_saved.get('games', 0)} games)" if _saved.get("games") else "")):
         import card_links as _CL                                # Nov 25: a row opens the player card
-        _CL.table(pd.DataFrame([{**_lead(r), **r} for r in _all]), key=f"ls_all_{SPORT}",
-                  items=_LSS.sorted_rows(_saved),
+        _items_all = _LSS.sorted_rows(_saved)
+        _grade = LU.coach_grader(date_str)                      # Nov 29 (owner): My Coach's call on each one
+        _CL.table(pd.DataFrame([{**_lead(r), **({"Coach": _grade(it)} if _grade else {}), **r}
+                                for r, it in zip(_all, _items_all)]), key=f"ls_all_{SPORT}",
+                  items=_items_all,
                   open_fn=_CL.open_player_named(SPORT), hide_index=True, width="stretch",
                   caption="Tap a row to open the player's card — his alt lines are on it too.", column_config={
             "Price": st.column_config.NumberColumn(format="%+d"),
@@ -393,9 +396,21 @@ only = st.multiselect("Markets", mkts, default=[m for m in mkts if m in BEST] or
 rows = [r for r in rows if r["Market"] in only] if only else rows
 value = [r for r in rows if r["EV per $1"] > 0]
 show = value or rows[:15]
-df = pd.DataFrame([{**_lead(r), **{k: r[k] for k in ("Player", "Bet", "Price", "Book says", "Honest chance", "Model raw", "Edge",
-                                       "EV per $1", "Projection", "Main line", "Flags")}} for r in show])
-sel = LU.selectable(df, "ls_sel", hide_index=True, width="stretch", column_config={
+# Nov 29 (owner): the game on the left like the other tables, My Coach's call on each rung, and a row opens the
+# player card (ticking used to log it) -- logging is the box below the table
+_grade = LU.coach_grader(date_str)
+_t = ""
+try:
+    _kd = sports.game_dt(g.get("game_date"))
+    _t = C.kickoff_label(_kd) if _kd else ""
+except Exception:                                               # noqa: BLE001
+    _t = ""
+df = pd.DataFrame([{**_lead(r), **({"Coach": _grade(r)} if _grade else {}), "Time": _t, "Game": g["label"],
+                    **{k: r[k] for k in ("Player", "Bet", "Price", "Book says", "Honest chance", "Model raw", "Edge",
+                                         "EV per $1", "Projection", "Main line", "Flags")}} for r in show])
+import card_links as _CLd
+_CLd.table(df, f"ls_dig_{SPORT}", show, _CLd.open_player_named(SPORT), hide_index=True, width="stretch",
+           caption="Tap a row to open the player's card.", column_config={
     "Price": st.column_config.NumberColumn(format="%+d"),
     "Book says": st.column_config.NumberColumn(format="percent"),
     "Honest chance": st.column_config.NumberColumn(format="percent"),
@@ -403,7 +418,12 @@ sel = LU.selectable(df, "ls_sel", hide_index=True, width="stretch", column_confi
     "Edge": st.column_config.NumberColumn(format="percent"),
     "EV per $1": st.column_config.NumberColumn(format="%+.2f"),
     "Projection": st.column_config.NumberColumn(format="%.1f")})
-LU.panel(LU.picked(show, sel), "ls_log", date_str, tag="long-shot")
+if C.is_owner():
+    with st.expander("📝 Log long shots from this game", expanded=False):
+        _lab = [f"{r['Player']} {r['Bet']} {float(r['Price']):+.0f}" for r in show]
+        _sel = st.multiselect("Long shots to log", list(range(len(show))), format_func=lambda i: _lab[i],
+                              key=f"ls_log_pick_{g['label']}", placeholder="Choose the ones you placed")
+        LU.panel([show[i] for i in _sel], "ls_log", date_str, tag="long-shot")
 st.caption(C.money_md(
     "**Honest chance** = the model's chance of the rung, corrected by how its long-shot chances have actually landed "
     "(walk-forward test per market: it overstates the middle rungs and understates the longest ones). "
