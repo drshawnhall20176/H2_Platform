@@ -432,6 +432,17 @@ for parlay in parlays:
         # the question this page actually answers, not Graded Picks' own letter-grade framing.
         grading.rank_flat_plays(parlay["legs"], key="ModelProb")
 
+        try:                                                    # Nov 29 (owner): My Coach's grade on the ticket
+            if _cg_fn:
+                import betlog as _Bp
+                import coach as _COp
+                _its = [it for it in (_PCg.log_item(l, _active.key) for l in parlay["legs"]) if it]
+                if _its:
+                    _ck = _COp.ticket_check(_its, "Parlay", 0.0, 10.0, None, _Bp.list_bets(), date_str,
+                                            tag_records_for=_LUg._tag_records)
+                    st.markdown(f"🧑‍🏫 **Coach: {_ck.get('grade') or '—'}** — {_ck.get('headline') or ''}")
+        except Exception:                                       # noqa: BLE001
+            pass
         for leg in parlay["legs"]:
             grade_html = _grade_badge(leg["_grade"])
             leg_fair_str = (f"📊 {leg['RealPrice']:+.0f}" if leg.get("PriceSource") == "book"

@@ -785,19 +785,30 @@ if not legs:
     st.info("Add legs from the pool above (tick the box, then press the button) to start a slip.")
     st.stop()
 
+# Nov 29 (owner: My Coach's grade everywhere): each leg's call as a single (owner build)
+try:
+    import log_ui as _LUs
+    import player_card as _PCs
+    _cgs = _LUs.coach_grader(date_str)
+    _plays_s = SL.legs_to_plays(legs)
+    _coach_s = [(_cgs(_PCs.log_item(pl, SPORT_KEY)) if _cgs else None) for pl in _plays_s]
+except Exception:                                               # noqa: BLE001
+    _cgs, _coach_s = None, [None] * len(legs)
 slip_df = pd.DataFrame([{
-    "Leg": SL.leg_label(l), "Game": l.get("game"), "Prob %": l["p"] * 100, "Basis": _basis(l),
+    "Leg": SL.leg_label(l), **({"Coach": _coach_s[i] or "—"} if _cgs else {}),
+    "Game": l.get("game"), "Prob %": l["p"] * 100, "Basis": _basis(l),
     "Price": l.get("price"), "Stake $": l.get("stake") or 10.0,
     "Market %": None if l.get("p_mkt") is None else l["p_mkt"] * 100,
     "Posted": "✓" if l.get("at_book") else "—", "Remove": False,
-} for l in legs])
+} for i, l in enumerate(legs)])
 slip_df["Price"] = pd.to_numeric(slip_df["Price"], errors="coerce")
 slip_df["Market %"] = pd.to_numeric(slip_df["Market %"], errors="coerce")
 slip_edit = st.data_editor(
     slip_df, hide_index=True,
-    column_order=["Remove", "Leg", "Prob %"] + ([] if is_pickem else ["Price"]) + ["Stake $", "Basis", "Market %", "Posted", "Game"],
+    column_order=["Remove", "Leg"] + (["Coach"] if _cgs else []) + ["Prob %"] + ([] if is_pickem else ["Price"])
+                 + ["Stake $", "Basis", "Market %", "Posted", "Game"],
     key=f"slip_lab_slip_{ver}", width="stretch",
-    disabled=["Leg", "Game", "Basis", "Market %", "Posted"],
+    disabled=["Leg", "Coach", "Game", "Basis", "Market %", "Posted"],
     column_config={
         "Prob %": st.column_config.NumberColumn(min_value=1.0, max_value=99.0, step=0.5, format="%.1f",
                                                 help="The chance this leg hits. Edit it to test your own view — a leg "
@@ -1168,6 +1179,23 @@ _prefill_sig = hashlib.md5(json.dumps([mode, stake, stakes, [l["id"] for l in le
 if st.session_state.get("slip_lab_prefill_sig") != _prefill_sig:
     st.session_state["slip_lab_prefill_sig"] = _prefill_sig
     st.session_state.update(SL.quick_log_prefill("slip_lab", mode, stake, stakes, len(legs)))
+# Nov 29 (owner): My Coach's grade on the whole slip before it's logged -- the same check every log box runs
+try:
+    import components as _Cs
+    if _Cs.is_owner():
+        import betlog as _Bs
+        import coach as _COs
+        import log_ui as _LUs2
+        import player_card as _PCs2
+        _its = [it for it in (_PCs2.log_item(pl, SPORT_KEY) for pl in SL.legs_to_plays(legs)) if it]
+        if _its:
+            _chk = _COs.ticket_check(_its, "Singles" if mode == "singles" else "Parlay",
+                                     float(stakes[0]) if mode == "singles" and stakes else 0.0,
+                                     0.0 if mode == "singles" else float(stake or 0), None, _Bs.list_bets(), date_str,
+                                     tag_records_for=_LUs2._tag_records)
+            _LUs2.show_check(_chk, "slip_lab_coach")
+except Exception as _e:                                         # noqa: BLE001
+    st.caption(f"(Coach check unavailable: {type(_e).__name__})")
 # offers=None on purpose: every leg already carries the price it was tested at (or none, which logs the
 # model's own fair price), so the Bet Log must not go looking for a different book's price to substitute.
 quick_log.render_quick_log(SL.legs_to_plays(legs), date_str, SPORT_KEY, key_prefix="slip_lab",

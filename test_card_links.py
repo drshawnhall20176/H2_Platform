@@ -96,3 +96,14 @@ def test_coach_for_card_builds_the_item():
     assert TV.coach_for_card(c, g) == "B · 🟢 Small bet" and seen[0]["price"] == 115.0
     assert TV.coach_for_card(dict(c, price="—"), g) == "" and TV.coach_for_card(c, None) == ""
     assert "Coach" in TV.pick_card_html(dict(c, _coach="B · 🟢 Small bet"))
+
+
+def test_game_line_rows_become_coach_items():
+    import college_lines as CLB
+    import game_previews as GP
+    it = CLB.coach_item({"League": "NBA", "Market": "Spread", "Pick": "Knicks -3.5", "Price": -110, "Chance": 0.56,
+                         "Bet?": GP.BET_YES, "Use": "🎯", "_kick": "2026-11-29T23:00:00Z"})
+    assert it["_rec"] and it["bet_market"] == "Spread" and it["best_tested"] and it["best_chance"] == 0.56
+    import coach as CO
+    chk = CO.ticket_check([it], "Singles", 1.0, 0.0, None, [], "2026-11-29")
+    assert chk["grade"] and chk["legs"][0]["verdict"]
