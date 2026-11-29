@@ -18,7 +18,17 @@ import streamlit as st
 import cache_guard as _CG
 _CG.install()             # Nov 20: cap every cache before any module defines one
 import deploy_reload as _DR
-_DR.check()               # Nov 27: new code merged -> the platform's modules load fresh (no "tap restart")
+if _DR.check():           # Nov 27: new code merged -> the platform's modules load fresh (no "tap restart")
+    # Nov 29 (audit: the 2:39-6:10 AM outage): the modules deploy_reload KEEPs across updates (they patch Streamlit
+    # itself, once) never picked up new code, so a merge that added a function to one broke every page. Reload them
+    # in place -- their installs check a flag first, so nothing is patched twice.
+    import importlib as _il
+    import table_style as _TS_keep
+    for _m in (_CG, _TS_keep):
+        try:
+            _il.reload(_m)
+        except Exception:                                       # noqa: BLE001 -- the old copy keeps working
+            pass
 if not hasattr(_CG, "tidy"):
     # Nov 29: cache_guard is kept across code updates (deploy_reload.KEEP), so a running site still held the copy from
     # before tidy() existed and every page failed with AttributeError. Load its new code in place.
