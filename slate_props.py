@@ -401,12 +401,17 @@ def play_from_row(row: Dict, slate_row: Optional[Dict] = None, sport: Optional[s
         return None
     side, p_final = sp["side"], sp["p_final"]
     td_value = None
+    td_ref = False
     if yes_only and side != "Over":
         # Nov 2: "won't score" isn't a play (no Under is posted), but a "Yes" under 50% can still be worth its price
         # (+300 on a 28% scorer). It shows when the blended chance clears the price by MIN_EV -- a single only.
         td_value = yes_value(row) if TD_YES_UNDER_50 else None
         if td_value is None:
-            return None
+            if not TD_YES_REFERENCE:
+                return None
+            # Nov 29 (owner: "it should be there so those users looking for a complete list see one"): listed as a
+            # ⚪ No edge reference row -- never a pick, never 💰, never promoted to 👀 Watch
+            td_ref = True
         side, p_final = "Over", float(row["p_final"])
         sp = {"side": "Over", "p_final": p_final, "p_model": row.get("p_model"), "p_market": row.get("p_market")}
     p_mkt = sp["p_market"]
@@ -417,7 +422,9 @@ def play_from_row(row: Dict, slate_row: Optional[Dict] = None, sport: Optional[s
         return None                      # pricing at Pick6 / PrizePicks: a player the app doesn't post isn't a pick
     # What the play is fit for (props_engine.use_tag): only playable ones get a Conviction (and so a grade). A
     # sportsbook play needs a real price for that side; a pick'em play is measured against the entry break-even.
-    if td_value is not None:
+    if td_ref:
+        use, use_why = PE.USE_PASS, TD_REF_WHY
+    elif td_value is not None:
         news = [w for w in PE.leg_warnings(row, side, row["line"])
                 if not w.startswith(("thin cushion", "projection"))]
         use, use_why = ((PE.USE_PASS, "; ".join(news)) if news else
@@ -434,6 +441,8 @@ def play_from_row(row: Dict, slate_row: Optional[Dict] = None, sport: Optional[s
         conviction = 1.0
     use, use_why = news_guard(row, use, use_why, conviction)        # Nov 5: injury news + far from the market
     try:                                                            # Nov 17: 👀 Watch groups (watch.py)
+        if td_ref:
+            raise StopIteration                                     # a reference row is never promoted
         import watch as W
         w = W.apply(use, sport, row.get("market"), side, row.get("projection"), row["line"])
         if w != use:
@@ -479,6 +488,7 @@ def play_from_row(row: Dict, slate_row: Optional[Dict] = None, sport: Optional[s
         "PriorGames": row.get("games", 0) - row.get("season_games", 0) if row.get("filled") else 0,
         "PreseasonGames": 0,
         "_stat_key": "+".join(PPR.MARKETS.get(row["market"], ())), "_game_log": s.get("_game_log") or [],
+        "RefOnly": td_ref,
     }
 
 
@@ -486,6 +496,10 @@ def play_from_row(row: Dict, slate_row: Optional[Dict] = None, sport: Optional[s
 # price by 3%+ hit 29 of 158 (18%) against 51 expected, -30.8 units flat (research/td_yes_watch.py). The TD chance now
 # also rides the market-trust calibration (calibration.trust), which measured the books' TD price as the better number.
 TD_YES_UNDER_50 = False
+# Nov 29 (owner): the sub-50% "Yes" reads still LIST on the boards (a complete market list), as ⚪ No edge reference rows
+TD_YES_REFERENCE = True
+TD_REF_WHY = ("Anytime TD under 50%: listed so the market is complete, not a pick — 'Yes' reads like this hit 29 of 158 "
+              "and lost 30.8 units in testing (Nov 3–17)")
 
 
 def yes_value(row: Dict) -> Optional[float]:
