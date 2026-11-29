@@ -863,7 +863,7 @@ def log_selection(items: Sequence[Dict], mode: str, stake: float, parlay_stake: 
                 continue
             done["singles"].append(B.add_bet(**r))
     if mode in ("Parlay", "Both") and len(rows) >= 2 and parlay_price is not None:
-        legs = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"], "game": r.get("game"),
+        legs = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"], "game": r.get("game"), "sport": r.get("sport"),
                  "model_prob": r.get("model_prob"), "price": r.get("entry_odds"),
                  "note": ",".join(t for t in str(r.get("notes") or "").split(",") if t and t != tag) or None}
                 for r in rows]
