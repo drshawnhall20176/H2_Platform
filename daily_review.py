@@ -334,6 +334,12 @@ def review_sport(sport: str, morning: str, open_bets: Sequence[Dict], fetch: Cal
     trend = dict(graded)
     trend.update(grade_dates(sport, [d for d in window if d not in graded], fetch=fetch, db_path=db_path))
     trend_rows = [r for rows in trend.values() for r in rows if r.get("result") in ("hit", "miss", "push")]
+    if write:                                                   # Nov 29 (owner): keep the grades for the trends finder
+        try:
+            import trends as _TR
+            _TR.save_days(sport, trend)
+        except Exception as exc:                                # noqa: BLE001
+            print(f"  [{sport}] trends save failed: {type(exc).__name__}: {exc}")
     active = {(t["sport"], t["market"], t.get("slot") or ""): float(t["factor"])
               for t in MS.list_tuning(db_path=db_path)}
     sugg = PG.suggestions(trend_rows, active)
