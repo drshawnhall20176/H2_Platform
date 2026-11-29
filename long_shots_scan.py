@@ -213,7 +213,7 @@ def _rung(r: Dict) -> Optional[float]:
     try:
         return float(str(r.get("Bet") or "").split("+", 1)[0])
     except ValueError:
-        return None
+        return 1.0 if r.get("Market") == "Anytime TD" else None     # Nov 29: a yes/no market is the 1+ rung
 
 
 def rebuild_past(sport: str, day: str, snaps=None, results=None, load_odds=None) -> Dict:

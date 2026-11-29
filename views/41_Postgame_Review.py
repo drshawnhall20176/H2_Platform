@@ -114,6 +114,18 @@ if not dates:
             "back here after the games.")
     st.stop()
 
+# Nov 29 (grades: "one approve list"): what, if anything, needs the owner -- in one line above the tabs. Tunings and
+# model weights apply themselves once they hold up on held-out days; the owner's only action is retiring one.
+try:
+    _act_t = [t for t in MS.list_tuning() if t.get("sport") == SPORT_KEY]
+    _act_b = [b for b in getattr(MS, "list_blend", lambda **k: [])(active_only=True) if b.get("sport") == SPORT_KEY]
+    st.info(f"**Nothing here needs your approval.** Adjustments apply themselves once they hold up on days they "
+            f"weren't fitted on. {SPORT_KEY} has {len(_act_t)} active tuning(s) and {len(_act_b)} active model "
+            "weight(s) — retire any of them on 🛠️ Active adjustments. Advice that needs a rule change is listed under "
+            "📈 Patterns & suggestions.", icon="✅")
+except Exception:                                                   # noqa: BLE001
+    pass
+
 tab_morning, tab_day, tab_trend, tab_week, tab_adj = st.tabs(["🌅 Morning report", "📋 One slate",
                                                               "📈 Patterns & suggestions", "📐 Weekly tuning",
                                                               "🛠️ Active adjustments"])

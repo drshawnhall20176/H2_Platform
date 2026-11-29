@@ -55,6 +55,10 @@ def implied(odds: float) -> float:
     return 100 / (odds + 100) if odds > 0 else -odds / (-odds + 100)
 
 
+# Nov 29 (owner, before kickoff: "There is no Anytime TD football prop"): yes/no markets priced as the 1+ rung
+YES_MARKETS = {"player_anytime_td"}
+
+
 def finder(reads: Dict, quotes: List[Dict], norm, prob_over, sport: str = "NBA") -> List[Dict]:
     """reads: the props model's slate reads {(pid, odds market key): row}; quotes: book_menu quotes for alternate
     markets. Returns one row per Over rung with a price, best value first. sport: NBA or NFL (Nov 12) -- picks the
@@ -66,7 +70,9 @@ def finder(reads: Dict, quotes: List[Dict], norm, prob_over, sport: str = "NBA")
     out = []
     for q in quotes or []:
         main = alt.get(q.get("market"))
-        if not main or str(q.get("name")).lower() != "over" or q.get("point") is None:
+        if main in YES_MARKETS and str(q.get("name")).lower() == "yes":   # Nov 29: Anytime TD is a yes/no, 1+
+            q = dict(q, point=q.get("point") if q.get("point") is not None else 0.5)
+        elif not main or str(q.get("name")).lower() != "over" or q.get("point") is None:
             continue
         r = by.get((norm(q.get("description") or ""), main))
         if not r or r.get("projection") is None or r.get("out"):
@@ -89,10 +95,11 @@ def finder(reads: Dict, quotes: List[Dict], norm, prob_over, sport: str = "NBA")
         if len(r.get("values") or []) < 6:
             flags.append(f"only {len(r.get('values') or [])} recent games")
         out.append({"Player": r.get("player"), "Team": r.get("team"), "Game": r.get("game"), "Market": r.get("market"),
-                    "Bet": f"{n:g}+ {r.get('market')}", "Price": price, "Book says": imp, "Model raw": raw,
+                    "Bet": f"{n:g}+ {r.get('market')}" if main not in YES_MARKETS else str(r.get("market")), "Price": price, "Book says": imp, "Model raw": raw,
                     "Honest chance": real, "Edge": real - imp, "EV per $1": ev, "Projection": r["projection"],
                     "Main line": main_line, "Gap": gap, "Flags": "; ".join(flags), "_n": n,
-                    "sport": sport, "pick": f"{r.get('player')} {n:g}+ {r.get('market')}",   # Nov 12: the log needs both
+                    "sport": sport, "pick": (f"{r.get('player')} {n:g}+ {r.get('market')}" if main not in YES_MARKETS
+                                             else f"{r.get('player')} {r.get('market')}"),   # Nov 12: the log needs both
                     "player": r.get("player"), "market": r.get("market"), "side": "Over", "line": n - 0.5,
                     "game": r.get("game"), "chance": real, "price": price, "pid": r.get("player_id"),
                     "values": [float(v) for v in list(r.get("values") or [])[:20] if v is not None]})
@@ -232,14 +239,14 @@ SPORTS = {
         "Receptions": [1.56, 1.11, 1.04, 0.87, 0.93, 0.9, 0.92, 0.86],
         "Rush + Rec Yards": [2.03, 1.9, 1.25, 1.15, 0.94, 0.83, 0.8, None],
         "Passing TDs": [1.28, 0.65, 1.18, 0.81, 1.04, 1.0, 1.07, 0.94]},
-            "count": {"Receptions", "Passing TDs", "Sacks", "Solo Tackles"},
-            "ladder": {"Pass Yards": 25, "Rush Yards": 10, "Receiving Yards": 10, "Rush + Rec Yards": 10,
+            "count": {"Receptions", "Passing TDs", "Sacks", "Solo Tackles", "Anytime TD"},
+            "ladder": {"Anytime TD": 1, "Pass Yards": 25, "Rush Yards": 10, "Receiving Yards": 10, "Rush + Rec Yards": 10,
                        "Receptions": 1, "Passing TDs": 1, "Sacks": 1, "Solo Tackles": 1, "Tackles + Assists": 1},
             "main_key": {"Pass Yards": "player_pass_yds", "Rush Yards": "player_rush_yds",
                          "Receiving Yards": "player_reception_yds", "Rush + Rec Yards": "player_rush_reception_yds",
                          "Receptions": "player_receptions", "Passing TDs": "player_pass_tds",
                          "Sacks": "player_sacks", "Solo Tackles": "player_solo_tackles",
-                         "Tackles + Assists": "player_tackles_assists"},
+                         "Tackles + Assists": "player_tackles_assists", "Anytime TD": "player_anytime_td"},
             "alt": {"player_pass_yds_alternate": "player_pass_yds", "player_rush_yds_alternate": "player_rush_yds",
                     "player_reception_yds_alternate": "player_reception_yds",
                     "player_rush_reception_yds_alternate": "player_rush_reception_yds",
@@ -250,7 +257,10 @@ SPORTS = {
                     # (alt_archive) so they can be tested like the offense's were
                     "player_sacks_alternate": "player_sacks",
                     "player_solo_tackles_alternate": "player_solo_tackles",
-                    "player_tackles_assists_alternate": "player_tackles_assists"},
+                    "player_tackles_assists_alternate": "player_tackles_assists",
+                    # Nov 29 (owner): Anytime TD -- a yes/no market, read as the 1+ touchdowns rung. No tail study
+                    # yet, so it is a 🆕 new market (the model's own chance) and never on the ticket
+                    "player_anytime_td": "player_anytime_td"},
             "cap": {"count": 1.8, "normal": 0.7, "floor": (0.45, 8.0)}},
     # Nov 14 (research/college_longshot_check.py: 2025 + 2026 FBS, walk-forward, ~28,900 player-games). Same shape as
     # the NFL: the model's 1-in-20 rungs happen about twice as often as it says, its 30-55% rungs a quarter less.

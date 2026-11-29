@@ -1152,6 +1152,24 @@ def market_breakdown(bets: List[Dict]) -> List[Dict]:
     return out
  
  
+def money_by_market(bets: List[Dict]) -> List[Dict]:
+    """Nov 29 (grades: the Model Dashboard showed hit rates only, and a 60% hit rate at -200 still loses money): staked,
+    profit and ROI per market from summary(), biggest profit first, plus an "All markets" total row last."""
+    from collections import defaultdict
+    groups: Dict[str, List[Dict]] = defaultdict(list)
+    for b in bets:
+        groups[b.get("market") or "Unknown"].append(b)
+    out = []
+    for market, rows in groups.items():
+        s = summary(rows)
+        if s["settled"]:
+            out.append({"market": market, **s})
+    out.sort(key=lambda r: -r["profit"])
+    if out:
+        out.append({"market": "All markets", **summary(list(bets))})
+    return out
+
+
 def clv_series(bets: List[Dict]) -> List[Dict]:
     """Chronological cumulative-average CLV — the equity-curve-style proof line. Only bets with
     a closing line count. Returns [{n, clv, cum_avg}] in the order the bets were placed."""
