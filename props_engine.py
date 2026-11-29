@@ -1229,6 +1229,8 @@ def is_money(sport: str, ev, book=None, pickem: bool = False, market: Optional[s
 
 def play_is_money(sport: str, p: Dict) -> bool:
     """is_money for a board play: its chance is ModelProb, the books' no-vig chance of the side is 1 / _ceiling."""
+    if p.get("RefOnly"):                                        # Nov 29: a reference row is never a pick
+        return False
     ceil = maybe(p.get("_ceiling"))
     pm = maybe(p.get("MarketProb")) if p.get("MarketProb") is not None else ((1.0 / ceil) if ceil else None)
     ok = p.get("RealPrice") is not None and is_money(
@@ -1246,6 +1248,8 @@ def play_is_money(sport: str, p: Dict) -> bool:
 def play_in_money_band(sport: str, p: Dict) -> bool:
     """Nov 26 (owner: keep testing every rule, paused ones too): the 💰 rule on a board play whether or not 💰 is on
     for the sport (money_sports) or switched off for its market (shutoff) -- the paper side of the test."""
+    if p.get("RefOnly"):
+        return False
     ceil = maybe(p.get("_ceiling"))
     pm = maybe(p.get("MarketProb")) if p.get("MarketProb") is not None else ((1.0 / ceil) if ceil else None)
     return p.get("RealPrice") is not None and in_money_band(
@@ -1277,6 +1281,8 @@ def snapshot_in_band(sport: str, s: Dict) -> bool:
 
 def play_is_lock(p: Dict) -> bool:
     """is_lock for a board play (Best Bets / Today rows)."""
+    if p.get("RefOnly"):
+        return False
     return is_lock(p.get("ModelProb"), p.get("Cushion"), p.get("Gap"), p.get("PricedAt") if p.get("Pickem") else None,
                    bool(p.get("Pickem")), ev=p.get("EV") if p.get("RealPrice") is not None else None)
 
