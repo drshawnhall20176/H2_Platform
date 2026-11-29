@@ -748,6 +748,9 @@ _SETTING_MEMO: Dict[str, tuple] = {}
 _SETTING_MEMO_MAX = 400
 
 
+SETTING_MEMO_MAX_BYTES = 256 * 1024
+
+
 def get_setting(key: str, default=None, db_path: Optional[str] = None):
     """A saved JSON value (e.g. the Progression Plan's bankroll settings), or `default`."""
     if db_path is None and not available():
@@ -763,7 +766,7 @@ def get_setting(key: str, default=None, db_path: Optional[str] = None):
             cur.execute(f"SELECT value FROM app_settings WHERE key={ph}", [key])
             row = cur.fetchone()
         raw = None if not row else row[0]
-        if memo:
+        if memo and (raw is None or len(raw) <= SETTING_MEMO_MAX_BYTES):   # Nov 29: never hold big values in memory
             if len(_SETTING_MEMO) >= _SETTING_MEMO_MAX:
                 _SETTING_MEMO.pop(next(iter(_SETTING_MEMO)))
             _SETTING_MEMO[key] = (time.time(), raw)
