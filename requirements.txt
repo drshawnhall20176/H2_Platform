@@ -51,3 +51,5 @@ curl_cffi==0.16.0      # A REAL, CONFIRMED FIX for a real, confirmed root cause:
                         # 3.11 with no risk of the wheel-mismatch problem a Python version drift
                         # already caused once this session).
 fpdf2>=2.7
+# Nov 29: lxml 6.2.1 shipped as source only and broke every install on the runners (pybaseball needs it)
+lxml==6.0.2
