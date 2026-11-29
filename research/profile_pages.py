@@ -44,12 +44,12 @@ def main() -> int:
         print(f"\n===== {name}: cold {cold:.1f}s, warm {warm:.1f}s, exceptions {exc}", flush=True)
         s = io.StringIO()
         st = pstats.Stats(pr, stream=s).sort_stats("cumulative")
-        st.print_stats(r"H2_Platform/(?!views/)[a-z_0-9]+\.py", 22)
+        st.print_stats(r"H2_Platform/(?!views/)[a-z_0-9]+\.py", 40)
         lines = [ln for ln in s.getvalue().splitlines() if "H2_Platform" in ln]
         if exc and not isinstance(exc, str):
             for e in at.exception[:2]:
                 print("  EXC", str(e.value)[:300])
-        for ln in lines[:22]:
+        for ln in lines[:40]:
             parts = ln.split()
             if len(parts) >= 6:
                 print(f"  {float(parts[3]):7.1f}s  {parts[-1].split('H2_Platform/')[-1]}")
