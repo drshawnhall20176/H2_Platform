@@ -121,6 +121,25 @@ def picked(items: Sequence[Dict], rows: Sequence[int]) -> List[Dict]:
 TRACK_PRICE = -110
 
 
+def show_check(chk: Dict, key: str) -> bool:
+    """My Coach's grade for a ticket (coach.ticket_check), drawn the same way in every log box on the site. Returns True
+    while a red flag hasn't been acknowledged (the log button stays off until it is)."""
+    import coach as CO
+    import components as C
+    box = {"T": st.info, "A": st.success, "B": st.success, "C": st.warning, "D": st.warning,
+           "F": st.error}[chk["grade"]]
+    box(C.money_md(f"**Coach grade: {chk['grade']}** — {chk['headline']}"))
+    icon = {"red": "🔴", "amber": "🟠", "ok": "✅", "test": "🧪"}
+    for lv, msg in chk["flags"]:
+        st.markdown(C.money_md(f"{icon[lv]} {msg}"))
+    t = chk["today"]
+    st.caption(C.money_md(f"Today so far: ${t['staked']:.0f} staked across {t['bets']} bet(s), "
+                          f"{t['parlays']} parlay(s), settled {CO.usd(t['pl'])} ({t.get('units', 0):+.1f}u)."))
+    if any(lv == "red" for lv, _ in chk["flags"]):
+        return not st.checkbox("I've read the red flags — I already placed it / log it anyway", key=f"{key}_override")
+    return False
+
+
 def panel(items: Sequence[Dict], key: str, date_str: str, tag: str = "platform-test", past: bool = False) -> None:
     """The log box for ticked picks. Nothing is written until the button is pressed."""
     import components as C
@@ -199,19 +218,7 @@ def panel(items: Sequence[Dict], key: str, date_str: str, tag: str = "platform-t
         import coach as CO
         chk = CO.ticket_check(its, mode, stake, pstake, podds if mode != "Singles" else None, B.list_bets(), date_str,
                               tag_records_for=_tag_records)
-        box = {"T": st.info, "A": st.success, "B": st.success, "C": st.warning, "D": st.warning,
-               "F": st.error}[chk["grade"]]
-        import components as C
-        box(C.money_md(f"**Coach grade: {chk['grade']}** — {chk['headline']}"))
-        icon = {"red": "🔴", "amber": "🟠", "ok": "✅", "test": "🧪"}
-        for lv, msg in chk["flags"]:
-            st.markdown(C.money_md(f"{icon[lv]} {msg}"))
-        t = chk["today"]
-        st.caption(C.money_md(f"Today so far: ${t['staked']:.0f} staked across {t['bets']} bet(s), "
-                              f"{t['parlays']} parlay(s), settled {CO.usd(t['pl'])}."))
-        if any(lv == "red" for lv, _ in chk["flags"]):
-            blocked = not st.checkbox("I've read the red flags — I already placed it / log it anyway",
-                                      key=f"{key}_override")
+        blocked = show_check(chk, key)
     except Exception as exc:                                    # noqa: BLE001 -- the coach never blocks logging by failing
         st.caption(f"(Coach check unavailable: {type(exc).__name__})")
     if st.button("📝 Log to Bet Log", type="primary", key=f"{key}_go", disabled=blocked):

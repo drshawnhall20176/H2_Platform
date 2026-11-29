@@ -81,6 +81,13 @@ if _active.key in ("NBA", "NCAAMB", "NHL", "NFL", "NCAAF", "WNBA"):
  
 # --- Log a bet --------------------------------------------------------------
 with st.expander("➕ Log a bet", expanded=False):
+    try:                                                        # Nov 29: My Coach's daily lines before any log
+        import coach as _COd
+        from datetime import datetime as _dtd
+        import pytz as _pzd
+        st.info(_COd.day_line(B.list_bets(), _dtd.now(_pzd.timezone("US/Eastern")).strftime("%Y-%m-%d")))
+    except Exception:                                           # noqa: BLE001
+        pass
     # Player search — deliberately OUTSIDE the form below: st.form doesn't rerun reactively per
     # keystroke or on a search button press until the whole form submits, so a live search can't
     # live inside one. Added directly to fix a real, confirmed root cause: bets logged without a
@@ -265,6 +272,13 @@ with st.expander("➕ Log a bet", expanded=False):
 # A same-game parlay is one bet: one stake, one total price, one payout. Logged as one ticket, the Bet Log books it
 # once (not as N straight bets at -110), and each leg is still graded so the Scorecard learns from the picks.
 with st.expander("🎫 Log a parlay ticket (one stake, one total price)", expanded=False):
+    try:                                                        # Nov 29: My Coach's daily lines before any log
+        import coach as _COd
+        from datetime import datetime as _dtd
+        import pytz as _pzd
+        st.info(_COd.day_line(B.list_bets(), _dtd.now(_pzd.timezone("US/Eastern")).strftime("%Y-%m-%d")))
+    except Exception:                                           # noqa: BLE001
+        pass
     _all_sport = B.list_bets(sport=_active.key)
     _headed = B.headed_tickets(_all_sport)
     _legacy = {}

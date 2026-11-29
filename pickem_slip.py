@@ -143,6 +143,28 @@ def bet_legs(slip: Sequence[Dict], app: str) -> List[Dict]:
              "note": f"pk:{app}"} for x in slip]
 
 
+def prob_to_american(p: float) -> int:
+    p = min(max(float(p), 0.01), 0.99)
+    return round(-100 * p / (1 - p)) if p >= 0.5 else round(100 * (1 - p) / p)
+
+
+def coach_items(slip: Sequence[Dict], app: str, n: int) -> List[Dict]:
+    """The slip as coach.ticket_check legs: each pick priced at what it needs to break even in this entry (its own
+    price on a priced app), so the coach weighs the board's chance against the entry's real bar."""
+    import pickem as PK
+    cfg = PK.APPS.get(app) or {}
+    mult = (cfg.get("power") or {}).get(n)
+    floor = PK.breakeven(mult, n) if mult else 0.5
+    out = []
+    for x in slip:
+        need = x.get("needed") if x.get("needed") is not None else floor
+        out.append({"sport": x.get("sport"), "market": x.get("market"), "chance": x.get("chance"),
+                    "price": prob_to_american(max(float(need), floor)), "use": "?", "game": x.get("game"),
+                    "player": x.get("player"), "side": side_word(x.get("side")), "line": x.get("app_line"),
+                    "pick": f"{x.get('player')} {x.get('side')} {float(x.get('app_line') or 0):g} {x.get('market')}"})
+    return out
+
+
 def ticket_name(app_name: str, n: int, flex: bool, day: str, boost: bool = False) -> str:
     return f"{app_name} {n}-pick {'Flex' if flex else 'Power'} {day[5:7]}/{day[8:10]}" + (" (boost)" if boost else "")
 
@@ -245,6 +267,22 @@ def render_slip(app: str, n_default: Optional[int] = None, key: str = "pks") -> 
         owner = False
     if not owner:
         st.caption("Copy these into your app. Logging entries is on the owner build.")
+        return
+    blocked = False
+    try:                                                        # Nov 29: My Coach grades the entry before it's logged
+        import betlog as B
+        import coach as CO
+        import log_ui as LU
+        day0 = datetime.now(_et()).strftime("%Y-%m-%d")
+        bets = B.list_bets()
+        st.caption(CO.day_line(bets, day0))
+        chk = CO.ticket_check(coach_items(slip, app, n), "Parlay", 0, 5.0, american(default_mult), bets, day0,
+                              tag_records_for=LU._tag_records, pickem=True)
+        blocked = LU.show_check(chk, f"{key}_coach")
+    except Exception as e:                                      # noqa: BLE001 -- the coach never blocks by failing
+        st.caption(f"(Coach check unavailable: {type(e).__name__})")
+    if blocked:
+        st.caption("Tick the box above to log it anyway.")
         return
     with st.form(f"{key}_log"):
         l1, l2, l3 = st.columns(3)

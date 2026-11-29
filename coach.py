@@ -240,10 +240,20 @@ GOOD_EDGE = 0.03               # the model's chance must beat the price's break-
 GOOD_CHANCE = 0.55
 
 
+_HIST_MEMO: Dict = {}
+
+
 def _history(bets) -> Dict:
+    # Nov 29: graded once per Bet Log read -- the grade now shows on every row of the Test list and Pick'em
+    key = (id(bets), len(bets))
+    hit = _HIST_MEMO.get("k")
+    if hit and hit[0] == key:
+        return hit[1]
     lanes = {r["What"]: r for r in by_group(bets)}
     prices = list(price_check(bets))
-    return {"lanes": lanes, "prices": prices}
+    out = {"lanes": lanes, "prices": prices}
+    _HIST_MEMO["k"] = (key, out)
+    return out
 
 
 def _price_row(hist: Dict, odds) -> Optional[Dict]:
@@ -451,7 +461,12 @@ def _strip_use(use) -> str:
 # props; most of the 1 PM slip had no model support; heavy-priced Unders the model overrated lost. So before a ticket is
 # logged (or placed), it's graded: every leg through judge(), then the ticket itself -- legs, same-game stacking, the
 # chance it hits, and the owner's own daily limits.
-DEFAULT_LIMITS = {"daily_budget": 40.0, "stop_loss": 25.0, "max_legs": 3, "max_parlays": 2, "max_parlay_stake": 10.0}
+DEFAULT_LIMITS = {"daily_budget": 40.0, "stop_loss": 25.0, "max_legs": 3, "max_parlays": 2, "max_parlay_stake": 10.0,
+                  # Nov 29 (owner: My Coach's grade everywhere a bet is logged): the Rulebook's two daily lines -- 6 bets
+                  # a day, done at -3 units -- the same lines the Rule scoreboard's discipline panel checks
+                  "max_bets": 6, "stop_units": 3.0,
+                  # a pick'em entry is judged on its own pick count (the apps go to 6), not the parlay leg limit
+                  "max_pickem_picks": 6}
 LIMITS_KEY = "coach_limits"
 
 
@@ -475,13 +490,30 @@ def save_limits(new: Dict) -> bool:
         return False
 
 
+def day_line(bets: Sequence[Dict], day: str, lim: Optional[Dict] = None) -> str:
+    """Today against the Rulebook's daily lines, one sentence for the top of every log box."""
+    lim = {**DEFAULT_LIMITS, **(lim or limits())}
+    t = today_so_far(bets, day)
+    left = int(lim["max_bets"]) - t["bets"]
+    stop = float(lim["stop_units"])
+    parts = [f"Today: {t['bets']} of {int(lim['max_bets'])} bets"
+             + (" — cap reached" if left <= 0 else f" ({left} left)"),
+             f"{t['units']:+.1f}u settled" + (" — past the stop, done for today" if t["units"] <= -stop
+                                              else f" (stop at −{stop:g}u)")]
+    return "🧭 " + " · ".join(parts)
+
+
 def today_so_far(bets: Sequence[Dict], day: str) -> Dict:
     """Real money staked today, settled P/L today, parlays placed today."""
     mine = [b for b in bets if _real(b) and _day(b) == day and (not B._ticket(b) or B.is_parlay_header(b))]
     staked = sum(_num(b.get("stake")) or 0.0 for b in mine)
-    pl = sum(B.bet_pnl(b) or 0.0 for b in mine if B._result(b) in ("win", "loss", "push"))
+    settled = [b for b in mine if B._result(b) in ("win", "loss", "push")]
+    pl = sum(B.bet_pnl(b) or 0.0 for b in settled)
+    # units the way the Rule scoreboard counts them: each settled bet's result in units of its own stake
+    units = sum((B.bet_pnl(b) or 0.0) / (_num(b.get("stake")) or 1.0) for b in settled)
     return {"staked": round(staked, 2), "pl": round(pl, 2), "parlays": sum(1 for b in mine if B.is_parlay_header(b)),
-            "bets": len(mine), "open": sum(1 for b in mine if B._result(b) not in ("win", "loss", "push"))}
+            "bets": len(mine), "open": sum(1 for b in mine if B._result(b) not in ("win", "loss", "push")),
+            "units": round(units, 2)}
 
 
 def _dec(odds) -> Optional[float]:
@@ -492,10 +524,11 @@ def _dec(odds) -> Optional[float]:
 
 
 def ticket_check(items: Sequence[Dict], mode: str, stake: float, parlay_stake: float, parlay_odds,
-                 bets: Sequence[Dict], day: str, tag_records_for=None, lim: Optional[Dict] = None) -> Dict:
+                 bets: Sequence[Dict], day: str, tag_records_for=None, lim: Optional[Dict] = None,
+                 pickem: bool = False) -> Dict:
     """Grade a ticket before it's placed. Returns {"grade", "headline", "flags": [(level, text)], "legs": [...],
     "hit_chance", "ev"}; level is "red" (don't), "amber" (be careful) or "ok"."""
-    lim = lim or limits()
+    lim = {**DEFAULT_LIMITS, **(lim or limits())}
     hist = _history(bets)
     flags, legs = [], []
     cache: Dict[str, Dict] = {}
@@ -552,9 +585,10 @@ def ticket_check(items: Sequence[Dict], mode: str, stake: float, parlay_stake: f
     hit = None
     if parlay_mode and len(legs) >= 2:
         n = len(legs)
-        if n > int(lim["max_legs"]):
-            flags.append(("red", f"{n} legs — your limit is {int(lim['max_legs'])}. Every extra leg is another way to lose "
-                                 "the whole ticket; Nov 8's three 5-leg parlays cost $47 of the $57 lost."))
+        cap = int(lim["max_pickem_picks"] if pickem else lim["max_legs"])
+        if n > cap:
+            flags.append(("red", f"{n} {'picks' if pickem else 'legs'} — your limit is {cap}. Every extra leg is another "
+                                 "way to lose the whole ticket; Nov 8's three 5-leg parlays cost $47 of the $57 lost."))
         games = [l.get("game") for l in legs if l.get("game")]
         dup = {g for g in games if games.count(g) > 1}
         if dup:
@@ -581,6 +615,13 @@ def ticket_check(items: Sequence[Dict], mode: str, stake: float, parlay_stake: f
             flags.append(("red", f"${float(parlay_stake):.0f} on a parlay — your limit is ${float(lim['max_parlay_stake']):.0f}."))
     t = today_so_far(bets, day)
     new_stake = (len(legs) * float(stake or 0) if singles_mode else 0) + (float(parlay_stake or 0) if parlay_mode else 0)
+    n_new = (len(legs) if singles_mode else 0) + (1 if parlay_mode and len(legs) >= 2 else 0)
+    if n_new and t["bets"] + n_new > int(lim["max_bets"]):
+        flags.append(("red", f"This makes {t['bets'] + n_new} bets today — the Rulebook's cap is {int(lim['max_bets'])} a "
+                             f"day (you've logged {t['bets']})."))
+    if t["units"] <= -float(lim["stop_units"]):
+        flags.append(("red", f"You're {t['units']:+.1f} units today — past the Rulebook's −{float(lim['stop_units']):g}u "
+                             "stop. Done for today."))
     if t["pl"] <= -float(lim["stop_loss"]):
         flags.append(("red", f"You're {usd(t['pl'])} today — past your stop-loss of ${float(lim['stop_loss']):.0f}. "
                              "Chasing is how Nov 8's $20 night parlay happened. Done for today."))
