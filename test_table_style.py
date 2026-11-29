@@ -105,3 +105,16 @@ def test_two_dollar_signs_never_become_a_formula():
     assert TS.escape_dollars("only $5") == "only $5"
     assert TS.escape_dollars("already \\$5 and \\$6") == "already \\$5 and \\$6"
     assert TS.escape_dollars(None) is None
+
+
+def test_module_level_markdown_is_escaped_after_install():
+    """Nov 29: st.caption is bound at import -- patching the class alone left every st.caption(...) unescaped."""
+    import streamlit as st
+    import table_style as TS
+    TS.install_dollars()
+    assert getattr(st.caption, "__func__", st.caption).__name__ == "wrap" or getattr(
+        type(st._main).caption, "_h2_dollars", False)
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_string("import streamlit as st\nimport table_style as TS\nTS.install_dollars()\n"
+                             "st.caption('won $5 of $10')").run()
+    assert at.caption[0].value == "won \\$5 of \\$10"

@@ -305,7 +305,10 @@ def escape_dollars(text):
 
 def install_dollars() -> None:
     from streamlit.delta_generator import DeltaGenerator as DG
+    import streamlit as st
     if getattr(DG.markdown, "_h2_dollars", False):
+        for name in ("markdown", "caption", "info", "success", "warning", "error"):
+            setattr(st, name, getattr(st._main, name))        # a site patched by the first version: rebind only
         return
     for name in ("markdown", "caption", "info", "success", "warning", "error"):
         orig = getattr(DG, name)
@@ -314,3 +317,5 @@ def install_dollars() -> None:
             return _orig(self, escape_dollars(body), *args, **kw)
         wrap._h2_dollars = True
         setattr(DG, name, wrap)
+    for name in ("markdown", "caption", "info", "success", "warning", "error"):
+        setattr(st, name, getattr(st._main, name))            # module-level calls were bound before the patch
