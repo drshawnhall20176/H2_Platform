@@ -405,6 +405,7 @@ def run():
         "62": ("NBA", "NFL", "NCAAF", "NCAAMB"),          # Soft Spots: league ranks (NBA Nov 25; the rest Nov 26)
         "63": ("NBA", "NFL", "NHL", "NCAAF"),             # Alt Lines (Nov 25): the long-shot scan's archived alternates
         "66": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"),   # Price Edge (Nov 29): the props sports
+        "67": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"),   # Trends Finder (Nov 29)
         "38": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL"),  # Position Matchups -- depth chart vs the opposing
                                                           # defense by position + team head-to-head.
     }
@@ -510,6 +511,7 @@ def run():
         "62": ("Soft Spots", "🎯", "soft_spots"),        # tonight's softest defense-vs-position spots, NBA (Nov 25)
         "63": ("Alt Lines", "📐", "alt_lines"),          # alternate rungs' hit rates vs break-even (Nov 25)
         "66": ("Price Edge", "💲", "price_edge"),        # every price that beats the market's fair price (Nov 29)
+        "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
         "56": ("Model Record", "📊", "model_record"),    # the model's graded record, no Bet Log: the public proof page (Nov 16)
@@ -544,7 +546,7 @@ def run():
         SECTION_OF[k] = "🎯 RECOMMENDATIONS"
     for k in ("5", "6", "54"):
         SECTION_OF[k] = "🛰️ LIVE SIGNALS"
-    for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63"):
+    for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63", "67"):
         SECTION_OF[k] = "🔬 DEEP RESEARCH"
     for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65"):
         SECTION_OF[k] = "🔍 SELF-GRADING & PROOF"
