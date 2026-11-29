@@ -45,3 +45,59 @@ def test_postgres_insert_gets_clean_values(monkeypatch):
                                               "line": 4.5, "hit": 1}])
     row = dict(zip(GH._FIELDS, got["vals"][0]))
     assert row["player_id"] is None and row["line"] == 4.5 and row["player"] == "X"
+
+
+class _Cur:
+    def __init__(self, log, cols, has_index):
+        self.log, self.cols, self.has_index, self._last = log, cols, has_index, None
+
+    def execute(self, q, params=None):
+        self.log.append(q)
+        self._last = q
+
+    def fetchall(self):
+        return [(c,) for c in self.cols]
+
+    def fetchone(self):
+        return (1,) if self.has_index else None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class _Con:
+    def __init__(self, cols, has_index):
+        self.log = []
+        self.cols, self.has_index = cols, has_index
+
+    def cursor(self):
+        return _Cur(self.log, self.cols, self.has_index)
+
+    def commit(self):
+        pass
+
+
+def test_schema_runs_once_and_never_alters_an_existing_column(monkeypatch):
+    """Nov 29: ALTER TABLE on every connection queued behind long reads (calibration refresh timed out)."""
+    import grading_history as GH
+    monkeypatch.setitem(GH._PG_READY, "done", False)
+    full = ["id", "graded_at", "slate_date", "sport", "market", "rank", "of_total", "game_margin", "team_margin"]
+    con = _Con(full, has_index=True)
+    GH._pg_ensure_schema(con)
+    assert not any("ALTER" in q or "CREATE" in q for q in con.log)
+    con2 = _Con(full, has_index=True)
+    GH._pg_ensure_schema(con2)                                   # second call in the process: nothing at all
+    assert con2.log == []
+
+
+def test_schema_adds_only_whats_missing(monkeypatch):
+    import grading_history as GH
+    monkeypatch.setitem(GH._PG_READY, "done", False)
+    con = _Con(["id", "sport", "market", "slate_date", "rank", "of_total", "game_margin"], has_index=False)
+    GH._pg_ensure_schema(con)
+    alters = [q for q in con.log if "ALTER" in q]
+    assert alters == ["ALTER TABLE graded_plays ADD COLUMN IF NOT EXISTS team_margin REAL"]
+    assert any("CREATE INDEX" in q for q in con.log)
