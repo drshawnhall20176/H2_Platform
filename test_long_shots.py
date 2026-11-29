@@ -79,3 +79,26 @@ def test_long_shot_rows_log_to_the_bet_log():
     assert r["sport"] == "NFL" and r["pick"] == "Brian Robinson 100+ Rush Yards"
     rows = TB.bet_rows([r], 1.0, True, "long-shot", "2026-11-12")
     assert rows and rows[0]["sport"] == "NFL" and rows[0]["line"] == 99.5 and rows[0]["side"] == "Over"
+
+
+def test_anytime_td_yes_quote_is_the_one_touchdown_rung():
+    import long_shots as LS
+    import props_engine as PE
+    reads = {(1, "player_anytime_td"): {"player": "Tight End", "market": "Anytime TD", "projection": 0.32,
+                                        "values": [0, 1, 0, 0, 1, 0, 0, 0], "dist": "count", "line": 0.5,
+                                        "game": "A @ B", "sd_floor": (0.45, 8.0)}}
+    quotes = [{"market": "player_anytime_td", "name": "Yes", "description": "Tight End", "point": None, "price": 450},
+              {"market": "player_anytime_td", "name": "No", "description": "Tight End", "point": None, "price": -800}]
+    rows = LS.finder(reads, quotes, PE.norm_name, PE.prob_over, sport="NFL")
+    assert len(rows) == 1
+    r = rows[0]
+    assert r["Bet"] == "Anytime TD" and r["_n"] == 1.0 and r["line"] == 0.5 and r["side"] == "Over"
+    assert r["pick"] == "Tight End Anytime TD" and 0 < r["Honest chance"] < 1
+
+
+def test_anytime_td_grades_as_one_plus():
+    import long_shots_scan as LSS
+    assert LSS._rung({"Bet": "Anytime TD", "Market": "Anytime TD"}) == 1.0
+    assert LSS._rung({"Bet": "8+ Assists", "Market": "Assists"}) == 8.0
+    import long_shots as LS
+    assert "player_anytime_td" in LS.SPORTS["NFL"]["alt"] and "player_anytime_td" in LS.SPORTS["NCAAF"]["alt"]
