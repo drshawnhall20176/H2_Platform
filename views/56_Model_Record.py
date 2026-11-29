@@ -26,7 +26,8 @@ import report_card as RC
 
 @st.cache_data(ttl=900, show_spinner=False)
 def _card(keys, day):
-    return RC.card(list(keys), today=day)
+    import day_store as DS                                      # Nov 29 (audit: 112 s): computed once a day, shared
+    return DS.report_card(keys, day)
 
 
 # Nov 24 (owner): the 🃏 / 🧪 picks against a dashed profitable pace (the model's picks only -- no Bet Log here)
@@ -61,7 +62,8 @@ import pick_ledger as _PLr
 
 @st.cache_data(ttl=900, show_spinner=False)
 def _rule_recs(end):
-    return _PLr.rule_records(end)
+    import day_store as DS
+    return DS.rule_records(end, PE._et_today())
 
 
 # Nov 21: what the 💰 staking plan risks (bankroll_sim.py)
@@ -114,7 +116,8 @@ with st.expander("📐 The rules in force, and each one's record since it began"
 try:                                                            # the 💰 live test, while it runs
     import money_scoreboard as MSB
     if PE.MONEY_TEST["from"] <= PE._et_today():
-        _mb = MSB.scoreboard()
+        import day_store as _DS
+        _mb = _DS.money_scoreboard(PE._et_today())
         if _mb["total"]["n"]:
             t = _mb["total"]
             st.markdown(f"**💰 Live test since {PE.MONEY_TEST['from']}**: {t['hits']}–{t['misses']} "

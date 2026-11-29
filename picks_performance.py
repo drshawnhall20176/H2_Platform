@@ -227,9 +227,12 @@ def render(today: str, bets: Optional[Sequence[Dict]] = None, load: Optional[Cal
                "(what a strong long-run edge earns — about 55% at −110); the thin line at 0 is break-even. On the "
                "hit-rate chart the dashed line is what the prices needed. Small samples swing a lot: judge a group "
                "after 60–100 picks, not 10.")
+    if load is None:                                            # Nov 29 (audit): graded once a day, shared
+        import day_store as DS
+        load = lambda kind, sp, start, e: DS.ledger_picks(kind, sp, start, e, today)   # noqa: E731
     for g in GROUPS:
         try:
-            picks = (load or ledger_picks)(g["kind"], g["sports"], g["from"], end)
+            picks = load(g["kind"], g["sports"], g["from"], end)
         except Exception:                                       # noqa: BLE001
             picks = []
         render_group(g["label"], g["what"], picks, f"pp_{g['key']}")
