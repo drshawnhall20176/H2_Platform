@@ -427,6 +427,12 @@ def run(morning: str, fetch: Callable = PG._http, db_path: Optional[str] = None,
             print("   ", n)
     if write:
         settle_game_lines(bet_db)
+        # Nov 29 (audit: Model Record took 112 s): today's graded summaries computed once, for every visitor
+        try:
+            import day_store as _DSt
+            print("[DAY STORE]", _DSt.warm(morning))
+        except Exception as exc:                                    # noqa: BLE001
+            print(f"[DAY STORE] warm failed: {type(exc).__name__}: {exc}")
         # Nov 29 (owner: pick'em in the learning loop): grade what the Pick'em board suggested yesterday
         try:
             import pickem_slip as PKS
