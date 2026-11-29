@@ -107,3 +107,41 @@ def test_heavy_sports_are_never_built_inside_the_app(monkeypatch):
     monkeypatch.setattr(BBD, "build_generic_board", lambda *a, **k: (["p"], [], []))
     assert BBD.load_generic_best_bets_board("NBA", "2026-11-21", "draftkings")[0] == ["p"]      # light sports build
     BBD.load_generic_best_bets_board.clear()
+
+
+class _FakeLibc:
+    def __init__(self):
+        self.calls = []
+
+    def mallopt(self, opt, val):
+        self.calls.append(("mallopt", opt, val))
+        return 1
+
+    def malloc_trim(self, pad):
+        self.calls.append(("trim", pad))
+        return 1
+
+
+def test_cap_arenas_asks_for_two_heaps_once(monkeypatch):
+    import cache_guard as CG
+    monkeypatch.setitem(CG._STATE, "arenas", None)
+    lib = _FakeLibc()
+    assert CG.cap_arenas(libc=lib) is True
+    assert CG.cap_arenas(libc=lib) is True
+    assert lib.calls == [("mallopt", -8, 2)]
+
+
+def test_tidy_trims_at_most_once_a_minute(monkeypatch):
+    import cache_guard as CG
+    monkeypatch.setitem(CG._STATE, "trimmed", 0.0)
+    lib = _FakeLibc()
+    assert CG.tidy(now=1000.0, libc=lib) is True
+    assert CG.tidy(now=1030.0, libc=lib) is False
+    assert CG.tidy(now=1061.0, libc=lib) is True
+    assert lib.calls == [("trim", 0), ("trim", 0)]
+
+
+def test_trim_without_glibc_is_a_quiet_no(monkeypatch):
+    import cache_guard as CG
+    monkeypatch.setattr(CG, "_libc", lambda: None)
+    assert CG.trim() is False
