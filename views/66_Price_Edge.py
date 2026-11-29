@@ -73,8 +73,16 @@ def _started(r):
 
 
 rows = [r for r in rows if not _started(r)]
+@st.cache_resource(show_spinner=False)
+def _last_saved():
+    return {}                                                   # sport -> time of the last save, shared by visitors
+
+
 try:                                                            # the board's own record: keep what it showed
-    EV.record_new(date_str, rows, now.isoformat())
+    _ls = _last_saved()                                         # Nov 29: at most every 5 minutes (was every visit)
+    if now.timestamp() - _ls.get(SK, 0) > 300:
+        EV.record_new(date_str, rows, now.isoformat())
+        _ls[SK] = now.timestamp()
 except Exception:                                               # noqa: BLE001
     pass
 if hide_stale:
@@ -99,8 +107,13 @@ def _model(r):
     return p if r["side"] == "Over" else 1 - p
 
 
+@st.cache_data(ttl=600, show_spinner=False, max_entries=2)
+def _record(since):
+    return EV.record(EV.load(since))                            # Nov 29: read once per 10 minutes, not every visit
+
+
 try:
-    rec = EV.record(EV.load((datetime.now(ET).date() - timedelta(days=30)).isoformat()))
+    rec = _record((datetime.now(ET).date() - timedelta(days=30)).isoformat())
     _rec = (f"{rec['w']}–{rec['l']}, {rec['units']:+.1f} units ({rec['roi']:+.1%} a bet)" if rec["n"]
             else "no graded rows yet — the first grades come with tomorrow morning's review")
 except Exception:                                               # noqa: BLE001
