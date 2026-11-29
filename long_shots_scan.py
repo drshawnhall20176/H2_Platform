@@ -74,6 +74,14 @@ def _slim(r: Dict, sport: str, game: str, time_: str) -> Dict:
     return out
 
 
+def cap_rows(found: Sequence[Dict], n: int = 200) -> List[Dict]:
+    """The saved rows: the n most likely, plus every row in a tested market past that. Nov 29 (audit: no NFL ticket on
+    a 10-game Sunday): the cap kept the 200 most likely rungs -- 97 receiving-yard and 60 passing-yard rungs crowded out
+    all but 34 of the rush-yard rungs, the only NFL market the ticket may use."""
+    found = list(found)
+    return found[:n] + [r for r in found[n:] if r.get("tested")]
+
+
 def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Optional[datetime] = None) -> Dict:
     import best_bets_data as BBD
     import book_menu as BM
@@ -126,12 +134,24 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
                   if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV per $1") or 0) > 0
                   and r.get("Market") not in SKIP.get(sport, ())]
     found.sort(key=lambda r: -(r.get("Honest chance") or 0))
-    res = {"at": now.isoformat(), "rows": found[:200], "top": pick_top(found), "games": games}
+    res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games}
     return recheck(res, sport) or res                                       # Nov 18: tonight's injury report too
+
+
+def note(r: Dict) -> str:
+    """Tested (made money in testing), new (no tail study yet: the NFL defense, Nov 29), or tested and lost."""
+    import long_shots as LS
+    if r.get("tested"):
+        return TESTED_NOTE
+    tail = (LS.SPORTS.get(r.get("sport") or "") or {}).get("tail") or {}
+    if r.get("sport") not in (None, "NBA") and r.get("Market") not in tail:
+        return NEW_NOTE
+    return UNTESTED_NOTE
 
 
 TESTED_NOTE = "✅ Tested market: positive in testing so far (promising, not proven)"
 UNTESTED_NOTE = "Other market: these lost overall in testing"
+NEW_NOTE = "🆕 New market: collecting results — not tested yet"
 
 
 def lead_cards(saved: Optional[Dict], n: int = TOP_N) -> List[Dict]:
@@ -142,7 +162,7 @@ def lead_cards(saved: Optional[Dict], n: int = TOP_N) -> List[Dict]:
     return [{"pick": r.get("pick") or f"{r.get('Player')} {r.get('Bet')}", "price": r.get("Price"),
              "chance": r.get("Honest chance"), "book": r.get("Book says"), "ev": r.get("EV per $1"),
              "game": r.get("game") or "", "time": r.get("time") or "", "tested": bool(r.get("tested")),
-             "note": TESTED_NOTE if r.get("tested") else UNTESTED_NOTE} for r in top[:n]]
+             "note": note(r)} for r in top[:n]]
 
 
 def sorted_rows(saved: Optional[Dict]) -> List[Dict]:

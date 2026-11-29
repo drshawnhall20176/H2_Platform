@@ -122,3 +122,25 @@ def test_the_scan_job_saves_a_ticket_only_from_games_not_started(monkeypatch):
                                                             "top": [], "games": 5})
     LSS.run("2026-11-28", force=True)
     assert [l["Player"] for l in store["lsticket:NBA:2026-11-28"]["legs"]][0] == "Desmond Bane"
+
+
+def test_the_saved_scan_keeps_every_tested_rung_past_the_cap():
+    """Nov 29: on a 10-game NFL Sunday the 200-row cap left 34 rush-yard rungs (the tested market) of many more."""
+    import long_shots_scan as LSS
+    found = [{"Honest chance": 0.5 - i / 1000, "tested": i % 5 == 0} for i in range(400)]
+    rows = LSS.cap_rows(found, n=200)
+    assert rows[:200] == found[:200]
+    assert sum(r["tested"] for r in rows) == sum(r["tested"] for r in found)
+
+
+def test_nfl_long_shots_read_the_defense_but_never_ticket_it():
+    """Nov 29 (owner: "what about defensive?"): sacks and tackles ladders are scanned, labelled new, kept off the ticket."""
+    import long_shots as LS
+    import long_shots_scan as LSS
+    alt = LS.SPORTS["NFL"]["alt"]
+    assert alt["player_sacks_alternate"] == "player_sacks"
+    assert alt["player_tackles_assists_alternate"] == "player_tackles_assists"
+    assert "Sacks" not in LSS.TESTED["NFL"]
+    assert LSS.note({"sport": "NFL", "Market": "Sacks"}).startswith("🆕")
+    assert LSS.note({"sport": "NFL", "Market": "Pass Yards"}).startswith("Other market")
+    assert LSS.note({"sport": "NFL", "Market": "Rush Yards", "tested": True}).startswith("✅")
