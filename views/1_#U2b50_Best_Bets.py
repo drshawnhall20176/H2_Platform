@@ -540,12 +540,24 @@ try:
             _rename["_matchup"] = "Matchup"
 except Exception:                                               # noqa: BLE001 -- the board never depends on it
     pass
-_FIRST = ["_league", "Time", "Game", "_bet", "Player", "Team", "Market", "Side", "_display_line", "_display_price", "ModelProb",
+# Nov 29 (owner: My Coach's grade on every table): the coach's call on each pick as a single (owner build)
+try:
+    import log_ui as _LUc
+    import player_card as _PCc
+    _cg = _LUc.coach_grader(date_str)
+    if _cg and view:
+        for p in view:
+            p["_coach"] = _cg(_PCc.log_item(p, _active.key))
+        _cols.append("_coach")
+        _rename["_coach"] = "Coach"
+except Exception:                                               # noqa: BLE001 -- the board never depends on it
+    pass
+_FIRST = ["_league", "Time", "Game", "_bet", "_coach", "Player", "Team", "Market", "Side", "_display_line", "_display_price", "ModelProb",
           "_earned", "_use", "_matchup", "_gblow", "_agree", "_blowout_risk", "Projection", "L5", "L10", "_cushion"]
 _cols = [c for c in _FIRST if c in _cols] + [c for c in _cols if c not in _FIRST]
 # Nov 27 (owner build list, PropSeason's simple / advanced): the columns a decision needs, the rest one switch away --
 # the same switch the Test list has
-_CORE = ["_league", "Time", "Game", "_bet", "Player", "Market", "Side", "_display_line", "_display_price", "_earned",
+_CORE = ["_league", "Time", "Game", "_bet", "_coach", "Player", "Market", "Side", "_display_line", "_display_price", "_earned",
          "_use", "_matchup", "L10"]
 if _props_model and not st.toggle("Show all columns", value=False, key="bb_all_cols",
                  help="Adds the team, Model %, the projection, L5, the cushion, blowout risk, whether the model and the "

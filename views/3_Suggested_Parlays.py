@@ -327,6 +327,24 @@ def _grade_badge(grade) -> str:
            f"font-weight:700;font-size:0.85em;'>{grade['letter']}</span>")
 
 
+# Nov 29 (owner: My Coach's grade on every table): the coach's call on each pick as a single (owner build)
+try:
+    import log_ui as _LUg
+    import player_card as _PCg
+    _cg_fn = _LUg.coach_grader(date_str)
+except Exception:                                               # noqa: BLE001
+    _cg_fn = None
+
+
+def _coach_of(p):
+    if not _cg_fn:
+        return ""
+    try:
+        return _cg_fn(_PCg.log_item(p, _active.key))
+    except Exception:                                           # noqa: BLE001
+        return ""
+
+
 for parlay in parlays:
     icon = TIER_ICON.get(parlay["tier"], "🎫")
     legs = parlay["legs"]
@@ -430,7 +448,8 @@ for parlay in parlays:
                 _blowout_str = " ⚠️" if _risk == "⚠️ Blowout risk" else ""
             st.markdown(
                 f"{rank_prefix}{grade_html} {lineup_icon}**{leg['Player']}** ({leg['Team']}{_trend_str}{_blowout_str}) — {leg['Market']} "
-                f"{leg['Side']} {leg['Line']:g} · Fair odds {leg_fair_str}",
+                f"{leg['Side']} {leg['Line']:g} · Fair odds {leg_fair_str}"
+                + (f" · 🧑‍🏫 Coach **{_coach_of(leg)}**" if _coach_of(leg) not in ("", "—") else ""),
                 unsafe_allow_html=True,
             )
             # The opposing starter's real name/ERA, straight from the same play dict, added

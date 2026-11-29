@@ -564,6 +564,23 @@ def _chance(x) -> str:
         return "—"
 
 
+def coach_for_card(c: Dict, grade) -> str:
+    """Nov 29: My Coach's call on a pick card (a prop with a player, side, line and price), or ""."""
+    if not grade or c.get("kind") not in (None, "Prop"):
+        return ""
+    try:
+        price = float(str(c.get("price") or "").replace("+", "").split()[0])
+    except (TypeError, ValueError, IndexError):
+        return ""
+    side, line = c.get("side"), c.get("line")
+    if side not in ("Over", "Under") or line is None or not c.get("player"):
+        return ""
+    ch = c.get("earned") if c.get("earned") is not None else c.get("chance")
+    return grade({"sport": c.get("sport"), "kind": "Prop", "player": c.get("player"), "market": c.get("market"),
+                  "side": side, "line": line, "price": price, "chance": None if ch is None else float(ch),
+                  "pick": c.get("pick")})
+
+
 def pick_card_html(c: Dict) -> str:
     tag = c.get("bet") or (c.get("record") and f"✅ {c['record']}") or ""
     top = HB.bet_chip(c["bet"]) if c.get("bet") else (
@@ -576,11 +593,15 @@ def pick_card_html(c: Dict) -> str:
            f'<span style="color:{HB.GOLD};font-size:13px;font-weight:700;"> {price}</span></div>' if ch != "—" else
            f'<div style="color:{HB.INK_SOFT};font-size:13px;margin-top:6px;">{c.get("basis") or "No chance shown"}'
            + (f'<span style="color:{HB.GOLD};font-weight:700;"> · {price}</span>' if price else "") + '</div>')
-    inj = ""
+    coach = ""
+    if c.get("_coach") and c["_coach"] != "—":                  # Nov 29 (owner): My Coach's call, owner build
+        coach = (f'<div style="color:{HB.INK_SOFT};font-size:12px;margin-top:3px;">🧑‍🏫 Coach: '
+                 f'<b style="color:{HB.INK};">{c["_coach"]}</b></div>')
+    inj = coach
     if c.get("_inj"):                                           # Nov 25: tonight's injury report says questionable
         import injury_check as IC
-        inj = (f'<div style="color:{HB.GOLD};font-size:12px;font-weight:700;margin-top:3px;">'
-               f'{IC.chip(c["_inj"])} — check news before betting</div>')
+        inj += (f'<div style="color:{HB.GOLD};font-size:12px;font-weight:700;margin-top:3px;">'
+                f'{IC.chip(c["_inj"])} — check news before betting</div>')
     return (f'<div class="h2-card" style="min-height:132px;">{top}'
             f'<div style="color:{HB.INK};font-weight:800;font-size:15.5px;margin-top:7px;line-height:1.25;">'
             f'{icons}{c.get("pick") or ""}</div>' + inj + big +
@@ -729,6 +750,12 @@ def render(live: Sequence, rows: Sequence[Dict], winners: Sequence[Dict], day: s
                            player_dlg)
     except Exception:                                           # noqa: BLE001
         pass
+    try:                                                        # Nov 29 (owner): the coach's call on each card
+        import log_ui as _LUt
+        _cgt = _LUt.coach_grader(_today_et())
+    except Exception:                                           # noqa: BLE001
+        _cgt = None
+
     @st.fragment
     def _cards():                                           # Nov 25: a tap reruns only the cards
         for s, cards, games in sections:
@@ -738,7 +765,8 @@ def render(live: Sequence, rows: Sequence[Dict], winners: Sequence[Dict], day: s
                 if cards:
                     for i, (col, c) in enumerate(zip(st.columns(CARDS_PER_SPORT), cards)):
                         with col.container(border=True):
-                            st.markdown(pick_card_html(c), unsafe_allow_html=True)
+                            st.markdown(pick_card_html(dict(c, _coach=coach_for_card(c, _cgt))),
+                                        unsafe_allow_html=True)
                             if st.button("Open →", key=f"tv_card_{s.key}_{i}", width="stretch",
                                          help="Open this pick's player card" if c.get("kind") == "Prop"
                                          else "Open this game's card"):

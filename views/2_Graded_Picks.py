@@ -363,6 +363,24 @@ if any(pl.get("ConvictionSource") == "book" or pl.get("PriceSource") == "book"
               "against this platform's own reasoned-but-unvalidated estimate rather than a live "
               "market.")
 
+# Nov 29 (owner: My Coach's grade on every table): the coach's call on each pick as a single (owner build)
+try:
+    import log_ui as _LUg
+    import player_card as _PCg
+    _cg_fn = _LUg.coach_grader(date_str)
+except Exception:                                               # noqa: BLE001
+    _cg_fn = None
+
+
+def _coach_of(p):
+    if not _cg_fn:
+        return ""
+    try:
+        return _cg_fn(_PCg.log_item(p, _active.key))
+    except Exception:                                           # noqa: BLE001
+        return ""
+
+
 for game in organized:
     game_label = game["game"]
     with st.container(border=True):
@@ -418,7 +436,8 @@ for game in organized:
                 line_str = (f"📊 {line_val:g}" if line_src == "book" and line_val is not None
                            else f"{line_val:g}" if line_val is not None else "—")
                 st.markdown(
-                    f"{rank_prefix}{grade_html} — {pl['Market']} {pl['Side']} {line_str} · Fair {fair_str}",
+                    f"{rank_prefix}{grade_html} — {pl['Market']} {pl['Side']} {line_str} · Fair {fair_str}"
+                    + (f" · 🧑‍🏫 Coach **{_coach_of(pl)}**" if _coach_of(pl) not in ("", "—") else ""),
                     unsafe_allow_html=True,
                 )
                 st.caption(pl.get("Why", ""))

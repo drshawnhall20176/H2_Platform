@@ -85,3 +85,14 @@ def test_tapping_a_long_shot_switches_his_prop():
     at.run()
     at.button_group[0].set_value(0).run()
     assert at.session_state["pv_mk_cam_spencer"] == "Assists · Over 5.5" and not at.exception
+
+
+def test_coach_for_card_builds_the_item():
+    import today_visual as TV
+    seen = []
+    g = lambda it: seen.append(it) or "B · 🟢 Small bet"            # noqa: E731
+    c = {"kind": "Prop", "sport": "NBA", "player": "A", "market": "Points", "side": "Over", "line": 20.5,
+         "price": "+115", "chance": 0.55, "pick": "A Points Over 20.5"}
+    assert TV.coach_for_card(c, g) == "B · 🟢 Small bet" and seen[0]["price"] == 115.0
+    assert TV.coach_for_card(dict(c, price="—"), g) == "" and TV.coach_for_card(c, None) == ""
+    assert "Coach" in TV.pick_card_html(dict(c, _coach="B · 🟢 Small bet"))
