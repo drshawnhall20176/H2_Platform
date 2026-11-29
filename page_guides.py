@@ -226,6 +226,11 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
     "63": ("Every alternate line's last-10 hit rate next to the hit rate its price needs.",
            "A rung that hits more often than its break-even has been paying; this is history, not a forecast.",
            "Use it alongside the long-shot picks to see which rungs have held up."),
+    "66": ("Every book price that pays more than the market says the bet is worth.",
+           "Fair chance is the no-vig chance from the other books at the same line. Edge is what each dollar bet is worth "
+           "above that. The model's own chance shows beside it but plays no part in the edge.",
+           "Bet the edges at your book while the price is still there, in small, equal stakes; they pay off over many "
+           "bets, not each one."),
     "65": ("Every rule's stage, forward record and distance to its next gate.",
            "Stages run 📝 Paper, 🧪 Live test, ✅ Proven; ⏸ Paused and ⛔ Retired rules are off. A rule moves up only "
            "when its forward record clears the gate.",
