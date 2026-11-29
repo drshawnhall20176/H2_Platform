@@ -189,12 +189,30 @@ ICON_KEY = ("🃏 Bet = a tested tag · 🧪 Tracking = the close-gap rule being
             "rule being tracked forward — information until it earns its tag).")
 
 
+def coach_item(r: Dict) -> Dict:
+    """A game-lines table row as the coach's game-line item (coach.ticket_check: a "_rec" marks a game line; its
+    chance counts only for a tested pick)."""
+    import game_previews as GP
+    return {"sport": r.get("League"), "market": r.get("Market"), "bet_market": r.get("Market"), "pick": r.get("Pick"),
+            "price": r.get("Price"), "best_chance": r.get("Chance"), "best_tested": r.get("Bet?") == GP.BET_YES,
+            "use": r.get("Use") or "", "_rec": {"kickoff": r.get("_kick")}}
+
+
 def show_table(rows: Sequence[Dict], key: Optional[str] = None, day: Optional[str] = None) -> None:
     """The game-lines table. Nov 29 (owner: "there is no way to get to the game card from here"): with a `key`, tapping
     a row opens that game's card."""
     import pandas as pd
     import streamlit as st
     df = pd.DataFrame([{k: v for k, v in r.items() if not k.startswith("_")} for r in rows])
+    try:                                                        # Nov 29 (owner): My Coach's call on each game line
+        import log_ui as LU
+        from datetime import datetime as _dt
+        import pytz as _pz
+        g = LU.coach_grader(day or _dt.now(_pz.timezone("US/Eastern")).strftime("%Y-%m-%d"))
+        if g and len(df) and "Bet?" in df.columns:
+            df.insert(list(df.columns).index("Bet?") + 1, "Coach", [g(coach_item(r)) for r in rows])
+    except Exception:                                           # noqa: BLE001
+        pass
     cfg = {"Price": st.column_config.NumberColumn(format="%+d"),
            "Chance": st.column_config.NumberColumn(format="percent")}
     if key:
