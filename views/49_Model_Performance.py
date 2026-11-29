@@ -59,7 +59,8 @@ def load(end: str):
     except Exception:                                           # noqa: BLE001
         bets = []
     try:
-        cur = I.current_record(end)
+        import day_store as _DS                                 # Nov 29 (audit: 23 s cold): once a day, shared
+        cur = _DS.get("investor_current", end, lambda: I.current_record(end))
     except Exception:                                           # noqa: BLE001
         cur = {"strong": None, "money": None, "since": I.ERA}
     return calls, reports, bets, cur

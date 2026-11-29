@@ -185,14 +185,22 @@ else:
     _one = st.pills("Sports", [ALL] + _bar, selection_mode="single", key="today_one",
                     format_func=_label, on_change=_one_changed, label_visibility="collapsed")
     picked = None if (not _one or _one == ALL) else [_one]
+# Nov 29 (audit plan 5: on a phone the first pick sat below two screens of controls): on a phone the settings fold away
+# and the four counts become one line, so the picks start near the top
+try:
+    import table_style as _TS_today
+    _phone = bool(_TS_today.phone_mode())
+except Exception:                                               # noqa: BLE001
+    _phone = False
+_opts = st.expander("⚙️ Options — sportsbook, sports mix, new pick types", expanded=False) if _phone else st.container()
 try:                                                            # Nov 25 (owner): the site-wide book / pick'em app
     import my_books as _MB
-    st.caption(f"📖 Your sportsbook: **{_MB.book_label()}** · 🎟️ Your pick'em app: **{_MB.app_label()}** — change "
-               "them in the sidebar; every page follows. Cards show the price at the book that posts it (named on "
-               "the card); **All picks** prices the whole board at your book.")
+    _opts.caption(f"📖 Your sportsbook: **{_MB.book_label()}** · 🎟️ Your pick'em app: **{_MB.app_label()}** — change "
+                  "them in the sidebar; every page follows. Cards show the price at the book that posts it (named on "
+                  "the card); **All picks** prices the whole board at your book.")
 except Exception:                                               # noqa: BLE001
     pass
-f1, f2 = st.columns(2)
+f1, f2 = _opts.columns(2)
 f1.toggle("Show several sports at once", key="today_multi", on_change=_mode_changed,
           help="Off: one sport at a time (or All sports), and the sidebar follows it. On: pick any mix of sports.")
 include_new = f2.toggle("Include pick types too new to judge", value=False, key="today_new",
@@ -204,10 +212,14 @@ with _PF.timed("Pick records (30-day tag records)"):
 with _PF.timed("Game-line records (lean records)"):
     lines = CT.line_picks(winners, sports=picked or None, records_for=_lean_recs, parse_time=C._kick_dt)
 s = CT.summary(props, lines)
-C.kpi_row([{"icon": "🎯", "value": str(s["picks"]), "label": "Player picks today"},
-           {"icon": "✅", "value": str(s["winning"]), "label": "From pick types with a winning record"},
-           {"icon": "🏟️", "value": str(s["lines"]), "label": "Playable game lines"},
-           {"icon": "📅", "value": str(len(s["sports"])), "label": "Sports with a pick"}])
+if _phone:
+    st.caption(f"🎯 **{s['picks']}** player picks · ✅ {s['winning']} from winning pick types · 🏟️ {s['lines']} game "
+               f"lines · 📅 {len(s['sports'])} sports")
+else:
+    C.kpi_row([{"icon": "🎯", "value": str(s["picks"]), "label": "Player picks today"},
+               {"icon": "✅", "value": str(s["winning"]), "label": "From pick types with a winning record"},
+               {"icon": "🏟️", "value": str(s["lines"]), "label": "Playable game lines"},
+               {"icon": "📅", "value": str(len(s["sports"])), "label": "Sports with a pick"}])
 if not s["picks"] and not _past:                                # Nov 26 (owner): say why, never a bare 0
     try:
         _keys = [k for k in props_sports if not picked or k in picked]

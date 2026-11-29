@@ -34,17 +34,44 @@ KEEP = ("sport", "kind", "pick", "player", "pid", "market", "side", "line", "pri
 
 
 # --------------------------------------------------------------------------- storage
+_PAST: Dict = {}          # Nov 29 (audit): graded past days never change -- read once per process
+_PAST_MAX = 600
+
+
+def _settled_day(key: str) -> bool:
+    """A ledger key for a day before yesterday (ET): graded, so it no longer changes."""
+    try:
+        from datetime import date, timedelta
+        import props_engine as PE
+        day = str(key).rsplit(":", 1)[-1]
+        return day < (date.fromisoformat(PE._et_today()) - timedelta(days=1)).isoformat()
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
 def _get(key, get=None):
+    injected = get is not None
     if get is None:
         import model_store as MS
         get = MS.get_setting
+    mk = (id(get), key)                                         # the store it came from (tests swap it)
+    if not injected and mk in _PAST:
+        return _PAST[mk]
     try:
-        return get(key, None) or {}
+        v = get(key, None) or {}
     except Exception:                                           # noqa: BLE001
         return {}
+    # Nov 29 (audit, plan 2: Model Performance spent 19 s reading ~90 small ledger keys one connection at a time)
+    if not injected and v and v.get("graded_at") and str(key).startswith("LEDGER:") and _settled_day(key):
+        if len(_PAST) >= _PAST_MAX:
+            _PAST.pop(next(iter(_PAST)))
+        _PAST[mk] = v
+    return v
 
 
 def _save(key, value, save=None) -> None:
+    for mk in [m for m in _PAST if m[1] == key]:                # a re-grade of an old day replaces what was read
+        _PAST.pop(mk, None)
     if save is None:
         import model_store as MS
         save = MS.save_setting
