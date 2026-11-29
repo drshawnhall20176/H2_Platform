@@ -21,10 +21,62 @@ import os
 import time
 
 DEFAULT_MAX_ENTRIES = 150          # Nov 25: 300 -> 150 after the Nov 24 out-of-memory restart (30+ in-place reloads)
-_STATE = {"last": 0.0, "clears": 0}
+_STATE = {"last": 0.0, "clears": 0, "trimmed": 0.0, "arenas": None}
+TRIM_EVERY = 60                    # seconds between hand-backs of freed memory (tidy)
+ARENAS = 2
+
+
+# --------------------------------------------------------------------------- the C heap (Nov 29)
+# Nov 28-29: the members' site went over its memory limit twice. A probe (research/memory_probe.py: Today, Long Shots,
+# Pick'em and Live opened as fresh visitors, four rounds) found Python itself holding ~190 MB while the process held
+# ~1.1-1.4 GB: the rest was memory Python had already freed but the C allocator kept -- one heap ("arena") per thread
+# (Pick'em and Live read their feeds in parallel threads), never handed back. Clearing the data caches can't shrink
+# that, so the watchdog cleared caches over and over while memory kept climbing. Two fixes: at most ARENAS heaps, and
+# freed memory handed back to the system (malloc_trim) after a page runs and after every clear.
+def _libc():
+    try:
+        import ctypes
+        return ctypes.CDLL("libc.so.6")
+    except Exception:                                           # noqa: BLE001 -- not glibc (Mac, Windows)
+        return None
+
+
+def cap_arenas(n: int = ARENAS, libc=None) -> bool:
+    if _STATE["arenas"] is not None:
+        return _STATE["arenas"]
+    lib = libc or _libc()
+    ok = False
+    try:
+        ok = bool(lib and lib.mallopt(-8, int(n)))              # -8 = M_ARENA_MAX
+    except Exception:                                           # noqa: BLE001
+        ok = False
+    _STATE["arenas"] = ok
+    return ok
+
+
+def trim(libc=None) -> bool:
+    """Hand the memory Python has freed back to the system. True when it ran."""
+    lib = libc or _libc()
+    try:
+        if not lib:
+            return False
+        lib.malloc_trim(0)
+        return True
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
+def tidy(now: float | None = None, libc=None) -> bool:
+    """After a page run: trim at most once every TRIM_EVERY seconds. True when it trimmed."""
+    now = time.time() if now is None else now
+    if now - _STATE["trimmed"] < TRIM_EVERY:
+        return False
+    _STATE["trimmed"] = now
+    return trim(libc)
 
 
 def install() -> None:
+    cap_arenas()
     import streamlit as st
     if getattr(st.cache_data, "_h2_guard", False):
         return
@@ -87,6 +139,7 @@ def watchdog(now: float | None = None, rss=None, clear=None) -> bool:
     clear()
     clear_module_caches()
     gc.collect()
+    trim()
     _STATE["last"] = now
     _STATE["clears"] += 1
     after = rss_mb()

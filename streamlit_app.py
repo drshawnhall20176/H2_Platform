@@ -19,6 +19,7 @@ import cache_guard as _CG
 _CG.install()             # Nov 20: cap every cache before any module defines one
 import deploy_reload as _DR
 _DR.check()               # Nov 27: new code merged -> the platform's modules load fresh (no "tap restart")
+_CG.tidy()                # Nov 29: memory freed by earlier page runs handed back to the system (once a minute)
 import table_style as _TS
 _TS.install()             # Nov 23 (owner): every table's columns centered, headers included
 _TS.install_phone()       # Nov 23 (owner): phones get cards instead of wide tables
