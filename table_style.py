@@ -287,3 +287,30 @@ def install_phone() -> None:
     wrap._h2_centered = getattr(orig, "_h2_centered", False)
     setattr(DG, "dataframe", wrap)
     st.dataframe = st._main.dataframe
+
+
+# --------------------------------------------------------------------------- dollar signs (Nov 29)
+# Site audit, Nov 29: Streamlit reads two "$" in one markdown string as a math formula -- the Bet Log's "With the model"
+# line and the pace captions rendered in a code font with their **bold** asterisks showing. components.money_md fixed
+# it one call at a time (13 places); this escapes every markdown, caption and alert string that has two or more
+# unescaped "$", site-wide. The platform has no intentional math formulas.
+_DOLLAR = __import__("re").compile(r"(?<!\\)\$")
+
+
+def escape_dollars(text):
+    if not isinstance(text, str) or len(_DOLLAR.findall(text)) < 2:
+        return text
+    return _DOLLAR.sub(r"\\$", text)
+
+
+def install_dollars() -> None:
+    from streamlit.delta_generator import DeltaGenerator as DG
+    if getattr(DG.markdown, "_h2_dollars", False):
+        return
+    for name in ("markdown", "caption", "info", "success", "warning", "error"):
+        orig = getattr(DG, name)
+
+        def wrap(self, body=None, *args, _orig=orig, **kw):
+            return _orig(self, escape_dollars(body), *args, **kw)
+        wrap._h2_dollars = True
+        setattr(DG, name, wrap)

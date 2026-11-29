@@ -207,12 +207,21 @@ if _active.key == "MLB":
                         if p.get("PlayerId") in _ranks else p for p in graded]
     GH.record_graded_slate(date_str, "MLB", graded_with_rank)
 else:
-    target = st.date_input("Slate to review", datetime.now() - timedelta(days=1))
+    # Nov 29 (site audit: the NFL view opened on Saturday, a day with no NFL games): open on the sport's latest slate
+    # before today that has a saved board
+    _default = datetime.now() - timedelta(days=1)
+    try:
+        import model_store as _MS
+        _today_s = datetime.now().strftime("%Y-%m-%d")
+        _past = [d for d in _MS.snapshot_dates(_active.key) if d < _today_s]
+        if _past:
+            _default = datetime.strptime(max(_past), "%Y-%m-%d")
+    except Exception:                                           # noqa: BLE001
+        pass
+    target = st.date_input("Slate to review", _default)
     date_str = target.strftime("%Y-%m-%d")
 
-    st.info("Rebuilt using only games completed **strictly before** this date — genuinely "
-            "point-in-time, not a look-ahead approximation. (MLB's version above rebuilds from "
-            "current-season rates; WNBA's recency-window model naturally avoids that.)", icon="✅")
+    st.caption("Rebuilt only from games finished before this date — what the model would have said that morning.")
 
     with st.spinner("Rebuilding the board and pulling results..."):
         graded, summary, reports, rows_by_pid, n_games, n_results = load_retro_generic(_active.key, date_str)
