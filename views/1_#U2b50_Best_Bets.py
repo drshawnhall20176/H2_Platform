@@ -303,7 +303,7 @@ if _gl_pick:                                                    # Nov 24: the ga
     _glk = _GPgl.bet_filter("bb_gl_bet") if _glr else set()
     _glr = [r for r in _glr if r["Bet?"] in _glk]
     if _glr:
-        _CLB.show_table(_glr)
+        _CLB.show_table(_glr, key="bb_gl_tbl", day=date_str)
         st.caption(_CLB.ICON_KEY + " Tick and log game lines on the game board (Home, or the sport's Game Lab).")
     else:
         st.caption("No game lines match these filters.")

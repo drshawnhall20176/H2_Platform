@@ -318,7 +318,7 @@ for s in _order:
         if _line_rows.get(s.key):
             with st.expander(f"📏 All {_games.get(s.key, 0)} games' lines — 🃏 Bet · 🧪 Tracking · Info only",
                              expanded=False):
-                _CLT.show_table(_line_rows[s.key])
+                _CLT.show_table(_line_rows[s.key], key=f"today_gl_{s.key}")
                 st.caption(_CLT.ICON_KEY)
 
 if _quiet:
