@@ -243,7 +243,7 @@ def _entry_box():
         if st.button(f"➕ Use this entry", key="pk_use_entry", help="Put these picks in your entry below"):
             for x in entry:
                 PS.add(x, app)
-            st.rerun()
+            st.rerun(scope="fragment")
         if res:
             if flex and res.get("table"):
                 _paid = sum(v for k, v in res["dist"].items() if res["table"].get(k))
@@ -264,7 +264,11 @@ def _entry_box():
                "top.")
 
 
-with st.container(border=True):
+# Nov 29 (audit: adding a pick reloaded every sport's lines, ~15 s on the owner site): the strongest entry, the
+# picker and your entry are one fragment -- adding, removing and logging rerun only this part
+@st.fragment
+def _builder():
+  with st.container(border=True):
     _entry_box()
     try:                                                        # Nov 29: how this board's suggestions have done
         _rec = PS.record(app, _today)
@@ -279,8 +283,24 @@ with st.container(border=True):
                        "each morning, so its chances can be checked against what happened.")
     except Exception:                                           # noqa: BLE001
         pass
-with st.container(border=True):
-    PS.render_slip(app, n)
+  with st.container(border=True):
+    _pool = sorted(checked, key=lambda x: -(x["chance"] - (x.get("needed") or 0.0)))
+    _lab = [f"{x['player']} {x['side']} {x['app_line']:g} {x['market']} ({x['chance']:.0%})"
+            + (f" · {x['flag']}" if x.get("flag") else "") for x in _pool]
+    a1, a2 = st.columns([5, 1])
+    _addp = a1.multiselect("➕ Add picks to your entry", list(range(len(_pool))), format_func=lambda i: _lab[i],
+                           key=f"pk_add_pick_{st.session_state.get('pk_add_n', 0)}",
+                           placeholder="Choose lines to add (strongest first)")
+    if a2.button("Add", key="pk_add_go", disabled=not _addp):
+        _msgs = [PS.add(_pool[i], app) for i in _addp]
+        st.session_state["pk_add_n"] = st.session_state.get("pk_add_n", 0) + 1     # a fresh, empty picker
+        if "same game" in _msgs:
+            st.toast("Added. Two picks from one game — the apps pay less for same-game lineups.")
+        st.rerun(scope="fragment")
+    PS.render_slip(app, n, rerun_scope="fragment")
+
+
+_builder()
 
 # ---- every line
 def _fmt(x):
@@ -321,17 +341,6 @@ if rows:
         "vs break-even": st.column_config.NumberColumn(format="%+.1f pts"),
         "Needs": st.column_config.NumberColumn(format="percent"),
         "Books' line": st.column_config.NumberColumn(format="%.1f")})
-    # Nov 29: build your own entry from any lines here
-    _lab = [f"{x['player']} {x['side']} {x['app_line']:g} {x['market']} ({x['chance']:.0%})" for x in _shown]
-    a1, a2 = st.columns([5, 1])
-    _addp = a1.multiselect("➕ Add picks to your entry", list(range(len(_shown))), format_func=lambda i: _lab[i],
-                           key=f"pk_add_pick_{st.session_state.get('pk_add_n', 0)}", placeholder="Choose lines to add")
-    if a2.button("Add", key="pk_add_go", disabled=not _addp):
-        _msgs = [PS.add(_shown[i], app) for i in _addp]
-        st.session_state["pk_add_n"] = st.session_state.get("pk_add_n", 0) + 1     # a fresh, empty picker
-        if "same game" in _msgs:
-            st.toast("Added. Two picks from one game — the apps pay less for same-game lineups.")
-        st.rerun()
 else:
     st.caption("No books-checked lines in this slate.")
 
