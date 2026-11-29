@@ -29,6 +29,7 @@ STALE_EV = 0.15
 SHARP_WEIGHT = {"novig": 2.0, "prophetx": 2.0, "pinnacle": 3.0, "fanduel": 1.5}
 EXCHANGES = ("novig", "prophetx")
 KIND = "ev_signal"
+VER = 2                  # Nov 29: v2 = broken exchange quotes left out; rows kept before that are not in the record
 
 
 def _dec(price) -> Optional[float]:
@@ -46,14 +47,32 @@ def _imp(price) -> Optional[float]:
     return None if d is None else 1 / d
 
 
+# Nov 29 (owner: Yves Missi, Dyson Daniels, Draymond Green "something is amiss"): the exchanges' feed carries many
+# broken two-way quotes -- ProphetX +106 / -25000 on Missi's points (the two sides add to 148%), Novig +100 / -335 (127%)
+# -- stale or one-sided order books, not markets. A pair counts only when its two sides add to a real market's total.
+OVERROUND = (0.97, 1.12)
+MAX_ABS = 1500
+
+
+def valid_pair(o, u) -> bool:
+    a, c = _imp(o), _imp(u)
+    try:
+        if abs(float(o)) > MAX_ABS or abs(float(u)) > MAX_ABS:
+            return False
+    except (TypeError, ValueError):
+        return False
+    return a is not None and c is not None and OVERROUND[0] <= a + c <= OVERROUND[1]
+
+
 def two_way(offer: Dict) -> Dict[str, tuple]:
-    """{book: (over price, under price)} for every book posting both sides of this offer, exchanges included."""
+    """{book: (over price, under price)} for every book posting a VALID two-way price on this offer, exchanges
+    included."""
     over, under = offer.get("over") or {}, offer.get("under") or {}
-    out = {b: (over[b], under[b]) for b in set(over) & set(under)}
+    out = {b: (over[b], under[b]) for b in set(over) & set(under) if valid_pair(over[b], under[b])}
     for ex in EXCHANGES:
         e = (offer.get("pickem") or {}).get(ex) or {}
         o, u = (e.get("over") or {}).get("price"), (e.get("under") or {}).get("price")
-        if o is not None and u is not None:
+        if o is not None and u is not None and valid_pair(o, u):
             out[ex] = (o, u)
     return out
 
@@ -85,11 +104,9 @@ def find(offers: Iterable[Dict], sport: str, market_names: Optional[Dict[str, st
         if len(tw) < min_books:
             continue
         for side in ("over", "under"):
-            prices = dict(off.get(side) or {})
-            for ex in EXCHANGES:
-                p = (((off.get("pickem") or {}).get(ex) or {}).get(side) or {}).get("price")
-                if p is not None:
-                    prices[ex] = p
+            # only a book whose own two-sided quote is a real market can be the price (a lone side, or a side of a
+            # broken pair, is not a bettable edge)
+            prices = {b: (o if side == "over" else u) for b, (o, u) in tw.items()}
             best = None
             for b, price in prices.items():
                 if books and b not in books:
@@ -131,7 +148,7 @@ def record_new(day: str, rows: Iterable[Dict], now_iso: str, save=None) -> int:
     for r in rows or []:
         if r.get("stale"):
             continue                                            # a price that hasn't caught up isn't a fair test
-        items[key(day, r)] = json.dumps(dict(r, day=str(day)[:10], seen_at=now_iso, result=None), default=str)
+        items[key(day, r)] = json.dumps(dict(r, day=str(day)[:10], seen_at=now_iso, result=None, v=VER), default=str)
     if not items:
         return 0
     if save is None:
@@ -197,7 +214,7 @@ def record(rows: Iterable[Dict]) -> Dict:
     n = w = 0
     units = 0.0
     for r in rows:
-        if r.get("result") not in ("win", "loss"):
+        if r.get("result") not in ("win", "loss") or int(r.get("v") or 1) < VER:
             continue
         n += 1
         if r["result"] == "win":
