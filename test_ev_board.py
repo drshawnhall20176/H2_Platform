@@ -31,7 +31,7 @@ def test_exchange_counts_double_and_can_be_the_price():
 
 
 def test_record_and_keys():
-    rows = [{"result": "win", "price": 120}, {"result": "loss", "price": -110}, {"result": None}]
+    rows = [{"result": "win", "price": 120, "v": 2}, {"result": "loss", "price": -110, "v": 2}, {"result": None}]
     rec = EV.record(rows)
     assert rec["n"] == 2 and rec["w"] == 1 and abs(rec["units"] - 0.2) < 1e-9
     saved = {}
@@ -50,3 +50,21 @@ def test_grade_days_marks_wins_and_losses(monkeypatch):
     out = {}
     n = EV.grade_days(["2026-11-28"], get=lambda s: store, save=lambda it: out.update(it))
     assert n == 1 and json.loads(next(iter(out.values())))["result"] == "win"
+
+
+def test_broken_exchange_quotes_are_left_out():
+    import ev_board as EV
+    off = {"market": "player_points", "player": "Yves Missi", "point": 7.5,
+           "over": {"draftkings": -103, "bovada": -105}, "under": {"draftkings": -124, "bovada": -125},
+           "pickem": {"prophetx": {"over": {"price": 106}, "under": {"price": -25000}},
+                      "novig": {"over": {"price": 113}, "under": {"price": -3233}}}}
+    tw = EV.two_way(off)
+    assert set(tw) == {"draftkings", "bovada"}                  # 148% and 147% pairs dropped
+    assert EV.find([off], "NBA", min_books=1) == [] or all(r["book"] in tw for r in EV.find([off], "NBA", min_books=1))
+    assert not EV.valid_pair(100, -335) and EV.valid_pair(-110, -110) and EV.valid_pair(-102, -104)
+
+
+def test_only_v2_rows_count_in_the_record():
+    import ev_board as EV
+    rec = EV.record([{"result": "win", "price": 120}, {"result": "win", "price": 120, "v": 2}])
+    assert rec["n"] == 1
