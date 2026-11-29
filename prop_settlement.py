@@ -94,6 +94,11 @@ def build_plan(open_bets: Sequence[Dict], sport: str, fetch: Callable = PG._http
                                               "why": "game not final yet"})
                 continue
             stats = _find_player(box, b["player"])
+            note = ""
+            if stats is None and PG.FAMILY.get(sport) == "football" and PG.in_plays(box, b["player"]):
+                # Nov 29 (owner, two bets settled by hand): played -- he's in the play-by-play -- but recorded no
+                # stat any box-score group lists (a receiver targeted without a catch). Every box stat is 0.
+                stats, note = {}, "played (in the play-by-play) but no box-score stats: 0"
             if stats is None:
                 plan["unresolved"].append({"bet_id": b.get("id"), "description": _describe(b),
                                            "why": "player not in the box score (did not play, or a different "
@@ -104,7 +109,7 @@ def build_plan(open_bets: Sequence[Dict], sport: str, fetch: Callable = PG._http
                 plan["unresolved"].append({"bet_id": b.get("id"), "description": _describe(b),
                                            "why": f"the box score can't grade “{b.get('market')}”"})
                 continue
-            plan["proposed"].append({"bet_id": b.get("id"), "description": _describe(b),
+            plan["proposed"].append({"bet_id": b.get("id"), "description": _describe(b) + (f" · {note}" if note else ""),
                                      "actual": actual, "old_result": b.get("result") or "",
                                      "new_result": grade(b.get("side") or "Over", float(b["line"]), float(actual))})
     return plan
