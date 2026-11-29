@@ -51,3 +51,15 @@ def test_empty_caches_frees_old_module_caches_but_keeps_their_shape():
     assert m._player_game_index_cache == {"source_id": None, "index": {}}
     assert m.keep == {"not": "a cache"}
     assert DR.empty_caches(None) == 0
+
+
+def test_every_kept_module_is_reloaded_by_the_app_on_new_code():
+    """Nov 29: a KEEP module never loads new code unless the app reloads it -- PR #601 added cache_guard.tidy() and
+    every page failed for 3.5 hours. Any module added to KEEP must be reloaded in streamlit_app.py too."""
+    from pathlib import Path
+    import deploy_reload as DR
+    src = (Path(__file__).parent / "streamlit_app.py").read_text()
+    block = src[src.index("if _DR.check():"):src.index("if not hasattr(_CG")]
+    reloaded = {"cache_guard" if "_CG" in block else None, "table_style" if "table_style" in block else None}
+    for name in DR.KEEP - {"deploy_reload", "conftest", "__main__"}:
+        assert name in reloaded, f"{name} is kept across updates but never reloaded"
