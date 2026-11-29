@@ -82,14 +82,21 @@ with st.expander("⚙️ My limits"):
                            key="lim_par")
     nps = l5.number_input("Max parlay stake ($)", min_value=0.0, value=float(_lim["max_parlay_stake"]), step=1.0,
                           key="lim_pstake")
+    m1, m2, m3 = st.columns(3)                                  # Nov 29: the Rulebook's daily lines + pick'em
+    nmb = m1.number_input("Max bets a day", min_value=1, max_value=50, value=int(_lim["max_bets"]), step=1,
+                          key="lim_bets")
+    nsu = m2.number_input("Stop at units down", min_value=0.5, value=float(_lim["stop_units"]), step=0.5,
+                          key="lim_units")
+    npk = m3.number_input("Max pick'em picks", min_value=2, max_value=8, value=int(_lim["max_pickem_picks"]), step=1,
+                          key="lim_pk")
     if st.button("Save my limits", key="lim_save"):
         if CO.save_limits({"daily_budget": nb, "stop_loss": ns, "max_legs": nl, "max_parlays": npar,
-                           "max_parlay_stake": nps}):
+                           "max_parlay_stake": nps, "max_bets": nmb, "stop_units": nsu, "max_pickem_picks": npk}):
             st.success("Saved. The coach checks every ticket against these.")
         else:
             st.error("Couldn't save — try again.")
-    st.caption("The coach grades every ticket you tick (here, Today's best and the Analyst Desk) against these "
-               "limits and flags anything over them before it's logged.")
+    st.caption("The coach grades every ticket before it's logged — here, the Test list, Pick'em, Long Shots, the "
+               "Analyst Desk and each player card — against these limits, and the Bet Log shows today against them.")
 _less = CO.lessons(_every, _yday_s)
 if _less:
     with st.expander("📓 Yesterday's lessons", expanded=True):

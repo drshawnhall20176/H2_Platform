@@ -204,7 +204,9 @@ def stage(rule: str, sport: str, today: str, stages: Optional[Dict] = None) -> s
     if rule == "money_props":
         return "Live test" if sport in PE.money_sports(day=today) else "Paper"
     if rule == "lock":
-        return "Live test"
+        import shutoff as SO                                    # Nov 29: a whole rule paused by decision
+        m = SO.MANUAL.get(f"{sport}|*|lock")
+        return "Paused" if m and today >= m["since"] else "Live test"
     if rule == "money_games":
         import money_score as MSC
         p = MSC.PAUSED.get(sport)                               # the seed; rules:stages moves it from here

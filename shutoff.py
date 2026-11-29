@@ -35,6 +35,15 @@ WATCH_N = 75
 WATCH_ROI = -0.05
 SPORTS = ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB")
 _CACHE: Dict[str, tuple] = {}
+# Nov 29 (owner: "you make the determination since that will impact next season"): whole rules switched off by decision,
+# not by a market's record -- "sport|*|kind" -> since, why. They stay graded on paper (Rule scoreboard: Paused) and come
+# back only by a decision here. College football 🔒 Most probable: -9.3% per $1 on 56 picks over 60 days, -24% in the
+# last week, while every other sport's 🔒 is at or near break-even; the season is down to bowls, so it's paused until
+# next season's paper record earns it back.
+MANUAL: Dict[str, Dict[str, str]] = {
+    "NCAAF|*|lock": {"since": "2026-11-29", "why": "lost −9.3% per $1 on 56 picks (−24% the last week); paused for "
+                                                    "the bowls, re-earns its place on paper next season"},
+}
 
 
 def verdict(units: Sequence[float], clv: Sequence[str]) -> Dict:
@@ -182,9 +191,13 @@ def _load(get=None) -> Dict:
     return v
 
 
-def is_off(sport: str, market: Optional[str], kind: str, day: Optional[str] = None, status: Optional[Dict] = None) -> bool:
+def is_off(sport: str, market: Optional[str], kind: str, day: Optional[str] = None, status: Optional[Dict] = None,
+           manual: bool = True) -> bool:
     """Is this sport x market x kind switched off for slate `day` (default today)? Slates before the switch keep their
     flags."""
+    m = MANUAL.get(f"{sport}|*|{kind}") if manual else None
+    if m and (day or __import__("props_engine")._et_today()) >= m["since"]:
+        return True
     st_ = status if status is not None else _load()
     k = f"{sport}|{market}|{kind}"
     since = (st_.get("since") or {}).get(k)
@@ -202,7 +215,9 @@ def is_off(sport: str, market: Optional[str], kind: str, day: Optional[str] = No
 def table(status: Optional[Dict] = None) -> List[Dict]:
     st_ = status if status is not None else _load()
     name = {"money": "💰 props", "lock": "🔒 Most probable", "games": "💰 game lines"}
-    rows = []
+    rows = [{"State": "⏸ Paused (decision)", "Picks": name.get(k.split("|")[2], k.split("|")[2]),
+             "Sport": k.split("|")[0], "Market": "All", "Graded": "—", "Return per $1": m["why"], "Beat the close": "—",
+             "Since": m["since"]} for k, m in MANUAL.items()]
     for k, v in sorted((st_.get("groups") or {}).items(), key=lambda kv: (kv[1]["state"] != "off", kv[0])):
         if v["state"] == "ok":
             continue
