@@ -104,6 +104,21 @@ if sports.require_trading_access("This section"):
         mkt = [m for m in B.market_breakdown(real_bets) if m["wins"] + m["losses"] > 0]
         if mkt:
             _pie_grid(mkt, "wins", "losses", "market")
+            # Nov 29 (grades: hit rate alone hides the price): the money each market made or lost
+            _money = B.money_by_market(real_bets)
+            if _money:
+                st.markdown("##### The money, by market")
+                st.dataframe(pd.DataFrame([{
+                    "Market": m["market"], "Settled": m["settled"], "Record": f"{m['wins']}–{m['losses']}",
+                    "Staked": m["staked"], "Profit": m["profit"], "ROI": (m["roi"] or 0.0) / 100,
+                    "Avg CLV": (m["avg_clv"] / 100) if m["avg_clv"] is not None else None,
+                } for m in _money]), hide_index=True, width="stretch", column_config={
+                    "Staked": st.column_config.NumberColumn(format="$%.2f"),
+                    "Profit": st.column_config.NumberColumn(format="$%+.2f"),
+                    "ROI": st.column_config.NumberColumn(format="percent"),
+                    "Avg CLV": st.column_config.NumberColumn(format="percent", help="Beat the closing line by, on average")})
+                st.caption("Profit is after the price: a market can hit often and still lose money at short odds. "
+                           "The last row is every market together.")
         else:
             st.caption("No settled real bets yet for this sport — pies appear once results come in.")
     else:
