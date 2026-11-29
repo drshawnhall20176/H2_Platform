@@ -700,6 +700,45 @@ def fetch_pickem_extra_offers(sport_key: str, date_str: str, api_key: str,
         return []
 
 
+PICKEM_OFFERS_KEY = "pkoffers:{sport}:{date}"
+PICKEM_FRESH_MIN = 10          # the owner accepted prices up to 10 minutes old (Nov 28)
+
+
+def pickem_offers(sport_key: str, date_str: str, api_key: str, get=None, put=None, fetch=None,
+                  now=None) -> List[Dict]:
+    """Nov 29 (audit: Pick'em took 16 s on a first visit, 9 s of it the odds feed): the sportsbooks' props and the
+    pick'em apps' lines, merged, saved in the model database for PICKEM_FRESH_MIN minutes. Either site's visit (or the
+    10-minute warm run) fetches; every other visit in that window, on either site, reads the saved copy."""
+    from datetime import datetime, timezone
+    now = now or datetime.now(timezone.utc)
+    k = PICKEM_OFFERS_KEY.format(sport=sport_key, date=date_str)
+    try:
+        if get is None or put is None:
+            import model_store as MS
+            get, put = get or MS.get_setting, put or MS.save_setting
+        rec = get(k, None) or {}
+        at = datetime.fromisoformat(str(rec.get("at"))) if rec.get("at") else None
+        if at is not None and at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        if rec.get("offers") and at is not None and 0 <= (now - at).total_seconds() <= PICKEM_FRESH_MIN * 60:
+            return rec["offers"]
+    except Exception:                                           # noqa: BLE001
+        put = None
+    if fetch is None:
+        def fetch():
+            main = fetch_generic_offers(sport_key, date_str, api_key)
+            # Nov 18: only the games the books already posted props for (college basketball lists 70+ games a night)
+            ids = tuple(sorted({o["event_id"] for o in main if o.get("event_id")}))
+            return merge_offers(main, fetch_pickem_extra_offers(sport_key, date_str, api_key, ids))
+    offers = fetch()
+    if offers and put is not None:
+        try:
+            put(k, {"at": now.isoformat(timespec="seconds"), "offers": offers})
+        except Exception:                                       # noqa: BLE001
+            pass
+    return offers
+
+
 def merge_offers(*groups: List[Dict]) -> List[Dict]:
     """One offer per (market, player, line) across fetches: book prices and pick'em lines combined."""
     out: Dict[Tuple, Dict] = {}
