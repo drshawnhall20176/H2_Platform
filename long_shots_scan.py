@@ -74,12 +74,25 @@ def _slim(r: Dict, sport: str, game: str, time_: str) -> Dict:
     return out
 
 
+PER_MARKET = 40
+
+
 def cap_rows(found: Sequence[Dict], n: int = 200) -> List[Dict]:
     """The saved rows: the n most likely, plus every row in a tested market past that. Nov 29 (audit: no NFL ticket on
     a 10-game Sunday): the cap kept the 200 most likely rungs -- 97 receiving-yard and 60 passing-yard rungs crowded out
     all but 34 of the rush-yard rungs, the only NFL market the ticket may use."""
-    found = list(found)
-    return found[:n] + [r for r in found[n:] if r.get("tested")]
+    # Nov 29 (owner: the NFL defense): at most PER_MARKET rungs from any one untested market, so receiving yards can't
+    # fill the list and every market shows its best -- the tested markets keep every rung
+    out, per = [], {}
+    for r in found:
+        if r.get("tested"):
+            out.append(r)
+            continue
+        k = r.get("Market")
+        if per.get(k, 0) < PER_MARKET and sum(per.values()) < n:
+            per[k] = per.get(k, 0) + 1
+            out.append(r)
+    return out
 
 
 def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Optional[datetime] = None) -> Dict:
