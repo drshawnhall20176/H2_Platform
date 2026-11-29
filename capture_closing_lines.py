@@ -144,4 +144,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import db_retry                                             # Nov 29: a dropped connection gets one more try
+    raise SystemExit(db_retry.run(main))
