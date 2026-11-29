@@ -274,7 +274,32 @@ def _go(r):
 
 
 _df.insert(_df.columns.get_loc(f"{_bl} needs") + 1, "Go?", [_go(r) for r in rows])
-_df.insert(_df.columns.get_loc("Go?") + 1, "Best price now",
+# Nov 29 (owner: "My Coach grading site-wide ... good decision making before logging a bet"): the coach's call on each
+# pick, from your own Bet Log and the model's tested record -- the same grade the log box and the player card give
+_coach_ok = False
+try:
+    import components as _Cmp
+    if _Cmp.is_owner():
+        import betlog as _B
+        import coach as _CO
+        import log_ui as _LU
+        _cbets = _B.list_bets()
+
+        def _coach(r):
+            it = FL.log_item(r, book)
+            if not it:
+                return "—"
+            try:
+                leg = _CO.ticket_check([it], "Singles", 0, 0, None, _cbets, day,
+                                       tag_records_for=_LU._tag_records)["legs"][0]
+                return leg.get("signal") or leg.get("verdict") or "—"
+            except Exception:                                   # noqa: BLE001
+                return "—"
+        _df.insert(_df.columns.get_loc("Go?") + 1, "Coach", [_coach(r) for r in rows])
+        _coach_ok = True
+except Exception:                                               # noqa: BLE001 -- the list never breaks on the coach
+    _coach_ok = False
+_df.insert(_df.columns.get_loc("Go?") + 1 + int(_coach_ok), "Best price now",
            ["—" if r.get("best_price") is None else f"{r['best_price']:+.0f} {O.book_label(r['best_book'])}"
             for r in rows])
 _df.insert(_df.columns.get_loc("Best price now") + 1, MB.app_label(app), [r.get("app_verdict") or "—" for r in rows])
@@ -289,8 +314,8 @@ _all = st.toggle("Show all columns", value=False, key="tl_all_cols",
 # Nov 28 (owner: "Why it's here and Game all the way at the end ... hard to know what game to place the bet on"):
 # read left to right -- when, which game, the pick, why it's listed, whether to bet it and where, then the price detail
 _prices = [f"{_base_l} now", f"{_base_l} move"] + ([f"{_bl} now", f"{_bl} vs {_base_l}"] if book != base else [])
-_core = ["Time", "Game", "Pick", "Type", "Stage", "Go?", "Best price now"] + _prices
-_order = (["Time", "Sport", "Game", "Pick", "Why it's here", "Type", "Stage", "Bet or paper", "Go?",
+_core = ["Time", "Game", "Pick", "Type", "Stage", "Go?", "Coach", "Best price now"] + _prices
+_order = (["Time", "Sport", "Game", "Pick", "Why it's here", "Type", "Stage", "Bet or paper", "Go?", "Coach",
            "Best price now"] + _prices + [f"{_bl} needs", MB.app_label(app), "Board price", "Board needs",
                                            "Board edge", "Chance", "Line move"])
 _df = _df[[c for c in _order if c in _df.columns] + [c for c in _df.columns if c not in _order]]
@@ -350,7 +375,20 @@ with st.expander("📝 Log bets from this list", expanded=False):
     if _pick and len(_items) < len(_pick):
         st.warning(f"{len(_pick) - len(_items)} of the chosen picks have no price or line to log; log those in the "
                    "Bet Log by hand.")
-    if st.button("Log them", type="primary", disabled=not _items, key="tl_log_go"):
+    _blocked = False
+    if _items:                                                  # Nov 29: My Coach grades it before it's logged
+        try:
+            import betlog as _B2
+            import coach as _CO2
+            import log_ui as _LU2
+            st.caption(_CO2.day_line(_B2.list_bets(), day))
+            _chk = _CO2.ticket_check(_items, _mode, float(_stake), float(_pstake),
+                                     int(_pprice) if _mode != "Singles" else None, _B2.list_bets(), day,
+                                     tag_records_for=_LU2._tag_records)
+            _blocked = _LU2.show_check(_chk, "tl_log")
+        except Exception as _exc:                               # noqa: BLE001 -- the coach never blocks by failing
+            st.caption(f"(Coach check unavailable: {type(_exc).__name__})")
+    if st.button("Log them", type="primary", disabled=not _items or _blocked, key="tl_log_go"):
         try:
             _res = TB.log_selection(_items, _mode, float(_stake), float(_pstake), int(_pprice), True, "test-list", day,
                                     book=book)

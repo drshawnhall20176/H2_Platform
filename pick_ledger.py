@@ -180,7 +180,8 @@ def strongest(picks: Sequence[Dict], n: int = STRONG_N) -> List[Dict]:
         import shutoff as _SO
         props = [r for r in props if r.get("kind") == "Game"
                  or not (_SO.is_off(r.get("sport"), r.get("market"), "money")
-                         or _SO.is_off(r.get("sport"), r.get("market"), "lock"))]
+                         or _SO.is_off(r.get("sport"), r.get("market"), "lock", manual=False))]
+        # (Nov 29: a rule paused by decision loses its 🔒 flag only -- its sport's picks keep their strongest-list place)
     except Exception:                                           # noqa: BLE001
         pass
     scored = [dict(r, earned_edge=earned_edge(r)) for r in props]
