@@ -74,6 +74,14 @@ def _slim(r: Dict, sport: str, game: str, time_: str) -> Dict:
     return out
 
 
+def cap_rows(found: Sequence[Dict], n: int = 200) -> List[Dict]:
+    """The saved rows: the n most likely, plus every row in a tested market past that. Nov 29 (audit: no NFL ticket on
+    a 10-game Sunday): the cap kept the 200 most likely rungs -- 97 receiving-yard and 60 passing-yard rungs crowded out
+    all but 34 of the rush-yard rungs, the only NFL market the ticket may use."""
+    found = list(found)
+    return found[:n] + [r for r in found[n:] if r.get("tested")]
+
+
 def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Optional[datetime] = None) -> Dict:
     import best_bets_data as BBD
     import book_menu as BM
@@ -126,7 +134,7 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
                   if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV per $1") or 0) > 0
                   and r.get("Market") not in SKIP.get(sport, ())]
     found.sort(key=lambda r: -(r.get("Honest chance") or 0))
-    res = {"at": now.isoformat(), "rows": found[:200], "top": pick_top(found), "games": games}
+    res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games}
     return recheck(res, sport) or res                                       # Nov 18: tonight's injury report too
 
 
