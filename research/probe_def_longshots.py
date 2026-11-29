@@ -26,7 +26,10 @@ def main() -> int:
     evs = O.fetch_events_all(key, sport=sp.odds_sport_key)
     defk = ["player_sacks_alternate", "player_solo_tackles_alternate", "player_tackles_assists_alternate"]
     allrows = []
-    for g in meta[:4]:
+    def _today(m):
+        d = sports.game_dt(m.get("game_date"))
+        return d.strftime("%Y-%m-%d") == day if d else str(m.get("game_date") or day)[:10] == day
+    for g in [m for m in meta if _today(m)][:5]:
         ev = PL.match_event(evs, g["home_name"], g["away_name"])
         if not ev:
             continue
