@@ -225,7 +225,7 @@ def _et():
     return pytz.timezone("US/Eastern")
 
 
-def render_slip(app: str, n_default: Optional[int] = None, key: str = "pks") -> None:
+def render_slip(app: str, n_default: Optional[int] = None, key: str = "pks", rerun_scope: str = "app") -> None:
     """The entry slip on the Pick'em page: its picks, the payout, and (owner build) Log this entry."""
     import streamlit as st
     import pickem as PK
@@ -244,7 +244,7 @@ def render_slip(app: str, n_default: Optional[int] = None, key: str = "pks") -> 
                     f"{float(x.get('chance') or 0):.0%} · {x.get('sport') or ''} · {x.get('game') or ''}")
         if c2.button("✖", key=f"{key}_rm_{i}", help="Remove"):
             remove(legs().index(x))
-            st.rerun()
+            st.rerun(scope=rerun_scope)
     n = len(slip)
     power = (cfg.get("power") or {}).get(n)
     flex_t = (cfg.get("flex") or {}).get(n)
@@ -259,7 +259,7 @@ def render_slip(app: str, n_default: Optional[int] = None, key: str = "pks") -> 
         st.caption(f"{cfg.get('name', app)} has no {n}-pick payout table here — enter what your entry screen pays.")
     if f3.button("Clear", key=f"{key}_clear"):
         clear()
-        st.rerun()
+        st.rerun(scope=rerun_scope)
     try:
         import components as C
         owner = C.is_owner()
