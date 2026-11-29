@@ -54,3 +54,30 @@ def test_football_legs_typed_with_common_names_still_grade():
     assert PG.stat_value("NFL", "Rec Yards", st) == 101
     assert PG.stat_value("NCAAF", "Receptions", st) == 8
     assert PG.stat_value("NCAAF", "Bogus", st) is None
+
+
+def test_a_player_only_in_the_play_by_play_played_and_had_zero():
+    """Nov 29: a receiver targeted without a catch is in no box-score group, only in the plays -- he played, so an
+    Under on his catches wins and an Over loses. Someone in neither still needs a person."""
+    with_plays = json.loads(json.dumps(SUMMARY))
+    with_plays["drives"] = {"previous": [{"plays": [
+        {"text": "D.J. Lagway pass incomplete to Marcel Williams, broken up by Mikey Crawford"},
+        {"text": "Duke Watson run for 4 yds"}]}]}
+    f = lambda url, params=None: BOARD if url.endswith("scoreboard") else with_plays    # noqa: E731
+    plan = PS.build_plan([bet(1, "Marcel Williams", "Receptions", "Under", 3.5),
+                          bet(2, "Marcel Williams", "Receiving Yards", "Over", 20.5),
+                          bet(3, "Nobody Here", "Receptions", "Under", 2.5),
+                          bet(4, "Marcel Will", "Receptions", "Under", 2.5)], "NCAAF", fetch=f)
+    got = {p["bet_id"]: (p["new_result"], p["actual"]) for p in plan["proposed"]}
+    assert got == {1: ("win", 0), 2: ("loss", 0)}
+    assert "play-by-play" in plan["proposed"][0]["description"]
+    assert {u["bet_id"] for u in plan["unresolved"]} == {3, 4}
+
+
+def test_in_plays_needs_the_full_name():
+    import postgame as PG
+    box = {"plays": PG._norm("Pass complete to M.Williams for 9 yds | Marcel Williams-Smith run for 2")}
+    assert PG.in_plays(box, "Marcel Williams") is False          # "williams-smith" normalizes to "williamssmith"
+    assert PG.in_plays({"plays": "pass to marcel williams"}, "Marcel Williams") is True
+    assert PG.in_plays({"plays": "pass to marcel williams"}, "Williams") is False
+    assert PG.in_plays({}, "Marcel Williams") is False
