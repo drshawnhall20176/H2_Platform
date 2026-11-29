@@ -11,10 +11,15 @@ def main() -> int:
                     "GROUP BY state, wait_event_type ORDER BY 1 DESC")
         for r in cur.fetchall():
             print("sessions:", r)
-        cur.execute("SELECT pid, state, wait_event_type, wait_event, now() - query_start AS age, left(regexp_replace(query, '\\s+', ' ', 'g'), 70) "
-                    "FROM pg_stat_activity WHERE datname = current_database() AND state <> 'idle' ORDER BY age DESC NULLS LAST LIMIT 15")
+        cur.execute("SELECT state, wait_event_type, wait_event, extract(epoch from now() - query_start)::int, "
+                    "left(query, 90) FROM pg_stat_activity WHERE datname = current_database() AND state = 'active' "
+                    "ORDER BY 4 DESC NULLS LAST LIMIT 15")
         for r in cur.fetchall():
-            print("active:", r)
+            print("active:", r[0], r[1], r[2], f"{r[3]}s", " ".join(str(r[4]).split())[:90])
+        cur.execute("SELECT relname, n_live_tup, pg_size_pretty(pg_total_relation_size(relid)) FROM pg_stat_user_tables "
+                    "ORDER BY pg_total_relation_size(relid) DESC LIMIT 8")
+        for r in cur.fetchall():
+            print("table:", r)
         cur.execute("SELECT setting FROM pg_settings WHERE name='max_connections'")
         print("max_connections:", cur.fetchone())
     return 0
