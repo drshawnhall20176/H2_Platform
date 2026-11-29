@@ -352,6 +352,33 @@ def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> N
     st.caption("Alternate lines priced +400 or longer where the honest (tail-corrected) chance is better than the price "
                "says. Most long shots lose — small stakes. ✅ tested = a market whose long shots have made money in "
                "testing. His full alt ladder for this prop is lower on the card.")
+    log_long_shots(rows[:6], p, sport)
+
+
+def log_long_shots(rows: List[Dict], p: Dict, sport: str) -> None:
+    """Nov 29 (owner: "there is no way to log the Long shots tonight" from the card): tick his long shots and log them
+    -- the same log box as the Long Shots page (My Coach's grade first, singles or a parlay), owner build only."""
+    import streamlit as st
+    try:
+        import components as C
+        if not C.is_owner():
+            return
+        rows = [r for r in rows if r.get("Price") is not None and r.get("pick")]
+        if not rows:
+            return
+        import log_ui as LU
+        import pytz
+        from datetime import datetime
+        name = str(p.get("Player") or p.get("player") or "").lower().replace(" ", "_")
+        key = f"pcls_{sport}_{name}"
+        with st.expander(f"📝 Log his long shots ({len(rows)})", expanded=False):
+            lab = [f"{r.get('Bet')} {float(r['Price']):+.0f}" + (" ✅" if r.get("tested") else "") for r in rows]
+            sel = st.multiselect("Long shots to log", list(range(len(rows))), format_func=lambda i: lab[i],
+                                 key=f"{key}_pick", placeholder="Choose the ones you placed")
+            day = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+            LU.panel([dict(rows[i], sport=rows[i].get("sport") or sport) for i in sel], key, day, tag="long-shot")
+    except Exception:                                           # noqa: BLE001 -- the card never breaks on this
+        pass
 
 
 def injury_note(p: Dict, sport: str, status=None) -> str:
