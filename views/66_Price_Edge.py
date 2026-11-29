@@ -100,11 +100,33 @@ for (_pid, mk), rd in reads.items():
 
 
 def _model(r):
+    """The model's chance of the row's bet AT THE ROW'S LINE. Nov 29 (owner: Allen Graves graded A here, D on his
+    card): the row is often a different line than the card's main prop (Under 4.5 at one book vs Under 5.5 at -122),
+    so at another line the model's spread is read there, shifted by the same blend toward the books the card's chance
+    carries at the main line. None when the model has no read on the player's market."""
     rd = _by.get((PE.norm_name(r["player"] or ""), r["market_key"]))
-    if not rd or rd.get("line") is None or rd.get("p_final") is None or float(rd["line"]) != float(r["line"]):
+    if not rd or rd.get("line") is None or rd.get("p_final") is None:
         return None
     p = float(rd["p_final"])
+    if float(rd["line"]) != float(r["line"]):
+        try:
+            fl = rd.get("sd_floor") or (0.25, 1.0)
+            at = PE.prob_over(rd["projection"], rd.get("values") or [], float(r["line"]), rd.get("dist") or "normal", *fl)
+            here = PE.prob_over(rd["projection"], rd.get("values") or [], float(rd["line"]), rd.get("dist") or "normal",
+                                *fl)
+            if at is None or here is None:
+                return None
+            p = min(0.99, max(0.01, at + (p - here)))
+        except Exception:                                       # noqa: BLE001
+            return None
     return p if r["side"] == "Over" else 1 - p
+
+
+def _kick(r) -> str:
+    try:
+        return C.kickoff_label(datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")).astimezone(ET))
+    except (TypeError, ValueError, KeyError):
+        return ""
 
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=2)
@@ -130,14 +152,18 @@ _cg = LU.coach_grader(date_str)                                 # Nov 29 (owner)
 
 
 def _coach(r):
+    """My Coach judges the MODEL's chance against the price, as on the player card -- never the market's own fair
+    chance (that would grade every row here as good by construction)."""
     m = _model(r)
+    if m is None:
+        return "— no model read"
     return _cg({"sport": SK, "kind": "Prop", "player": r["player"], "market": r["market"], "side": r["side"],
-                "line": r["line"], "price": r["price"], "book": r["book"], "chance": m if m is not None else r["fair"],
+                "line": r["line"], "price": r["price"], "book": r["book"], "chance": m,
                 "pick": f"{r['player']} {r['market']} {r['side']} {r['line']:g}"})
 
 
 df = pd.DataFrame([{
-    **({"Coach": _coach(r)} if _cg else {}), "Game": r["game"],
+    **({"Coach": _coach(r)} if _cg else {}), "Time": _kick(r), "Game": r["game"],
     "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
     "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
     "Books": r["n_books"], "Model": _model(r),
@@ -145,13 +171,15 @@ df = pd.DataFrame([{
 items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in rows]
 import card_links as CL
 CL.table(df, "pe_tbl", items, CL.open_player_named(SK), hide_index=True, width="stretch",
-         caption="Tap a row to open the player card.", column_config={
+         caption="Tap a row to open the player card — it opens on his main line in that market, which may differ from "
+                 "this row's line and book.", column_config={
              "Price": st.column_config.NumberColumn(format="%+d"),
              "Fair price": st.column_config.NumberColumn(format="%+d"),
              "Fair chance": st.column_config.NumberColumn(format="percent"),
              "Edge per $1": st.column_config.NumberColumn(format="percent"),
-             "Model": st.column_config.NumberColumn(format="percent", help="The model's own chance of the bet, where "
-                                                    "it read the same line. Blank: it didn't.")})
+             "Model": st.column_config.NumberColumn(format="percent", help="The model's own chance of this bet at "
+                                                    "this row's line (the same chance My Coach grades). Blank: no "
+                                                    "model read on this player's market.")})
 st.caption(f"Fair chance = the no-vig chance from the other books at the same line (at least {EV.MIN_BOOKS}), the "
            "exchanges (Novig, ProphetX) counted double and FanDuel 1.5x. Edge = fair chance × the price's payout − 1. "
            "These are price edges, not predictions: they win by being paid more than the market says the bet is "
