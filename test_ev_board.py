@@ -68,3 +68,13 @@ def test_only_v2_rows_count_in_the_record():
     import ev_board as EV
     rec = EV.record([{"result": "win", "price": 120}, {"result": "win", "price": 120, "v": 2}])
     assert rec["n"] == 1
+
+
+def test_excluded_exchange_still_shapes_the_fair_price():
+    import ev_board as EV
+    off = {"market": "player_rebounds", "player": "D", "point": 7.5,
+           "over": {"draftkings": -115, "fanduel": -112, "betmgm": 105}, "under": {"draftkings": -105, "fanduel": -108,
+                                                                                 "betmgm": -135},
+           "pickem": {"novig": {"over": {"price": 127}, "under": {"price": -144}}}}
+    rows = EV.find([off], "NBA", exclude=EV.EXCHANGES, min_ev=0.0)
+    assert rows and all(r["book"] != "novig" for r in rows)
