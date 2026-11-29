@@ -95,8 +95,10 @@ def fair_over(books: Dict[str, tuple], skip: Optional[str] = None) -> Optional[t
 
 
 def find(offers: Iterable[Dict], sport: str, market_names: Optional[Dict[str, str]] = None,
-         min_books: int = MIN_BOOKS, min_ev: float = MIN_EV, books: Optional[Sequence[str]] = None) -> List[Dict]:
-    """+EV rows across the offers, best EV first. `books`: only these books' prices are offered (default: any)."""
+         min_books: int = MIN_BOOKS, min_ev: float = MIN_EV, books: Optional[Sequence[str]] = None,
+         exclude: Sequence[str] = ()) -> List[Dict]:
+    """+EV rows across the offers, best EV first. `books`: only these books' prices are offered (default: any);
+    `exclude`: books whose prices are never offered (they still count toward the fair price)."""
     names = market_names or {}
     out = []
     for off in offers or []:
@@ -109,7 +111,7 @@ def find(offers: Iterable[Dict], sport: str, market_names: Optional[Dict[str, st
             prices = {b: (o if side == "over" else u) for b, (o, u) in tw.items()}
             best = None
             for b, price in prices.items():
-                if books and b not in books:
+                if (books and b not in books) or b in exclude:
                     continue
                 d = _dec(price)
                 f = fair_over(tw, skip=b)
