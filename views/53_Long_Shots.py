@@ -5,6 +5,8 @@ Logic and the tail-honesty table: long_shots.py. NBA, (Nov 12) NFL and (Nov 14) 
 """
 from datetime import datetime
 
+import json
+
 import pandas as pd
 import pytz
 import streamlit as st
@@ -149,8 +151,8 @@ def _look_back():
         st.caption("Box scores aren't final yet for this pick.")
     C.hit_miss_breakdown(rows, "Hit", "Honest chance", key="ls_past_hm", title="Rungs that hit and missed")
     show = C.show_filter(rows, "Hit", key="ls_past_show")      # Nov 19: all / only the hits / only the misses
-    cols = ["Player", "Bet", "Hit", "Actual", "Honest chance", "Fair price", "Price", "EV per $1", "Projection",
-            "Main line", "Game"]
+    cols = ["Game", "Player", "Bet", "Hit", "Actual", "Honest chance", "Fair price", "Price", "EV per $1",
+            "Projection", "Main line"]                          # Nov 29 (owner): the game on the left
     if not any(r["Price"] for r in show):
         cols = [c for c in cols if c not in ("Price", "EV per $1")]
     st.dataframe(pd.DataFrame([{**_lead(r), **{c: r[c] for c in cols}} for r in show]), hide_index=True, width="stretch",
@@ -213,6 +215,23 @@ def _ticket_history(sport_key, d):
     return _LT.history(sport_key, datetime.strptime(d, "%Y-%m-%d").date(), days=60)
 
 
+def _started(r) -> bool:
+    """Has this row's game started? From its start time ("4:25 PM", ET, today's slate)."""
+    try:
+        t = datetime.strptime(str(r.get("time") or "").strip(), "%I:%M %p")
+    except ValueError:
+        return False
+    now = datetime.now(eastern)
+    return now >= now.replace(hour=t.hour, minute=t.minute, second=0, microsecond=0)
+
+
+@st.cache_data(ttl=300, show_spinner=False, max_entries=8)
+def _graded_legs(sport_key, day, legs_json):
+    """The ticket's legs with "Hit" / "Actual" from the final box scores (pending legs stay open), five minutes."""
+    import long_shots_scan as _LS2
+    return _LS2.grade_saved([json.loads(x) for x in legs_json], sport_key, day)
+
+
 def _ticket_section():
     import longshot_ticket as _LT
     if SPORT not in _LT.SPORTS:
@@ -229,6 +248,12 @@ def _ticket_section():
                 "where the model and the book agree on the player's normal night.")
         return
     legs = t.get("legs") or []
+    # Nov 29 (owner: the 1 PM legs still showing at 4:25 with no result): each leg's result as its game finishes
+    if fixed and any(_started(l) for l in legs) and not t.get("result"):
+        try:
+            legs = _graded_legs(SPORT, date_str, tuple(json.dumps(l, sort_keys=True, default=str) for l in legs))
+        except Exception:                                       # noqa: BLE001
+            pass
     outs = _LT.absences(SPORT, legs)
     now_out = {r.get("Player") for r in legs} - {r.get("Player") for r in (_saved or {}).get("rows") or []}
     for col, leg in zip(st.columns(len(legs)), legs):
@@ -243,7 +268,10 @@ def _ticket_section():
             if leg.get("Player") in now_out:
                 st.warning("Ruled out since the ticket was set — the leg is void at most books.")
             if leg.get("Hit"):
-                st.caption(f"Result: {leg['Hit']} ({leg.get('Actual')})")
+                st.caption(f"Result: {leg['Hit']} ({leg.get('Actual'):g})" if isinstance(leg.get("Actual"), (int, float))
+                           else f"Result: {leg['Hit']}")
+            elif _started(leg):
+                st.caption("🔒 Under way — result when it's final")
     m1, m2, m3 = st.columns(3)
     m1.metric("Ticket pays", f"{t['american']:+,d}")
     m2.metric("Model's chance", _LT.one_in(t["model_p"]))
@@ -259,6 +287,27 @@ def _ticket_section():
                  "a ticket like this loses: small stakes.")
     with st.expander("📋 Copy for Discord"):
         st.code(_LT.discord_post(t, SPORT, outs), language=None)
+    # Nov 29 (owner: "as games complete, the long shot ticket should update to reflect selections from games not yet
+    # started"): the record keeps the day's first ticket; once some of its games have started, a fresh ticket from the
+    # games still to play, built the same way from the latest scan
+    if fixed and any(_started(l) for l in legs):
+        later = [r for r in (_saved or {}).get("rows") or [] if not _started(r)]
+        t2 = _LT.build(later)
+        st.markdown("#### 🎟️ Still to play — a ticket from the games that haven't started")
+        if not t2:
+            n_games = len({r.get("game") for r in later if r.get("game")})
+            st.caption(f"Not enough games left: a ticket needs {_LT.MIN_LEGS} games with a value long shot in a "
+                       f"tested market, and {n_games} game{'s' if n_games != 1 else ''} still to play "
+                       f"{'has' if n_games == 1 else 'have'} any long shot at all.")
+        else:
+            for col, leg in zip(st.columns(len(t2["legs"])), t2["legs"]):
+                with col.container(border=True):
+                    st.markdown(f"**{leg.get('pick')}**")
+                    st.metric("Price", f"{float(leg['Price']):+.0f}", label_visibility="collapsed")
+                    st.caption(f"Model {leg['Honest chance']:.0%} · book {leg['Book says']:.0%}  \n{leg.get('game')}"
+                               + (f" · {leg.get('time')}" if leg.get("time") else ""))
+            st.caption(f"Pays {t2['american']:+,d} · model {_LT.one_in(t2['model_p'])} · price {_LT.one_in(t2['book_p'])}. "
+                       "From the latest scan; the record above stays the day's first ticket.")
     hist = [h for h in _ticket_history(SPORT, date_str) if h.get("day") != date_str]
     rec = _LT.record(hist)
     if rec["n"]:
@@ -300,8 +349,11 @@ if _cards:
     with st.expander(f"All {len(_all)} value long shots from today's scan"
                      + (f" ({_saved.get('games', 0)} games)" if _saved.get("games") else "")):
         import card_links as _CL                                # Nov 25: a row opens the player card
-        _CL.table(pd.DataFrame([{**_lead(r), **r} for r in _all]), key=f"ls_all_{SPORT}",
-                  items=_LSS.sorted_rows(_saved),
+        _items_all = _LSS.sorted_rows(_saved)
+        _grade = LU.coach_grader(date_str)                      # Nov 29 (owner): My Coach's call on each one
+        _CL.table(pd.DataFrame([{**_lead(r), **({"Coach": _grade(it)} if _grade else {}), **r}
+                                for r, it in zip(_all, _items_all)]), key=f"ls_all_{SPORT}",
+                  items=_items_all,
                   open_fn=_CL.open_player_named(SPORT), hide_index=True, width="stretch",
                   caption="Tap a row to open the player's card — his alt lines are on it too.", column_config={
             "Price": st.column_config.NumberColumn(format="%+d"),
@@ -393,9 +445,21 @@ only = st.multiselect("Markets", mkts, default=[m for m in mkts if m in BEST] or
 rows = [r for r in rows if r["Market"] in only] if only else rows
 value = [r for r in rows if r["EV per $1"] > 0]
 show = value or rows[:15]
-df = pd.DataFrame([{**_lead(r), **{k: r[k] for k in ("Player", "Bet", "Price", "Book says", "Honest chance", "Model raw", "Edge",
-                                       "EV per $1", "Projection", "Main line", "Flags")}} for r in show])
-sel = LU.selectable(df, "ls_sel", hide_index=True, width="stretch", column_config={
+# Nov 29 (owner): the game on the left like the other tables, My Coach's call on each rung, and a row opens the
+# player card (ticking used to log it) -- logging is the box below the table
+_grade = LU.coach_grader(date_str)
+_t = ""
+try:
+    _kd = sports.game_dt(g.get("game_date"))
+    _t = C.kickoff_label(_kd) if _kd else ""
+except Exception:                                               # noqa: BLE001
+    _t = ""
+df = pd.DataFrame([{**_lead(r), **({"Coach": _grade(r)} if _grade else {}), "Time": _t, "Game": g["label"],
+                    **{k: r[k] for k in ("Player", "Bet", "Price", "Book says", "Honest chance", "Model raw", "Edge",
+                                         "EV per $1", "Projection", "Main line", "Flags")}} for r in show])
+import card_links as _CLd
+_CLd.table(df, f"ls_dig_{SPORT}", show, _CLd.open_player_named(SPORT), hide_index=True, width="stretch",
+           caption="Tap a row to open the player's card.", column_config={
     "Price": st.column_config.NumberColumn(format="%+d"),
     "Book says": st.column_config.NumberColumn(format="percent"),
     "Honest chance": st.column_config.NumberColumn(format="percent"),
@@ -403,7 +467,12 @@ sel = LU.selectable(df, "ls_sel", hide_index=True, width="stretch", column_confi
     "Edge": st.column_config.NumberColumn(format="percent"),
     "EV per $1": st.column_config.NumberColumn(format="%+.2f"),
     "Projection": st.column_config.NumberColumn(format="%.1f")})
-LU.panel(LU.picked(show, sel), "ls_log", date_str, tag="long-shot")
+if C.is_owner():
+    with st.expander("📝 Log long shots from this game", expanded=False):
+        _lab = [f"{r['Player']} {r['Bet']} {float(r['Price']):+.0f}" for r in show]
+        _sel = st.multiselect("Long shots to log", list(range(len(show))), format_func=lambda i: _lab[i],
+                              key=f"ls_log_pick_{g['label']}", placeholder="Choose the ones you placed")
+        LU.panel([show[i] for i in _sel], "ls_log", date_str, tag="long-shot")
 st.caption(C.money_md(
     "**Honest chance** = the model's chance of the rung, corrected by how its long-shot chances have actually landed "
     "(walk-forward test per market: it overstates the middle rungs and understates the longest ones). "

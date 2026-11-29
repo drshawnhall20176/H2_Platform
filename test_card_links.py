@@ -65,5 +65,45 @@ def test_long_shot_marks_and_strip(monkeypatch):
                                                                    "tested": True}])
     at = AppTest.from_function(app, default_timeout=30)
     at.run()
-    md = " ".join(m.value for m in at.markdown)
-    assert "10+ Assists" in md and "+650" in md and "honest 17%" in md and "tested" in md
+    md = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "Long shots tonight" in md and "tested" in md and not at.exception
+    # Nov 29: the long shots are tappable chips (pills) with the bet, price and honest chance
+    assert any("10+ Assists +650 · honest 17%" in str(o) for o in at.button_group[0].options)
+
+
+def test_tapping_a_long_shot_switches_his_prop():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import streamlit as st
+        import player_card as PC
+        st.session_state.setdefault("_pc_props_ctx", {"cam spencer": {
+            "key": "pv_mk_cam_spencer", "labels": {"Assists": "Assists · Over 5.5", "Points": "Points · Over 12.5"}}})
+        PC.long_shot_strip({"Player": "Cam Spencer"}, "NBA", rows=[
+            {"Bet": "10+ Assists", "Market": "Assists", "Price": 650, "Honest chance": 0.17, "tested": True}])
+    at = AppTest.from_function(app, default_timeout=30)
+    at.run()
+    at.button_group[0].set_value(0).run()
+    assert at.session_state["pv_mk_cam_spencer"] == "Assists · Over 5.5" and not at.exception
+
+
+def test_coach_for_card_builds_the_item():
+    import today_visual as TV
+    seen = []
+    g = lambda it: seen.append(it) or "B · 🟢 Small bet"            # noqa: E731
+    c = {"kind": "Prop", "sport": "NBA", "player": "A", "market": "Points", "side": "Over", "line": 20.5,
+         "price": "+115", "chance": 0.55, "pick": "A Points Over 20.5"}
+    assert TV.coach_for_card(c, g) == "B · 🟢 Small bet" and seen[0]["price"] == 115.0
+    assert TV.coach_for_card(dict(c, price="—"), g) == "" and TV.coach_for_card(c, None) == ""
+    assert "Coach" in TV.pick_card_html(dict(c, _coach="B · 🟢 Small bet"))
+
+
+def test_game_line_rows_become_coach_items():
+    import college_lines as CLB
+    import game_previews as GP
+    it = CLB.coach_item({"League": "NBA", "Market": "Spread", "Pick": "Knicks -3.5", "Price": -110, "Chance": 0.56,
+                         "Bet?": GP.BET_YES, "Use": "🎯", "_kick": "2026-11-29T23:00:00Z"})
+    assert it["_rec"] and it["bet_market"] == "Spread" and it["best_tested"] and it["best_chance"] == 0.56
+    import coach as CO
+    chk = CO.ticket_check([it], "Singles", 1.0, 0.0, None, [], "2026-11-29")
+    assert chk["grade"] and chk["legs"][0]["verdict"]

@@ -334,8 +334,20 @@ _shown = sorted(checked if only_checked else legs,
 rows = [_fmt(x) for x in _shown]                                # earliest game first, then the strongest pick
 if rows:
     df = pd.DataFrame(rows)
+    try:                                                        # Nov 29 (owner): My Coach's call on each line
+        import log_ui as _LUk
+        _cgk = _LUk.coach_grader(date_str)
+        if _cgk:
+            df.insert(min(2, len(df.columns)), "Coach", [_cgk({
+                "sport": x.get("sport"), "kind": "Prop", "player": x.get("player"), "market": x.get("market"),
+                "side": {"More": "Over", "Less": "Under"}.get(x.get("side"), x.get("side")), "line": x.get("app_line"),
+                "price": x.get("price"), "chance": x.get("chance"),
+                "pick": f"{x.get('player')} {x.get('market')} {x.get('side')} {x.get('app_line')}"}) for x in _shown])
+    except Exception:                                           # noqa: BLE001
+        pass
     if not _all_cols:
-        df = df[[c for c in ("Time", "Sport", "Player", "Pick", "Chance", "vs break-even", "Check") if c in df.columns]]
+        df = df[[c for c in ("Time", "Sport", "Coach", "Player", "Pick", "Chance", "vs break-even", "Check")
+                 if c in df.columns]]
     if len(CHOSEN) == 1 and "Sport" in df.columns:
         df = df.drop(columns=["Sport"])
     import card_links as _CL                                    # Nov 25 (owner): a row opens the player card

@@ -121,6 +121,33 @@ def picked(items: Sequence[Dict], rows: Sequence[int]) -> List[Dict]:
 TRACK_PRICE = -110
 
 
+def coach_grader(day: str):
+    """Nov 29 (owner: "a coach grade column so we can see if the choice is worth digging into"): a function giving
+    My Coach's call on one pick as a single -- "B · 🟢 Small bet" -- or "—". Your Bet Log is read once. Owner build
+    only (None on the public build, which has no Bet Log)."""
+    import components as C
+    if not C.is_owner():
+        return None
+    try:
+        import betlog as B
+        import coach as CO
+        bets = B.list_bets()
+    except Exception:                                           # noqa: BLE001
+        return None
+
+    def grade(item) -> str:
+        if not item or item.get("price") is None:
+            return "—"
+        try:
+            chk = CO.ticket_check([item], "Singles", 1.0, 0.0, None, bets, day, tag_records_for=_tag_records)
+            leg = (chk.get("legs") or [{}])[0]
+            sig = leg.get("signal") or leg.get("verdict") or ""
+            return f"{chk.get('grade') or '—'} · {sig}".strip(" ·")
+        except Exception:                                       # noqa: BLE001
+            return "—"
+    return grade
+
+
 def show_check(chk: Dict, key: str) -> bool:
     """My Coach's grade for a ticket (coach.ticket_check), drawn the same way in every log box on the site. Returns True
     while a red flag hasn't been acknowledged (the log button stays off until it is)."""

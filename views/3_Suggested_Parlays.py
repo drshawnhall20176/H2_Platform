@@ -327,6 +327,24 @@ def _grade_badge(grade) -> str:
            f"font-weight:700;font-size:0.85em;'>{grade['letter']}</span>")
 
 
+# Nov 29 (owner: My Coach's grade on every table): the coach's call on each pick as a single (owner build)
+try:
+    import log_ui as _LUg
+    import player_card as _PCg
+    _cg_fn = _LUg.coach_grader(date_str)
+except Exception:                                               # noqa: BLE001
+    _cg_fn = None
+
+
+def _coach_of(p):
+    if not _cg_fn:
+        return ""
+    try:
+        return _cg_fn(_PCg.log_item(p, _active.key))
+    except Exception:                                           # noqa: BLE001
+        return ""
+
+
 for parlay in parlays:
     icon = TIER_ICON.get(parlay["tier"], "🎫")
     legs = parlay["legs"]
@@ -414,6 +432,17 @@ for parlay in parlays:
         # the question this page actually answers, not Graded Picks' own letter-grade framing.
         grading.rank_flat_plays(parlay["legs"], key="ModelProb")
 
+        try:                                                    # Nov 29 (owner): My Coach's grade on the ticket
+            if _cg_fn:
+                import betlog as _Bp
+                import coach as _COp
+                _its = [it for it in (_PCg.log_item(l, _active.key) for l in parlay["legs"]) if it]
+                if _its:
+                    _ck = _COp.ticket_check(_its, "Parlay", 0.0, 10.0, None, _Bp.list_bets(), date_str,
+                                            tag_records_for=_LUg._tag_records)
+                    st.markdown(f"🧑‍🏫 **Coach: {_ck.get('grade') or '—'}** — {_ck.get('headline') or ''}")
+        except Exception:                                       # noqa: BLE001
+            pass
         for leg in parlay["legs"]:
             grade_html = _grade_badge(leg["_grade"])
             leg_fair_str = (f"📊 {leg['RealPrice']:+.0f}" if leg.get("PriceSource") == "book"
@@ -430,7 +459,8 @@ for parlay in parlays:
                 _blowout_str = " ⚠️" if _risk == "⚠️ Blowout risk" else ""
             st.markdown(
                 f"{rank_prefix}{grade_html} {lineup_icon}**{leg['Player']}** ({leg['Team']}{_trend_str}{_blowout_str}) — {leg['Market']} "
-                f"{leg['Side']} {leg['Line']:g} · Fair odds {leg_fair_str}",
+                f"{leg['Side']} {leg['Line']:g} · Fair odds {leg_fair_str}"
+                + (f" · 🧑‍🏫 Coach **{_coach_of(leg)}**" if _coach_of(leg) not in ("", "—") else ""),
                 unsafe_allow_html=True,
             )
             # The opposing starter's real name/ERA, straight from the same play dict, added

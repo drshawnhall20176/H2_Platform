@@ -231,6 +231,10 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "above that. The model's own chance shows beside it but plays no part in the edge.",
            "Bet the edges at your book while the price is still there, in small, equal stakes; they pay off over many "
            "bets, not each one."),
+    "67": ("Ask how a kind of read has done: a market, a side, a chance range, a player.",
+           "Hit is how often the reads in your slice won; The model said is the chance it gave them; Return is what "
+           "each dollar made at the prices they carried.",
+           "Trust slices with hundreds of reads. A small slice you found by trying many filters will often not repeat."),
     "65": ("Every rule's stage, forward record and distance to its next gate.",
            "Stages run 📝 Paper, 🧪 Live test, ✅ Proven; ⏸ Paused and ⛔ Retired rules are off. A rule moves up only "
            "when its forward record clears the gate.",

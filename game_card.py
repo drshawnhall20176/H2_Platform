@@ -596,6 +596,10 @@ def render_extras(g: Dict, w: Dict, day: str, key: str, soft_spots: bool = True)
         _injuries(w.get("sport") or lg, g.get("away") or "", g.get("home") or "", day, key)
     except Exception:                                           # noqa: BLE001
         pass
+    try:                                                        # Nov 29 (owner): tonight's officials and their lean
+        _officials(w.get("sport") or lg, g.get("away") or "", g.get("home") or "", day)
+    except Exception:                                           # noqa: BLE001
+        pass
     try:                                                        # Nov 26 (owner): the day's news on the game card
         import news as NW
         NW.render_game(w.get("sport") or lg, g.get("away") or "", g.get("home") or "", day)
@@ -708,6 +712,44 @@ def _ls(sport: str, name: str) -> str:
         return TV.ls_mark(sport, name)
     except Exception:                                           # noqa: BLE001
         return ""
+
+
+def _officials(sport: str, away: str, home: str, day: str) -> None:
+    """Nov 29 (owner): tonight's crew (posted the morning of the game) and how their games have run this season
+    against the league -- total points and fouls / penalties (refs.py, rebuilt nightly)."""
+    import streamlit as st
+    import refs as RF
+    if sport not in RF.CONFIG:
+        return
+
+    @st.cache_data(ttl=3600, show_spinner=False, max_entries=64)
+    def _crew(sp, a, h, d):
+        return RF.crew(sp, a, h, d)
+
+    @st.cache_data(ttl=3600, show_spinner=False, max_entries=4)
+    def _tab(sp):
+        return RF.load(sp)
+
+    names = _crew(sport, away, home, day)
+    if not names:
+        return
+    tab = _tab(sport)
+    ln = RF.lean(tab, names)
+    what = RF.CONFIG[sport]["what"]
+    bits = []
+    for r in ln["rows"]:
+        if r.get("d_total") is None:
+            bits.append(f"{r['name']} ({r.get('n', 0)} games — too few to read)")
+        else:
+            bits.append(f"{r['name']} ({r['d_total']:+.1f} pts" + (f", {r['d_stat']:+.1f} {what}" if r.get("d_stat")
+                        is not None else "") + f" · {r['n']} games)")
+    head = "**Officials:** " + " · ".join(bits)
+    if ln["d_total"] is not None:
+        head += (f"  \nCrew lean vs the league: **{ln['d_total']:+.1f} points**"
+                 + (f", {ln['d_stat']:+.1f} {what}" if ln["d_stat"] is not None else "") + " a game")
+    st.markdown(head)
+    st.caption("How each official's games have run this season against the league average — context for a total, "
+               "worth a few points at most.")
 
 
 def _injuries(sport: str, away: str, home: str, day: str, key: str = "gc") -> None:

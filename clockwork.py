@@ -41,7 +41,9 @@ WORKFLOWS = ("warm-slates", "settle-results", "capture-closing-lines", "capture-
              # Nov 29 (audit plan 10): every page opened each morning; a failure shows on Data Health
              "site-audit",
              # Nov 29 (owner): the live edges recorded whether or not anyone watches the Live page
-             "live-capture")
+             "live-capture",
+             # Nov 29: officials' tendencies (refs.py), each morning
+             "refs")
 # Inputs for a dispatch, where the defaults would change what the run does. A run started by clockwork (GitHub's
 # token) doesn't set off the workflow_run chain the scheduled one would, so morning-brief is dispatched on its own
 # crons -- as "auto" (whatever note is due, never resent), which also runs the morning review when it's due.
