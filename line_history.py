@@ -145,6 +145,7 @@ CREATE INDEX IF NOT EXISTS line_snapshots_sport_captured ON line_snapshots (spor
 # tools/db_index.py (db-index.yml) -- never here, where every process would wait on the 386 MB table's lock.
 
 
+SERIES_TIMEOUT = "8s"
 _PG_READY = False                            # the table is created once per process, not once per query
 
 
@@ -202,9 +203,18 @@ def _pg_series(sport, player, market, side=None, book=None) -> List[Dict]:
         q += " AND book=%s"
         params.append(book)
     q += " ORDER BY id ASC"
-    with _pg_conn() as con, con.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute(q, params)
-        return [dict(r) for r in cur.fetchall()]
+    # Nov 29 (owner: the site slowed while the player index was built): one player's history is capped at
+    # SERIES_TIMEOUT -- with the index it takes milliseconds; without it, a full scan of 1.8M rows took 30-100 s and
+    # every card opened started another. A card that hits the cap shows no line history instead of stalling the site.
+    try:
+        with _pg_conn() as con, con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(f"SET LOCAL statement_timeout = '{SERIES_TIMEOUT}'")
+            cur.execute(q, params)
+            return [dict(r) for r in cur.fetchall()]
+    except Exception as exc:                                    # noqa: BLE001
+        if "statement timeout" in str(exc) or "canceling statement" in str(exc):
+            return []
+        raise
 
 
 def _pg_index(sport, since=None) -> List[Dict]:
