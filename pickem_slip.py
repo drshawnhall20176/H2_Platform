@@ -360,8 +360,10 @@ def summarize(graded: Sequence[Dict]) -> Dict:
     cleared = [r for r in graded if r.get("basis") == "books" and not r.get("far")
                and float(r["chance"]) >= max(float(r.get("needed") or 0), 0.5)]
     a = agg(list(graded))
+    # Nov 29: each entry-grade line kept compactly ([1/0 hit, break-even chance]) so the Rule scoreboard can score it
+    picks = [[1 if r["hit"] else 0, round(float(r["needed"]), 4)] for r in cleared if r.get("needed")]
     return {"n": a[0], "hits": a[1], "avg_chance": a[2], "by_basis": {k: agg(v) for k, v in by.items()},
-            "cleared": agg(cleared)}
+            "cleared": agg(cleared), "picks": picks}
 
 
 def grade_day(day: str, apps: Optional[Sequence[str]] = None, fetch: Callable = None, get: Callable = None,
