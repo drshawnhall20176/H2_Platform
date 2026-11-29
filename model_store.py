@@ -739,21 +739,41 @@ def retire_blend(blend_id: int, db_path: Optional[str] = None) -> bool:
 
 
 # --------------------------------------------------------------------------- owner settings (Nov 3)
+# Nov 29 (audit, plan 2): a page reads the same few settings many times (the coach's limits once per Test-list row,
+# each long-shot ticket, each ledger day), and from Streamlit Cloud every read is a round trip to the database. The raw
+# JSON is kept SETTING_TTL seconds per process (parsed fresh on every read, so no caller can change another's copy);
+# a save in this process replaces it at once, other processes' saves show within SETTING_TTL.
+SETTING_TTL = 30.0
+_SETTING_MEMO: Dict[str, tuple] = {}
+_SETTING_MEMO_MAX = 400
+
+
 def get_setting(key: str, default=None, db_path: Optional[str] = None):
     """A saved JSON value (e.g. the Progression Plan's bankroll settings), or `default`."""
     if db_path is None and not available():
         return default
+    memo = db_path is None and _pg()
+    if memo:
+        hit = _SETTING_MEMO.get(key)
+        if hit and time.time() - hit[0] < SETTING_TTL:
+            return default if hit[1] is None else json.loads(hit[1])
     try:
         with _conn(db_path) as (con, ph):
             cur = con.cursor()
             cur.execute(f"SELECT value FROM app_settings WHERE key={ph}", [key])
             row = cur.fetchone()
-        return default if not row else json.loads(row[0])
+        raw = None if not row else row[0]
+        if memo:
+            if len(_SETTING_MEMO) >= _SETTING_MEMO_MAX:
+                _SETTING_MEMO.pop(next(iter(_SETTING_MEMO)))
+            _SETTING_MEMO[key] = (time.time(), raw)
+        return default if raw is None else json.loads(raw)
     except Exception:                                           # noqa: BLE001
         return default
 
 
 def save_setting(key: str, value, db_path: Optional[str] = None) -> bool:
+    _SETTING_MEMO.pop(key, None)
     if _test_run(db_path):
         return False
     try:
