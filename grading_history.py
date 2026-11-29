@@ -192,6 +192,35 @@ ALTER TABLE graded_plays ADD COLUMN IF NOT EXISTS team_margin REAL;
 """
 
 
+_PG_INDEX = "CREATE INDEX IF NOT EXISTS graded_plays_sport_market_date ON graded_plays (sport, market, slate_date)"
+_PG_READY = {"done": False}
+
+
+def _pg_ensure_schema(con) -> None:
+    """Nov 29 (audit: the weekly calibration refresh died on a statement timeout): the schema used to run on EVERY
+    connection, and ALTER TABLE takes the table's strongest lock even when the column exists -- so each call queued
+    behind any long read of graded_plays (the same trap betlog fixed Nov 28). Now: once per process, and only the
+    pieces that are missing. Plus an index on what every read filters by (sport, market, date)."""
+    if _PG_READY["done"]:
+        return
+    with con.cursor() as cur:
+        cur.execute("SELECT column_name FROM information_schema.columns WHERE table_name='graded_plays'")
+        have = {r[0] for r in cur.fetchall()}
+        if not have:
+            cur.execute(_PG_SCHEMA)
+        else:
+            for col, typ in (("rank", "INTEGER"), ("of_total", "INTEGER"), ("game_margin", "REAL"),
+                             ("team_margin", "REAL")):
+                if col not in have:
+                    cur.execute(f"ALTER TABLE graded_plays ADD COLUMN IF NOT EXISTS {col} {typ}")
+        cur.execute("SELECT 1 FROM pg_indexes WHERE tablename='graded_plays' AND indexname=%s",
+                    ("graded_plays_sport_market_date",))
+        if not cur.fetchone():
+            cur.execute(_PG_INDEX)
+    con.commit()
+    _PG_READY["done"] = True
+
+
 @contextmanager
 def _pg_conn():
     import psycopg2                          # imported lazily so offline paths never need it
@@ -199,9 +228,7 @@ def _pg_conn():
     kwargs = {} if "sslmode" in dsn else {"sslmode": "require"}   # Supabase requires SSL
     con = psycopg2.connect(dsn, **kwargs)
     try:
-        with con.cursor() as cur:
-            cur.execute(_PG_SCHEMA)
-        con.commit()
+        _pg_ensure_schema(con)
         yield con
         con.commit()
     finally:
@@ -256,6 +283,7 @@ def _pg_fetch(sport, market, since_date) -> List[Dict]:
         params.append(since_date)
     q += " ORDER BY slate_date ASC, id ASC"
     with _pg_conn() as con, con.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute("SET LOCAL statement_timeout = '300s'")   # Nov 29: a whole sport's history is a big read
         cur.execute(q, params)
         return [dict(r) for r in cur.fetchall()]
 
