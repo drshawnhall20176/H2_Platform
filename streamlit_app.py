@@ -404,6 +404,7 @@ def run():
         "41": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL", "UFC"),                    # Postgame Review -- kickoff snapshots graded vs box scores
         "62": ("NBA", "NFL", "NCAAF", "NCAAMB"),          # Soft Spots: league ranks (NBA Nov 25; the rest Nov 26)
         "63": ("NBA", "NFL", "NHL", "NCAAF"),             # Alt Lines (Nov 25): the long-shot scan's archived alternates
+        "66": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"),   # Price Edge (Nov 29): the props sports
         "38": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL"),  # Position Matchups -- depth chart vs the opposing
                                                           # defense by position + team head-to-head.
     }
@@ -508,6 +509,7 @@ def run():
         "65": ("Rule scoreboard", "📈", "rule_scoreboard"),   # Nov 26: the Rulebook's records and trends (Office)          # Nov 26: the owner's 🃏 / 💰 / 🧪 close-gap list (Office)  # PrizePicks / Underdog / Pick6 lines, books-checked (Nov 18)
         "62": ("Soft Spots", "🎯", "soft_spots"),        # tonight's softest defense-vs-position spots, NBA (Nov 25)
         "63": ("Alt Lines", "📐", "alt_lines"),          # alternate rungs' hit rates vs break-even (Nov 25)
+        "66": ("Price Edge", "💲", "price_edge"),        # every price that beats the market's fair price (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
         "56": ("Model Record", "📊", "model_record"),    # the model's graded record, no Bet Log: the public proof page (Nov 16)
@@ -538,7 +540,7 @@ def run():
     SECTION_OF = {}
     for k in ("0", "28", "57", "59"):
         SECTION_OF[k] = "🏠 START HERE"
-    for k in ("1", "2", "3", "4", "61", "37", "23", "24", "39", "50", "53"):
+    for k in ("1", "2", "3", "4", "61", "37", "23", "24", "39", "50", "53", "66"):
         SECTION_OF[k] = "🎯 RECOMMENDATIONS"
     for k in ("5", "6", "54"):
         SECTION_OF[k] = "🛰️ LIVE SIGNALS"

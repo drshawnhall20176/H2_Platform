@@ -443,6 +443,14 @@ def run(morning: str, fetch: Callable = PG._http, db_path: Optional[str] = None,
                       f"entry-grade lines {_s['cleared'][1]}/{_s['cleared'][0]}")
         except Exception as exc:                                    # noqa: BLE001
             print(f"[PICKEM] grading failed: {type(exc).__name__}: {exc}")
+        # Nov 29 (owner): grade the Price Edge board's rows from the last two days
+        try:
+            import ev_board as EVB
+            from datetime import date as _d2, timedelta as _td2
+            _days = [(_d2.fromisoformat(morning) - _td2(days=i)).isoformat() for i in (1, 2)]
+            print(f"[PRICE EDGE] graded {EVB.grade_days(_days, fetch=fetch)} rows from {', '.join(_days)}")
+        except Exception as exc:                                    # noqa: BLE001
+            print(f"[PRICE EDGE] grading failed: {type(exc).__name__}: {exc}")
     # Nov 12: tennis -- refit how far the Tennis Lab's chances are pulled toward 50% (tennis_calibration.py) and apply
     # it when it holds up on held-out days; saved as a TENNIS report so the morning brief lists it with the rest
     try:

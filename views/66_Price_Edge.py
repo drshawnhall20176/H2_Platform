@@ -1,0 +1,133 @@
+"""
+66_Price_Edge.py -- every book price that beats the market's own fair price (Nov 29, owner: "build 1-3 and 6").
+
+The +EV board: each sportsbook's (and exchange's) price on a player prop against the no-vig chance of the OTHER books
+at the same line, sharper prices weighted up (ev_board.py). The model plays no part in the number; its own chance shows
+beside it. Every row shown is kept at its first sighting and graded the next morning, so the board has its own record.
+Reads the same cached props feed the Pick'em board uses -- no new Odds API spend.
+"""
+from datetime import datetime, timedelta
+
+import pandas as pd
+import pytz
+import streamlit as st
+
+import best_bets_data as BBD
+import components as C
+import ev_board as EV
+import sports
+
+ET = pytz.timezone("US/Eastern")
+_active = sports.active()
+C.page_header("💲", "Price Edge", "Every book price that beats the market's own fair price — the bets that pay more "
+                                 "than they should, whatever the model thinks")
+SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")
+if not sports.require_sport(list(SPORTS), "Price Edge"):
+    st.stop()
+SK = _active.key
+api = BBD.get_odds_api_key()
+if not api:
+    st.info("No odds key on this build, so there are no prices to compare.")
+    st.stop()
+date_str = datetime.now(ET).strftime("%Y-%m-%d")
+
+c1, c2, c3 = st.columns([1, 1, 1])
+min_ev = c1.select_slider("Smallest edge", options=[0.01, 0.02, 0.03, 0.05, 0.08], value=0.02,
+                          format_func=lambda v: f"{v:.0%} per $1", key="pe_min_ev")
+mine_only = c2.toggle("Only my sportsbook", value=False, key="pe_mine",
+                      help="Off: the best price at any book. On: only prices at your sportsbook (sidebar).")
+hide_stale = c3.toggle("Hide likely-stale prices", value=True, key="pe_stale",
+                       help=f"An edge of {EV.STALE_EV:.0%}+ usually means one book hasn't moved its line yet — real "
+                            "for a minute, then gone, and often voided. Off shows them, flagged.")
+
+
+def _load():
+    main = BBD.fetch_generic_offers(SK, date_str, api)
+    ids = tuple(sorted({o["event_id"] for o in main if o.get("event_id")}))
+    return BBD.merge_offers(main, BBD.fetch_pickem_extra_offers(SK, date_str, api, ids))   # the exchanges' prices
+
+
+with st.spinner("Comparing every book's prices…"):
+    try:
+        offers = _load()
+    except Exception as e:                                      # noqa: BLE001
+        st.warning(f"The odds feed couldn't be read just now ({type(e).__name__}).")
+        st.stop()
+names = {v: k for k, v in (_active.market_map or {}).items()}
+books = None
+if mine_only:
+    try:
+        import my_books as MB
+        books = [MB.book()]
+    except Exception:                                           # noqa: BLE001
+        books = None
+rows = EV.find(offers, SK, names, min_ev=min_ev, books=books)
+now = datetime.now(pytz.utc)
+
+
+def _started(r):
+    try:
+        return datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")) <= now
+    except (TypeError, ValueError):
+        return False
+
+
+rows = [r for r in rows if not _started(r)]
+try:                                                            # the board's own record: keep what it showed
+    EV.record_new(date_str, rows, now.isoformat())
+except Exception:                                               # noqa: BLE001
+    pass
+if hide_stale:
+    rows = [r for r in rows if not r["stale"]]
+
+# the model's chance beside the market's, where it read the same line
+try:
+    reads = BBD.load_slate_reads(SK, date_str, BBD.O.DEFAULT_BOOK) or {}
+except Exception:                                               # noqa: BLE001
+    reads = {}
+import props_engine as PE
+_by = {}
+for (_pid, mk), rd in reads.items():
+    _by[(PE.norm_name(rd.get("player") or ""), mk)] = rd
+
+
+def _model(r):
+    rd = _by.get((PE.norm_name(r["player"] or ""), r["market_key"]))
+    if not rd or rd.get("line") is None or rd.get("p_final") is None or float(rd["line"]) != float(r["line"]):
+        return None
+    p = float(rd["p_final"])
+    return p if r["side"] == "Over" else 1 - p
+
+
+try:
+    rec = EV.record(EV.load((datetime.now(ET).date() - timedelta(days=30)).isoformat()))
+    _rec = (f"{rec['w']}–{rec['l']}, {rec['units']:+.1f} units ({rec['roi']:+.1%} a bet)" if rec["n"]
+            else "no graded rows yet — the first grades come with tomorrow morning's review")
+except Exception:                                               # noqa: BLE001
+    _rec = "not available"
+st.caption(f"📒 This board's last 30 days, one unit a row at the price it first showed: **{_rec}**")
+
+if not rows:
+    st.info("No price beats the market's fair price by that much right now. Edges come and go as books move — "
+            "check back, or lower the smallest edge.")
+    st.stop()
+
+df = pd.DataFrame([{
+    "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
+    "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
+    "Books": r["n_books"], "Model": _model(r), "Game": r["game"],
+    "Check": "⚠ Price may be stale" if r["stale"] else ""} for r in rows])
+items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in rows]
+import card_links as CL
+CL.table(df, "pe_tbl", items, CL.open_player_named(SK), hide_index=True, width="stretch",
+         caption="Tap a row to open the player card.", column_config={
+             "Price": st.column_config.NumberColumn(format="%+d"),
+             "Fair price": st.column_config.NumberColumn(format="%+d"),
+             "Fair chance": st.column_config.NumberColumn(format="percent"),
+             "Edge per $1": st.column_config.NumberColumn(format="percent"),
+             "Model": st.column_config.NumberColumn(format="percent", help="The model's own chance of the bet, where "
+                                                    "it read the same line. Blank: it didn't.")})
+st.caption(f"Fair chance = the no-vig chance from the other books at the same line (at least {EV.MIN_BOOKS}), the "
+           "exchanges (Novig, ProphetX) counted double and FanDuel 1.5x. Edge = fair chance × the price's payout − 1. "
+           "These are price edges, not predictions: they win by being paid more than the market says the bet is "
+           "worth, over many bets. Lines move fast — check the price before you bet.")
