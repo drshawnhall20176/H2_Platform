@@ -70,9 +70,9 @@ rows = EV.find(offers, SK, names, min_ev=min_ev, books=books,
 now = datetime.now(pytz.utc)
 
 
-def _started(r):
+def _started(r, at=None):
     try:
-        return datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")) <= now
+        return datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")) <= (at or now)
     except (TypeError, ValueError):
         return False
 
@@ -167,13 +167,6 @@ def _coach(r):
                 "pick": f"{r['player']} {r['market']} {r['side']} {r['line']:g}"})
 
 
-df = pd.DataFrame([{
-    **({"Coach": _coach(r)} if _cg else {}), "Time": _kick(r), "Game": r["game"],
-    "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
-    "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
-    "Books": r["n_books"], "Model": _model(r),
-    "Check": "⚠ Price may be stale" if r["stale"] else ""} for r in rows])
-items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in rows]
 import card_links as CL
 _open_card = CL.open_player_named(SK)
 
@@ -190,16 +183,36 @@ def _open_row(it):
     _open_card(it)
 
 
-CL.table(df, "pe_tbl", items, _open_row, hide_index=True, width="stretch",
-         caption="Tap a row to open the player card. The card shows this row's exact bet and grade at the top; its "
-                 "own grade is his main line at your book's price.", column_config={
-             "Price": st.column_config.NumberColumn(format="%+d"),
-             "Fair price": st.column_config.NumberColumn(format="%+d"),
-             "Fair chance": st.column_config.NumberColumn(format="percent"),
-             "Edge per $1": st.column_config.NumberColumn(format="percent"),
-             "Model": st.column_config.NumberColumn(format="percent", help="The model's own chance of this bet at "
-                                                    "this row's line (the same chance My Coach grades). Blank: no "
-                                                    "model read on this player's market.")})
+
+
+@st.fragment(run_every=60)
+def _board():
+    """Nov 30 (owner: started games stayed on the board until a reload): the table checks the clock every minute and
+    drops rows whose game has started, without reloading the page."""
+    live = [r for r in rows if not _started(r, datetime.now(pytz.utc))]
+    if not live:
+        st.info("Every game on this board has started. New edges show up as books post tomorrow's lines.")
+        return
+    df = pd.DataFrame([{
+        **({"Coach": _coach(r)} if _cg else {}), "Time": _kick(r), "Game": r["game"],
+        "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
+        "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
+        "Books": r["n_books"], "Model": _model(r),
+        "Check": "⚠ Price may be stale" if r["stale"] else ""} for r in live])
+    items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in live]
+    CL.table(df, "pe_tbl", items, _open_row, hide_index=True, width="stretch",
+             caption="Tap a row to open the player card. The card shows this row's exact bet and grade at the top; its "
+                     "own grade is his main line at your book's price.", column_config={
+                 "Price": st.column_config.NumberColumn(format="%+d"),
+                 "Fair price": st.column_config.NumberColumn(format="%+d"),
+                 "Fair chance": st.column_config.NumberColumn(format="percent"),
+                 "Edge per $1": st.column_config.NumberColumn(format="percent"),
+                 "Model": st.column_config.NumberColumn(format="percent", help="The model's own chance of this bet at "
+                                                        "this row's line (the same chance My Coach grades). Blank: no "
+                                                        "model read on this player's market.")})
+
+
+_board()
 st.caption(f"Fair chance = the no-vig chance from the other books at the same line (at least {EV.MIN_BOOKS}), the "
            "exchanges (Novig, ProphetX) counted double and FanDuel 1.5x. Edge = fair chance × the price's payout − 1. "
            "These are price edges, not predictions: they win by being paid more than the market says the bet is "

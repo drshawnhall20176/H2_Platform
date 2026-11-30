@@ -30,6 +30,8 @@ USAGE:
         st.rerun()
 """
 
+import time
+
 import streamlit as st
 from typing import Any, Callable
 
@@ -59,8 +61,25 @@ def compute_once(page_key: str, compute_fn: Callable, *args) -> Any:
         result = compute_fn(*args)
         st.session_state[val_key] = result
         st.session_state[sig_key] = sig
+    st.session_state[f"_psc_{page_key}_at"] = time.time()
 
     return st.session_state[val_key]
+
+
+def sweep(since: float, state=None) -> int:
+    """Nov 30 (members' site over its memory limit): each visitor's session kept the finished board of EVERY page they
+    had opened (Hot Hand, Best Bets, Analyst Desk...), so ten open tabs held ten copies of each. After a page runs,
+    drop the boards this run didn't use -- a visitor holds only the page in front of them; going back rebuilds it
+    (its inputs are mostly cached). Returns how many were dropped."""
+    state = st.session_state if state is None else state
+    n = 0
+    for k in [k for k in list(state.keys()) if str(k).startswith("_psc_") and str(k).endswith("_val")]:
+        base = str(k)[:-4]
+        if float(state.get(base + "_at") or 0) < since:
+            for suffix in ("_val", "_sig", "_at"):
+                state.pop(base + suffix, None)
+            n += 1
+    return n
 
 
 def invalidate_page(page_key: str) -> None:

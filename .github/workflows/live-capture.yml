@@ -40,4 +40,5 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+          OWNER_BRIEF_WEBHOOK: ${{ secrets.OWNER_BRIEF_WEBHOOK }}   # private channel for "your pick's line moved"
         run: python -u live_capture.py --loop "${{ inputs.loop || '28' }}"

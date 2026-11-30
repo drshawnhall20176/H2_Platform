@@ -134,6 +134,11 @@ def main(argv=None) -> int:
             print(f"{et:%-I:%M %p} ET  alerts: {AL.run(day)}", flush=True)
         except Exception as exc:                                # noqa: BLE001
             print(f"alerts failed: {type(exc).__name__}: {exc}", flush=True)
+        try:                                                    # Nov 30: the owner's picks whose line moved (counts only)
+            import line_moves as LMV
+            print(f"{et:%-I:%M %p} ET  line moves: {LMV.run(day)}", flush=True)
+        except Exception as exc:                                # noqa: BLE001 -- the type only: the log is public
+            print(f"line moves failed: {type(exc).__name__}", flush=True)
         tick += 1
         if time.time() + EVERY_MIN * 30 > stop:
             break
