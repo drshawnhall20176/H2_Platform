@@ -32,7 +32,12 @@ def main():
         files = [f for f in files if any(k in os.path.basename(f) for k in only.split(","))]
     print(f"start {rss_mb():.0f} MB, {len(files)} pages", flush=True)
     last = rss_mb()
+    trace = os.environ.get("TRACE") == "1"
+    if trace:
+        import tracemalloc
+        tracemalloc.start(1)
     for f in files:
+        snap0 = tracemalloc.take_snapshot() if trace else None
         t = time.time()
         try:
             at = AppTest.from_file(f, default_timeout=240)
@@ -47,9 +52,21 @@ def main():
         now = rss_mb()
         print(f"{os.path.basename(f):40s} {time.time() - t:6.1f}s  +{now - last:7.1f} MB  = {now:7.0f} MB  {ok}", flush=True)
         last = now
+        if trace:
+            snap1 = tracemalloc.take_snapshot()
+            for st_ in snap1.compare_to(snap0, "lineno")[:15]:
+                fr = st_.traceback[0]
+                print(f"      {st_.size_diff / 1e6:8.1f} MB  {os.path.relpath(fr.filename, HERE)[:60]}:{fr.lineno}", flush=True)
     try:
         from streamlit.runtime.caching import cache_data_api, cache_resource_api
-        stats = list(cache_data_api._data_caches.get_stats()) + list(cache_resource_api._resource_caches.get_stats())
+        def _flat(x):
+            x = x.values() if isinstance(x, dict) else x
+            out = []
+            for s in x:
+                out.extend(_flat(s) if isinstance(s, (list, tuple, dict)) else [s])
+            return out
+        stats = [s for s in _flat(cache_data_api._data_caches.get_stats()) + _flat(cache_resource_api._resource_caches.get_stats())
+                 if hasattr(s, "cache_name")]
         tot = {}
         for s in stats:
             tot[s.cache_name] = tot.get(s.cache_name, [0, 0])
