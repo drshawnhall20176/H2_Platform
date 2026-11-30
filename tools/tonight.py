@@ -9,7 +9,7 @@ api = os.environ.get("ODDS_API_KEY")
 def started(k):
     try: return datetime.fromisoformat(str(k).replace("Z", "+00:00")) <= now
     except Exception: return False
-for sp in ("NBA", "NHL", "NFL"):
+for sp in ("NFL",):
     print(f"\n===== {sp} =====", flush=True)
     try:
         main = BBD.fetch_generic_offers(sp, day, api)
