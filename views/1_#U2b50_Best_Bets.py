@@ -628,11 +628,9 @@ if any(p.get("LineSource") == "book" for p in view):
               "its own. **Line:** the probability and grade are computed against this real "
               "number, not a generic placeholder. **Fair:** this is the real captured price a "
               "book is actually offering right now, not the model's own theoretical estimate. "
-              "A plain number with no 📊 in either column means the API key isn't configured, "
-              "or this specific player/market/side had no real coverage, so the platform's own "
-              "placeholder (for Line) or the model's own independent estimate (for Fair) was "
-              "used instead. To enable real lines and prices everywhere, add ODDS_API_KEY to "
-              "your Streamlit secrets — same key Edge Board already requires.")
+              "A plain number with no 📊 in either column means no sportsbook posted that "
+              "player/market/side, so the platform's own placeholder (for Line) or the model's "
+              "own independent estimate (for Fair) is shown instead.")   # Nov 30: no setup text for members
 
 # --- DIAGNOSTIC INSPECTOR --------------------------------------------------
 st.divider()
@@ -645,7 +643,7 @@ C.section_header("🔍", "Inspect Bet Diagnostics")
 # Searchable picker: the box is type-to-search, so just start typing a player's name to jump to
 # them — no scrolling. Plays are already ordered by ModelProb, so the most likely leans are on top.
 selected_idx = st.selectbox(
-    "Select a play to inspect for model hallucinations (type a name to search)",
+    "Select a play to inspect how its number was built (type a name to search)",
     options=range(len(view)),
     format_func=lambda i: (f"{view[i]['ModelProb']:.0%}  ·  {view[i]['Player']}  ·  "
                            f"{view[i]['Market']} {view[i]['Side']} {view[i]['Line']:g}"))
@@ -760,8 +758,8 @@ with st.expander("Diagnostic Inspector", expanded=True):
                                     stat_key.upper(): BM.game_value(g, stat_key) or 0, "Minutes": g.get("min", 0)}
                                    for g in log])
             st.dataframe(log_df, hide_index=True, width="stretch")
-            st.caption("Most recent game first. This is the exact data the bootstrap resampled from — "
-                       "no park factor, weather, or opponent-strength adjustment yet (v1 model).")
+            st.caption("Most recent game first. This is the exact data the bootstrap resampled from, before "
+                       "the matchup and minutes adjustments shown on the player card.")
 
 # --- footer ----------------------------------------------------------------
 st.caption("Conviction shades darker for stronger leans — the same real number driving the "

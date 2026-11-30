@@ -34,7 +34,8 @@ def shortlist(sport: str, plays: List[Dict], records_for: Optional[Callable] = N
     """[{pick, chance, price, game, time, lock, standing, record}] -- at most n, one per player."""
     import todays_best as TB
     clean = [p for p in plays or [] if p.get("Lean") != "Check news" and not p.get("Warnings")]
-    rows = [dict(r) for r in TB.props_rows(sport, clean)]
+    import customer_today as CT                                 # Nov 30: never a pick below its own break-even
+    rows = [dict(r) for r in TB.props_rows(sport, clean) if CT.clears_break_even(r)]
     PR.annotate_props(rows, records_for or PR.tag_records)
     rows = [r for r in rows if r.get("verdict") not in PR.HIDE]
     rows.sort(key=lambda r: (r.get("verdict") != "ok", not r.get("lock"), -(r.get("chance") or 0)))

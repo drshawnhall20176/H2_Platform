@@ -24,6 +24,21 @@ DISCLAIMER = ("Analysis, not betting advice. These are likelihoods, not certaint
               "guarantee future results. 21+ where legal. If gambling stops being fun, call 1-800-GAMBLER.")
 
 
+def clears_break_even(r: Dict) -> bool:
+    """Nov 30 (pro-desk test: Today's and All picks' "strongest reads" were pick'em-only Unders at an earned 50% --
+    the platform's own break-even for a pick'em pick is 54.25%): False when the pick's own earned chance is below what
+    its price (or a pick'em line) needs. A pick with no chance or no break-even to compare stays."""
+    ch = r.get("chance")
+    if ch is None:
+        return True
+    try:
+        import props_money as PMS
+        need = PMS.needed(r.get("price"), bool(r.get("pickem_only")) or r.get("price") is None)
+    except Exception:                                           # noqa: BLE001
+        need = None
+    return need is None or float(ch) >= need
+
+
 def standing(verdict: Optional[str]) -> Optional[str]:
     """The customer's label for a pick type's record; None = not shown (losing)."""
     return WINNING if verdict == "ok" else NEW if verdict in ("new", None) else None
@@ -69,7 +84,8 @@ def prop_picks(rows: List[Dict], include_new: bool = False, sports: Optional[Lis
                records_for: Optional[Callable] = None, parse_time: Optional[Callable] = None,
                top_n: int = TOP_N) -> List[Dict]:
     """Table rows for the day's prop picks: the strongest first within each start time, earliest games first."""
-    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop" and (not sports or r.get("sport") in sports)]
+    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop" and (not sports or r.get("sport") in sports)
+            and clears_break_even(r)]
     PR.annotate_props(rows, records_for or PR.tag_records)
     keep = []
     for r in rows:
@@ -123,7 +139,7 @@ def top_cards(rows: List[Dict], records_for: Optional[Callable] = None, n: int =
     """Nov 16: the day's strongest player picks across every sport, as cards for the top of Home: pick types with a
     winning 30-day record only, locks first, then the highest chance, one per player.
     [{sport, pick, chance, price, game, time, record, lock}]"""
-    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop"]
+    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop" and clears_break_even(r)]
     PR.annotate_props(rows, records_for or PR.tag_records)
     rows = [r for r in rows if standing(r.get("verdict")) == WINNING]
     rows.sort(key=lambda r: (0 if r.get("lock") else 1, -(r.get("chance") or 0)))

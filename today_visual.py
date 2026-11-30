@@ -97,7 +97,14 @@ def sport_cards(sport: str, rows: Sequence[Dict], winners: Sequence[Dict], day: 
     import customer_today as CT
     if sport in CLT.LINE_SPORTS_TODAY:
         lr = (line_rows or (lambda s: CLT.today_rows(s, day, winners)))(sport)
-        return [dict(c, kind="Line") for c in CLT.today_cards(lr, n=CARDS_PER_SPORT)]
+        now = None
+        try:                                                    # Nov 30: today's cards skip games under way
+            from datetime import datetime, timezone
+            if day == _today_et():
+                now = datetime.now(timezone.utc)
+        except Exception:                                       # noqa: BLE001
+            now = None
+        return [dict(c, kind="Line") for c in CLT.today_cards(lr, n=CARDS_PER_SPORT, now=now)]
     out = []
     if sport in CT.PROPS_SPORTS:
         for c in CT.top_cards([r for r in rows or [] if r.get("sport") == sport], records_for=records_for,
@@ -883,6 +890,9 @@ def _search_and_favorites(rows: Sequence[Dict], player_dlg) -> None:
 MOVE_MIN = 1.0
 
 
+FIXED_SPREAD_SPORTS = ("NHL", "MLB")
+
+
 def line_moves(winners: Sequence[Dict], n: int = 8) -> List[Dict]:
     """Today's biggest spread moves (open -> now, 1+ point), biggest first: {"w", "size", "text", "our_way"}."""
     out = []
@@ -896,7 +906,12 @@ def line_moves(winners: Sequence[Dict], n: int = 8) -> List[Dict]:
             continue
         # line = the market's expected home margin, so the home spread is its negative
         text = w.get("spread_move_why") or f"{p.get('home')} {-o:+g} → {-l:+g}"
-        out.append({"w": w, "size": abs(l - o), "text": text,
+        # Nov 30 (pro-desk test: "Utah Mammoth -1.5 → +1.5, moved 3 pts"): a puck line / run line is always 1.5 -- a
+        # change there is the favorite switching sides, not a 3-point move
+        flip = (w.get("sport") in FIXED_SPREAD_SPORTS) and abs(abs(o) - abs(l)) < 0.01 and o * l < 0
+        if (w.get("sport") in FIXED_SPREAD_SPORTS) and not flip:
+            continue
+        out.append({"w": w, "size": 1.0 if flip else abs(l - o), "text": text, "flip": flip,
                     "our_way": None if not w.get("spread_move") else w["spread_move"].startswith("📈")})
     return sorted(out, key=lambda m: -m["size"])[:n]
 
@@ -978,8 +993,9 @@ def _moves_strip(winners: Sequence[Dict], game_dlg, rows) -> None:
                             f'{w.get("sport")} · {w.get("time") or ""}</div><div style="color:{HB.INK};font-weight:800;'
                             f'font-size:13.5px;margin-top:2px;line-height:1.25;">{w.get("game")}</div>'
                             f'<div style="color:{HB.GOLD};font-size:13px;font-weight:700;margin-top:4px;">{m["text"]}'
-                            f'</div><div style="color:{HB.INK_SOFT};font-size:12px;">moved {m["size"]:g} pts'
-                            f'{" · " + arrow if arrow else ""}</div></div>', unsafe_allow_html=True)
+                            f'</div><div style="color:{HB.INK_SOFT};font-size:12px;">'
+                            + ("the favorite switched sides" if m.get("flip") else f'moved {m["size"]:g} pts')
+                            + f'{" · " + arrow if arrow else ""}</div></div>', unsafe_allow_html=True)
                 if st.button("Game card →", key=f"tv_move_{start + j}", width="stretch"):
                     game_dlg(w, props_in_game(rows, w))
 
