@@ -41,6 +41,24 @@ def render(day=None) -> bool:
                         st.caption(C.money_md(ln))
                 else:
                     st.markdown(C.money_md("  \n".join(lines)))
-        return bool(briefs)
+        moved = _moves(MS, day)
+        return bool(briefs) or moved
     except Exception:                                           # noqa: BLE001 -- the brief is a bonus
         return False
+
+
+def _moves(MS, day) -> bool:
+    """Nov 30 (owner): "your pick's line moved" -- today's open bets whose books' line moved a full step."""
+    import streamlit as st
+    import line_moves as LM
+    items = (MS.get_setting(LM.MOVES_KEY.format(day=day)) or {}).get("items") or []
+    if not items:
+        return False
+    against = sum(1 for m in items if not m.get("your_way"))
+    title = f"📈 Your picks' lines moved — {len(items)}" + (f" ({against} against you)" if against else "")
+    with st.expander(title + " (only you see this)", expanded=bool(against)):
+        for m in sorted(items, key=lambda m: (m.get("your_way"), m.get("player") or "")):
+            st.markdown(LM.line(m))
+        st.caption("Checked every few minutes from the saved prices until each game starts. Your way = you beat the "
+                   "close; against you = the market disagrees — worth a look before tip.")
+    return True
