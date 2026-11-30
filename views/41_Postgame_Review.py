@@ -115,19 +115,54 @@ def graded_for(sport: str, dates: list) -> list:
     return [dict(r) for r in _graded_for(sport, tuple(dates or ()))]
 
 
+GRADED_V = 1          # bump when postgame.grade changes, so saved days are graded again
+GRADED_SETTLE_DAYS = 2  # a day's grades are saved only once it is this old and nothing on it is pending
+
+
+def _graded_key(sport: str, d: str) -> str:
+    return f"pg_graded:v{GRADED_V}:{sport}:{d}"
+
+
 @st.cache_data(ttl=600, show_spinner=False, max_entries=16)
 def _graded_for(sport: str, dates: tuple) -> list:
+    """Nov 30 (first visit after a restart: ~22 s live, 8 s on the runner, nearly all ESPN box scores for up to 30
+    past days): a settled day's grades never change, so each is saved once and read back in one query after that.
+    Only the days not saved yet are graded from the box scores."""
+    from datetime import date as _d, timedelta as _td
     dates = list(dates)
+    if not dates:                                               # as before: no days named reads every saved snapshot
+        return [r for _, rows in sorted(_grade_days(sport, None).items()) for r in rows]
+    settle = (_d.today() - _td(days=GRADED_SETTLE_DAYS)).isoformat()
+    try:
+        saved = MS.get_settings([_graded_key(sport, d) for d in dates if d <= settle]) or {}
+    except Exception:                                           # noqa: BLE001
+        saved = {}
+    out_by = {d: saved[_graded_key(sport, d)] for d in dates if isinstance(saved.get(_graded_key(sport, d)), list)}
+    todo = [d for d in dates if d not in out_by]
+    for d, rows in _grade_days(sport, todo).items():
+        out_by[d] = rows
+        if d <= settle and rows and not any(r.get("result") == "pending" for r in rows):
+            try:
+                MS.save_setting(_graded_key(sport, d), rows)
+            except Exception:                                   # noqa: BLE001
+                pass
+    out = []
+    for d in sorted(out_by):
+        out += out_by[d]
+    return out
+
+
+def _grade_days(sport: str, dates: list) -> dict:
+    """{day: graded rows} straight from the snapshots and the box scores (dates=None: every saved snapshot)."""
+    if dates is not None and not dates:
+        return {}
     snaps = MS.load_snapshots(sport, dates)
     by_day = {}
     for s in snaps:
         by_day.setdefault(s["slate_date"], []).append(s)
     wanted = tuple((d, tuple(sorted({(s["team"], s["opp"]) for s in by_day[d]}))) for d in sorted(by_day))
     res = load_results_many(sport, wanted)
-    out = []
-    for d in sorted(by_day):
-        out += PG.grade(by_day[d], res.get(d) or {})
-    return out
+    return {d: PG.grade(by_day[d], res.get(d) or {}) for d in sorted(by_day)}
 
 
 dates = MS.snapshot_dates(SPORT_KEY)

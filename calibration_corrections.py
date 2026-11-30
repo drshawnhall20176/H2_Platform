@@ -141,10 +141,11 @@ _SCHEMA_DONE = {"done": False}
 
 @contextmanager
 def _pg_conn():
-    import psycopg2                          # imported lazily so offline paths never need it
-    dsn = _DATABASE_URL or ""
-    kwargs = {} if "sslmode" in dsn else {"sslmode": "require"}   # Supabase requires SSL
-    con = psycopg2.connect(dsn, **kwargs)
+    """Nov 30 (Data Health's first visit: 16 of its 19 s were a fresh connection per sport and market -- a TLS
+    handshake and a login each): the Bet Log's pooled connection, as analyst_ledger uses."""
+    import betlog as B
+    con = B._pg_checkout()
+    ok = False
     try:
         if not _SCHEMA_DONE["done"]:          # Nov 29: the CREATE TABLE once per process, not on every read
             with con.cursor() as cur:
@@ -153,8 +154,9 @@ def _pg_conn():
             _SCHEMA_DONE["done"] = True
         yield con
         con.commit()
+        ok = True
     finally:
-        con.close()
+        B._pg_checkin(con, ok)
 
 
 def _pg_insert(fields) -> int:
