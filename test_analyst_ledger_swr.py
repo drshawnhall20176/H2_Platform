@@ -39,3 +39,14 @@ def test_write_wins(monkeypatch):
     AL.fetch_calls()
     AL._wrote()
     assert AL.fetch_calls() == [{"n": 2}]
+
+
+def test_calls_version_changes_with_copy(monkeypatch):
+    monkeypatch.setattr(AL, "_fetch_calls", lambda *a: [{"n": 1}])
+    AL._CALLS_MEMO.clear()
+    assert AL.calls_version()[1] is None
+    AL.fetch_calls()
+    v1 = AL.calls_version()
+    assert v1[1] is not None
+    AL._wrote()
+    assert AL.calls_version() != v1
