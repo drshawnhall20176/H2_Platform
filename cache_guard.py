@@ -20,13 +20,15 @@ import gc
 import os
 import time
 
-LIMIT_MB = 1000                    # Nov 30: 1300 -> 1000 after two over-limit outages; clear earlier, recover sooner
+LIMIT_MB = 1500                    # Nov 30: both sites sit ~850 MB in normal use after a restart (heartbeat), so
+                                   # 1000 cleared every cache all day; the outages were the reload leak (fixed)
 DEFAULT_MAX_ENTRIES = 150          # Nov 25: 300 -> 150 after the Nov 24 out-of-memory restart (30+ in-place reloads)
 _STATE = {"last": 0.0, "clears": 0, "trimmed": 0.0, "arenas": None, "beat": 0.0, "peak": 0.0}
 BEAT_EVERY = 60                    # seconds between memory heartbeats saved to the database
 BACKOFF_S = 900                    # a clear that didn't help: no more clears for 15 minutes
 DETAIL_EVERY = 300                 # seconds between the heartbeat's "what holds the memory" detail
 BEAT_KEY = "memory:{audience}"
+DETAIL_KEY = "memory_detail:{audience}"
 TRIM_EVERY = 60                    # seconds between hand-backs of freed memory (tidy)
 ARENAS = 2
 
@@ -228,10 +230,10 @@ def heartbeat(now: float | None = None, save=None, audience: str | None = None) 
         from datetime import datetime, timezone
         rec = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "rss_mb": round(used),
                "peak_mb": round(_STATE["peak"]), "limit_mb": round(limit_mb()), "clears": _STATE["clears"]}
-        if now - _STATE.get("detail", 0.0) >= DETAIL_EVERY:
-            _STATE["detail"] = now
-            rec["detail"] = detail()
         save(BEAT_KEY.format(audience=audience), rec)
+        if now - _STATE.get("detail", 0.0) >= DETAIL_EVERY:     # its own key: the minute's beat would overwrite it
+            _STATE["detail"] = now
+            save(DETAIL_KEY.format(audience=audience), dict(detail(), at=rec["at"], rss_mb=rec["rss_mb"]))
         return True
     except Exception:                                           # noqa: BLE001
         return False

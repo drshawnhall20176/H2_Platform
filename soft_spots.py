@@ -300,11 +300,26 @@ def match_game(sport: str, games: Sequence[Dict], away: str, home: str) -> Optio
 _league_cache = None
 
 
+class _NoLeagueGames(Exception):
+    """Raised inside the cached load so an empty answer (a schedule read that failed) is never kept for 3 hours."""
+
+
+def _load_league_or_raise(sp: str, d: str) -> Dict:
+    r = load_league(sp, d)
+    if not r.get("games"):
+        raise _NoLeagueGames(d)
+    return r
+
+
 def cached_league(sport: str, day: str) -> Dict:
-    """load_league, cached 3 hours and shared by every card and page that needs it."""
+    """load_league, cached 3 hours and shared by every card and page that needs it -- All picks' cards and (Nov 30)
+    the Soft spots page, which built the same bundle in a cache of its own (3.6 s live on whichever came first)."""
     global _league_cache
     import streamlit as st
     if _league_cache is None:
         _league_cache = st.cache_data(ttl=10800, show_spinner="Reading the league's defenses…", max_entries=8)(  # Nov 27: 3 h -- defenses change when games end
-            lambda sp, d: load_league(sp, d))
-    return _league_cache(sport, str(day)[:10])
+            _load_league_or_raise)
+    try:
+        return _league_cache(sport, str(day)[:10])
+    except _NoLeagueGames:
+        return {"games": []}
