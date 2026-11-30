@@ -70,8 +70,25 @@ def range_text(hits: int, n: int) -> str:
     return "—" if r is None else f"{r[0]:.0%}–{r[1]:.0%}"
 
 
+TAG_TTL = 900
+_TAG_MEMO: Dict[str, Tuple[float, Dict[str, Tuple[int, int]]]] = {}
+
+
 def tag_records(sport: str) -> Dict[str, Tuple[int, int]]:
-    """{use tag: (hits, graded)} over the last 30 days, from the sport's latest morning review."""
+    """{use tag: (hits, graded)} over the last 30 days, from the sport's latest morning review.
+    Nov 30 (live check, Track record 6.5 s): the review changes once a morning, so each sport's answer is kept 15 min
+    (it was two database reads per sport on every page that shows records)."""
+    import time as _t
+    hit = _TAG_MEMO.get(sport)
+    if hit and _t.time() - hit[0] < TAG_TTL:
+        return dict(hit[1])
+    out = _tag_records(sport)
+    if out:                                                     # an empty answer (no review yet, a read error) isn't kept
+        _TAG_MEMO[sport] = (_t.time(), out)
+    return dict(out)
+
+
+def _tag_records(sport: str) -> Dict[str, Tuple[int, int]]:
     try:
         import model_store as MS
         for m in MS.daily_review_mornings(sport)[:3]:
