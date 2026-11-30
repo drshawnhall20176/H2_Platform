@@ -163,7 +163,7 @@ def note(r: Dict) -> str:
         return TESTED_NOTE
     tail = (LS.SPORTS.get(r.get("sport") or "") or {}).get("tail") or {}
     if (r.get("sport") not in (None, "NBA") and r.get("Market") not in tail
-            and (r.get("sport"), r.get("Market")) not in LS.LIVE_CAL):   # Nov 30: a live record counts as tested
+            and (r.get("sport"), r.get("Market")) not in LS.LIVE_MEASURED):   # Nov 30: a live record counts as tested
         return NEW_NOTE
     return UNTESTED_NOTE
 
