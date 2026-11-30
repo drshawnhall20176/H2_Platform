@@ -68,6 +68,12 @@ LIVE_CAL = {
     ("NFL", "Passing TDs"): 0.46, ("NFL", "Sacks"): 0.52, ("NFL", "Anytime TD"): 0.52,
     ("NCAAF", "Rush Yards"): 0.62, ("NCAAF", "Receiving Yards"): 0.64, ("NCAAF", "Receptions"): 0.52,
 }
+# the markets with a real live record (150+ graded rungs, Nov 1-29); the rest carry the overall ratio but are still new
+LIVE_MEASURED = {("NHL", "Shots on Goal"), ("NHL", "Points"), ("NHL", "Assists"), ("NHL", "Saves"), ("NHL", "Goals"),
+                 ("NBA", "Rebounds"), ("NBA", "Assists"), ("NBA", "Threes Made"), ("NBA", "Points"),
+                 ("NBA", "Pts+Reb"), ("NBA", "Pts+Reb+Ast"), ("NBA", "Pts+Ast"), ("NBA", "Reb+Ast"),
+                 ("NFL", "Receiving Yards"), ("NFL", "Pass Yards"), ("NFL", "Rush Yards"), ("NFL", "Receptions"),
+                 ("NCAAF", "Rush Yards"), ("NCAAF", "Receiving Yards")}
 LIVE_FULL, LIVE_OFF = 0.30, 0.50
 RECORD_NOTE = ("📒 **How long shots have done** (the daily scan's value rungs, Nov 1–29, one unit each at the price "
                "shown, graded from box scores): **529 of 6,564 hit (8.1%), −30% a bet**; the four the page leads "
