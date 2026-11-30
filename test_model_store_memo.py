@@ -27,7 +27,7 @@ def test_a_setting_is_read_once_per_ttl_and_never_shared_mutably(monkeypatch):
     db = {"value": '{"a": [1]}', "reads": 0}
 
     @contextlib.contextmanager
-    def conn(db_path=None):
+    def conn(db_path=None, read=False):
         yield _Con(db), "%s"
     monkeypatch.setattr(MS, "_conn", conn)
     monkeypatch.setattr(MS, "available", lambda: True)
