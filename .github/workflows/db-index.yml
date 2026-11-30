@@ -17,9 +17,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Deep audit
+      - name: LS probe
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
-          PYTHONPATH=. python tools/deep_audit.py
+          PYTHONPATH=. python tools/ls_probe.py
