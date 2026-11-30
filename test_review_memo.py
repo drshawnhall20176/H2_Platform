@@ -38,3 +38,19 @@ def test_line_history_memo(monkeypatch):
     CG.clear_module_caches()
     MR.line_history("NBA")
     assert len(calls) == 2
+
+
+def test_lean_records_memo_and_window(monkeypatch):
+    calls = []
+
+    def fake(lg, ungraded=False, db_path=None, since=None, until=None):
+        calls.append(since)
+        return [{"kickoff": "2099-01-01T00:00:00Z", "final_home": 80, "final_away": 70, "model_margin": 5,
+                 "home_spread": -3}]
+    monkeypatch.setattr(MS, "load_game_picks", fake)
+    a = PR.lean_records("NBA")
+    assert PR.lean_records("NBA") == a and len(calls) == 1 and calls[0]        # windowed read, kept
+    CG.clear_module_caches()
+    PR.lean_records("NBA")
+    assert len(calls) == 2
+    assert PR.lean_records("NBA", recs=[]) == {"Spread": (0, 0), "Total": (0, 0), "Moneyline": (0, 0)}
