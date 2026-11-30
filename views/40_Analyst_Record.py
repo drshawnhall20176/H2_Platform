@@ -75,6 +75,7 @@ if not rows and sport_pick != "All sports":
             + " The record for a sport starts the first time the Desk locks a call for it.")
 graded = [r for r in rows if r.get("hit") is not None]      # a void (player didn't play) or an open call is neither a hit nor a miss
 _today = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+SHOW_CALLS = 1000
 
 
 # Nov 30 (owner: "analyst record is still by far the slowest when I click on it"): everything below is worked out from
@@ -236,8 +237,12 @@ with tab_calls:
                          key="record_hm", title="Calls that hit and missed")
     result_pick = st.multiselect("Result", ["Hit", "Miss", "Void", "Open"], default=[], key="record_result",
                                  help="Leave empty to show everything.")
-    table = pd.DataFrame([c for c in _D["calls"] if not result_pick or c["Result"] in result_pick])
-    st.write(f"{len(table)} of {len(rows)} calls")
+    _sel = [c for c in _D["calls"] if not result_pick or c["Result"] in result_pick]
+    # Nov 30 (owner's live check: the page took 0.2 s to work out and up to 2.6 s more for the browser to draw every
+    # one of 10,900+ calls): the newest SHOW_CALLS are drawn; the CSV below always holds every call.
+    table = pd.DataFrame(_sel[:SHOW_CALLS])
+    st.write(f"{len(_sel)} of {len(rows)} calls" + (f" — the newest {SHOW_CALLS:,} shown here; the CSV below has "
+                                                    "every one" if len(_sel) > SHOW_CALLS else ""))
     st.dataframe(table, width="stretch", hide_index=True,
                  column_config={"Model": st.column_config.NumberColumn(format="percent"),
                                 "Price": st.column_config.NumberColumn(format="%+d")})
