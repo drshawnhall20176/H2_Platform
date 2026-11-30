@@ -36,6 +36,7 @@ def main() -> int:
     con = _connect()
     con.autocommit = True
     cur = con.cursor()
+    cur.execute("SET statement_timeout = '30s'")
     cur.execute("SELECT current_setting('max_connections')")
     print("max_connections:", cur.fetchone()[0])
     cur.execute("SELECT coalesce(state,'?'), count(*) FROM pg_stat_activity WHERE datname = current_database() "
