@@ -66,6 +66,16 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
         if get is None:
             import model_store as MS
             get = MS.get_setting
+            try:                                                # Nov 30 (owner's live profile: ~1 s of Data Health
+                _app = pickem_app                               # was these reads one at a time): one query for all
+                if _app is None:
+                    import my_books as _MB
+                    _app = _MB.app()
+                MS.prefetch_settings([f"longshots:{sp}:{day}" for sp in LONG_SHOT_SPORTS]
+                                     + ["siteaudit:last", "officecheck:last", "rules:scoreboard", "shutoff:status",
+                                        f"pkboard:{_app}:{day}"])
+            except Exception:                                   # noqa: BLE001
+                pass
         if review is None:
             import model_store as MS
             review = lambda sp, d: MS.load_daily_review(sp, d)          # noqa: E731

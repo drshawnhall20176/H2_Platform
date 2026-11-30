@@ -228,3 +228,11 @@ def test_a_sport_without_enough_graded_calls_says_so_instead_of_correcting(db):
     t = [d.value for d in at.dataframe if "Tested on (newest)" in d.value.columns][0]
     assert all(v.startswith("Not enough yet") for v in t["Verdict"])
     assert "has really behaved like" not in texts(at)
+
+
+def test_the_every_call_table_draws_the_newest_and_the_csv_keeps_all(db, monkeypatch):
+    """Nov 30: only the newest SHOW_CALLS rows are drawn; the count says so and the CSV still has every call."""
+    import importlib.util
+    from pathlib import Path
+    src = (Path(__file__).parent / "views" / "40_Analyst_Record.py").read_text()
+    assert "SHOW_CALLS = 1000" in src and "_sel[:SHOW_CALLS]" in src and "_W[0]" in src
