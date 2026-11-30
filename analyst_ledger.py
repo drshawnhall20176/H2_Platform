@@ -423,6 +423,14 @@ _CALLS_MEMO: Dict[tuple, tuple] = {}
 _GEN = [0]
 
 
+def calls_version(sport: Optional[str] = None, since: Optional[str] = None, settled_only: bool = False,
+                  db_path: Optional[str] = None) -> tuple:
+    """Nov 30: a token that changes whenever the kept copy fetch_calls returns changes (a write, or a fresh read), so a
+    page can keep what it works out from the rows until then."""
+    hit = _CALLS_MEMO.get((sport, since, settled_only, db_path))
+    return (_GEN[0], hit[0] if hit else None)
+
+
 def _wrote() -> None:
     _GEN[0] += 1
     _CALLS_MEMO.clear()

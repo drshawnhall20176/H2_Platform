@@ -74,7 +74,52 @@ if not rows and sport_pick != "All sports":
     st.info(f"No {sport_pick} calls have been locked yet" + (" for the audience." if basis.startswith("Published") else ".")
             + " The record for a sport starts the first time the Desk locks a call for it.")
 graded = [r for r in rows if r.get("hit") is not None]      # a void (player didn't play) or an open call is neither a hit nor a miss
-board = A.scoreboard(graded)
+_today = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+
+
+# Nov 30 (owner: "analyst record is still by far the slowest when I click on it"): everything below is worked out from
+# the record alone -- the scoreboards, the calibration fits, the every-call table, the CSV and the fingerprint -- so it
+# is worked out once per version of the record (analyst_ledger.calls_version) and view, not on every click.
+def _derive(sport_pick, today, _all_rows, _rows, _graded):
+    out = {"board": A.scoreboard(_graded), "clv": [r for r in AT.clv_board(_rows) if r["marked"]],
+           "mkts": AT.market_board(_graded), "rel": A.reliability(_graded),
+           "status": AT.grading_status([r for r in _all_rows if sport_pick == "All sports" or r["sport"] == sport_pick],
+                                       today),
+           "evs": [(sp, CAL.evaluate([r for r in _graded if r["sport"] == sp]))
+                   for sp in sorted({r["sport"] for r in _graded})],
+           "hm": [{"result": AT.result_label(r), "chance": r.get("model_prob")} for r in _rows],
+           "calls": [{
+               "Locked at (UTC)": r["logged_at"], "Date": r["date"], "Sport": r["sport"], "Game": r.get("game"),
+               "Player": r["player"],
+               "Play": f"{r['side']} {r['line']:g} {r['market']}" if r.get("line") is not None else f"{r['side']} {r['market']}",
+               "Model": r.get("model_prob"), "Price": r.get("price"), "Book": r.get("price_book"),
+               "Angles": ", ".join(r.get("angles") or []), "Gem": "💎" if r.get("gem") else "",
+               "Published": r.get("published_at") or "", "Result": AT.result_label(r), "Actual": r.get("actual"),
+           } for r in sorted(_rows, key=lambda r: (r["date"], r["logged_at"]), reverse=True)]}
+    return out
+
+
+@st.cache_data(ttl=3600, show_spinner=False, max_entries=24)
+def _derived(ver, sport_pick, basis, today, _all_rows, _rows, _graded):
+    return _derive(sport_pick, today, _all_rows, _rows, _graded)
+
+
+@st.cache_data(ttl=3600, show_spinner=False, max_entries=4)
+def _whole(ver, _all_rows):
+    return AT.record_csv(_all_rows), AL.record_fingerprint(_all_rows)
+
+
+try:
+    _ver = AL.calls_version()
+except Exception:                                               # noqa: BLE001
+    _ver = None
+if _ver is None or _ver[1] is None:                             # no kept copy to key on: work it out now
+    _D = _derive(sport_pick, _today, all_rows, rows, graded)
+    _W = (AT.record_csv(all_rows), AL.record_fingerprint(all_rows))
+else:
+    _D = _derived(_ver, sport_pick, basis, _today, all_rows, rows, graded)
+    _W = _whole(_ver, all_rows)
+board = _D["board"]
 overall = board[0]
 
 m1, m2, m3, m4 = st.columns(4)
@@ -91,8 +136,7 @@ st.caption("'Predictable' here means the hit rate matches the chance the model s
 
 # Which locked calls are graded, void, or waiting for a result. A big "waiting" count means grading isn't getting results for that
 # sport (the game is over but no stat line has been recorded) — not that the calls lost.
-_today = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
-_status = AT.grading_status([r for r in all_rows if sport_pick == "All sports" or r["sport"] == sport_pick], _today)
+_status = _D["status"]
 _stuck = [x for x in _status if x["waiting"] >= max(10, 0.2 * x["locked"])]
 with st.expander("📬 Grading status — which calls are still waiting for a result", expanded=bool(_stuck)):
     for x in _stuck:
@@ -121,7 +165,7 @@ with tab_angle:
             "Hit rate": st.column_config.NumberColumn(format="percent"),
             "Model said": st.column_config.NumberColumn(format="percent")})
         st.caption("An angle is judged only after 30 graded calls; before that it reads 'Collecting data'.")
-    clv = [r for r in AT.clv_board(rows) if r["marked"]]
+    clv = _D["clv"]
     if clv:
         st.markdown("##### Did the market agree before the game?")
         st.dataframe(pd.DataFrame([{
@@ -130,7 +174,7 @@ with tab_angle:
             width="stretch", hide_index=True, column_config={"Toward rate": st.column_config.NumberColumn(format="percent")})
 
 with tab_market:
-    mkts = AT.market_board(graded)
+    mkts = _D["mkts"]
     if not mkts:
         st.info("No call has been graded yet in this view.")
     else:
@@ -146,7 +190,7 @@ with tab_market:
                    "look first; a market that is calibrated is one the stated chance can be trusted for.")
 
 with tab_cal:
-    rel = A.reliability(graded)
+    rel = _D["rel"]
     if not rel:
         st.info("Calibration appears once calls have been graded.")
     else:
@@ -158,10 +202,7 @@ with tab_cal:
         st.caption("If the bars match within each bucket, the model's stated chances can be trusted. Small buckets swing "
                    "widely, so read the Calls column before the bars.")
     st.markdown("##### Would correcting the stated chance help?")
-    _evs = []
-    for _sp in sorted({r["sport"] for r in graded}):
-        _ev = CAL.evaluate([r for r in graded if r["sport"] == _sp])
-        _evs.append((_sp, _ev))
+    _evs = _D["evs"]
     if not _evs:
         st.info("Appears once calls have been graded.")
     else:
@@ -189,27 +230,20 @@ with tab_cal:
 
 with tab_calls:
     # Nov 19: the split by the chance the model gave (the Result filter below shows only the hits or the misses)
-    C.hit_miss_breakdown([{"result": AT.result_label(r), "chance": r.get("model_prob")} for r in rows], "result", "chance",
+    C.hit_miss_breakdown(_D["hm"], "result", "chance",
                          key="record_hm", title="Calls that hit and missed")
     result_pick = st.multiselect("Result", ["Hit", "Miss", "Void", "Open"], default=[], key="record_result",
                                  help="Leave empty to show everything.")
-    table = pd.DataFrame([{
-        "Locked at (UTC)": r["logged_at"], "Date": r["date"], "Sport": r["sport"], "Game": r.get("game"), "Player": r["player"],
-        "Play": f"{r['side']} {r['line']:g} {r['market']}" if r.get("line") is not None else f"{r['side']} {r['market']}",
-        "Model": r.get("model_prob"), "Price": r.get("price"), "Book": r.get("price_book"),
-        "Angles": ", ".join(r.get("angles") or []), "Gem": "💎" if r.get("gem") else "",
-        "Published": r.get("published_at") or "", "Result": AT.result_label(r), "Actual": r.get("actual"),
-    } for r in sorted(rows, key=lambda r: (r["date"], r["logged_at"]), reverse=True)
-        if not result_pick or AT.result_label(r) in result_pick])
+    table = pd.DataFrame([c for c in _D["calls"] if not result_pick or c["Result"] in result_pick])
     st.write(f"{len(table)} of {len(rows)} calls")
     st.dataframe(table, width="stretch", hide_index=True,
                  column_config={"Model": st.column_config.NumberColumn(format="percent"),
                                 "Price": st.column_config.NumberColumn(format="%+d")})
-    st.download_button("⬇️ Download the full record (CSV)", AT.record_csv(all_rows),
+    st.download_button("⬇️ Download the full record (CSV)", _W[0],
                        file_name="h2_sports_media_analyst_record.csv", mime="text/csv", key="record_csv")
 
 with tab_verify:
-    fp = AL.record_fingerprint(all_rows)
+    fp = _W[1]
     st.markdown(f"**Record fingerprint (all sports, {len(all_rows)} locked calls): `{fp}`**")
     st.markdown(
         "The fingerprint is a SHA-256 hash of every call's locked fields (when it was locked, the player, market, side, line, "
