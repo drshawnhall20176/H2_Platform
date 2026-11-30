@@ -433,7 +433,7 @@ def team_groups(rows: Sequence[Dict]) -> Dict[str, List[Dict]]:
 def _long_shots_cached(sport: str, day: str) -> List[Dict]:
     try:
         import long_shots_scan as LSS
-        return LSS.sorted_rows(LSS.load(sport, day)) or []
+        return LSS.value_rows(LSS.load(sport, day)) or []
     except Exception:                                           # noqa: BLE001
         return []
 
@@ -600,9 +600,82 @@ def coach_for_card(c: Dict, grade) -> str:
                   "pick": c.get("pick")})
 
 
+# --------------------------------------------------------------------------- past days: how each card did
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+@_st.cache_data(ttl=1800, show_spinner=False, max_entries=64)
+def _graded_props(day: str, legs: tuple) -> Dict[tuple, Dict]:
+    """{leg: {"hit", "actual"}} for (sport, game, player, market, side, line) legs, from the final box scores."""
+    import pickem_slip as PKS
+    lines = [{"sport": sp, "game": g, "player": pl, "market": mk, "side": "More" if sd == "Over" else "Less",
+              "app_line": ln, "_k": (sp, g, pl, mk, sd, ln)} for sp, g, pl, mk, sd, ln in legs]
+    return {x["_k"]: {"hit": bool(x["hit"]), "actual": x.get("actual")} for x in PKS.grade_lines(lines, day)}
+
+
+@_st.cache_data(ttl=1800, show_spinner=False, max_entries=64)
+def _ledger_results(sport: str, day: str) -> Dict[str, str]:
+    """{pick text: win / loss / push} from the day's graded ledgers (the game lines it kept, and the shown props)."""
+    import pick_ledger as PL
+    out = {}
+    for kind, sp in (("games", sport), ("cand", sport), ("money", sport), ("strong", "ALL"), ("hot", "ALL")):
+        try:
+            for r in PL.rows(kind, sp, day):
+                if r.get("result") in ("win", "loss", "push") and r.get("pick") and (sp != "ALL" or r.get("sport") == sport):
+                    out.setdefault(str(r["pick"]), r["result"])
+        except Exception:                                       # noqa: BLE001
+            continue
+    return out
+
+
+def past_results(sport: str, day: str, cards: Sequence[Dict], rows: Sequence[Dict], graded=None,
+                 ledger=None) -> List[Optional[str]]:
+    """Nov 30 (pro-desk decision 4: a past day's Today showed its cards with no results): each card's result mark --
+    "✅ Won", "❌ Lost", "➖ Push" (with the stat for a player pick) -- or None while it isn't graded. Player picks are
+    graded from the box score at the card's own line; game lines from the day's graded ledgers."""
+    legs, keyed = [], []
+    for c in cards:
+        r = prop_row_for(rows, c) if c.get("kind") == "Prop" else None
+        k = None
+        if r is not None and _num(r.get("line")) is not None and r.get("side") in ("Over", "Under") and r.get("game"):
+            k = (sport, r["game"], r.get("player"), r.get("market"), r["side"], _num(r["line"]))
+            legs.append(k)
+        keyed.append(k)
+    try:
+        g = (graded or _graded_props)(day, tuple(dict.fromkeys(legs))) if legs else {}
+    except Exception:                                           # noqa: BLE001
+        g = {}
+    try:
+        led = ledger if ledger is not None else _ledger_results(sport, day)
+    except Exception:                                           # noqa: BLE001
+        led = {}
+    out = []
+    for c, k in zip(cards, keyed):
+        hit = g.get(k) if k else None
+        if hit is not None:
+            act = hit.get("actual")
+            stat = f" ({act:g})" if isinstance(act, (int, float)) else ""
+            out.append(("✅ Won" if hit["hit"] else "❌ Lost") + stat)
+            continue
+        res = led.get(str(c.get("pick") or ""))
+        out.append({"win": "✅ Won", "loss": "❌ Lost", "push": "➖ Push"}.get(res))
+    return out
+
+
 def pick_card_html(c: Dict) -> str:
+    if c.get("_result"):                                        # Nov 30: a past day's card shows how it did
+        tone = HB.WIN if c["_result"].startswith("✅") else (HB.LOSS if c["_result"].startswith("❌") else HB.INK_SOFT)
+        return _card_html(c, f'<span style="color:{tone};font-size:13px;font-weight:800;">{c["_result"]}</span>')
+    return _card_html(c, None)
+
+
+def _card_html(c: Dict, result_tag: Optional[str]) -> str:
     tag = c.get("bet") or (c.get("record") and f"✅ {c['record']}") or ""
-    top = HB.bet_chip(c["bet"]) if c.get("bet") else (
+    top = result_tag if result_tag else HB.bet_chip(c["bet"]) if c.get("bet") else (
         f'<span style="color:{HB.INK_SOFT};font-size:12px;">{tag}</span>' if tag else "")
     icons = ("💰 " if c.get("money") else "") + ("🔒 " if c.get("lock") else "")
     price = c.get("price") if c.get("price") not in (None, "", "—") else ""
@@ -782,7 +855,15 @@ def render(live: Sequence, rows: Sequence[Dict], winners: Sequence[Dict], day: s
                 st.markdown(f"#### {s.icon} {s.key}  \n<span style='opacity:.7'>{len(games)} {'fight' if s.key == 'UFC' else 'game'}"
                             f"{'s' if len(games) != 1 else ''} today</span>", unsafe_allow_html=True)
                 if cards:
+                    _res = [None] * len(cards)
+                    if day < _today_et():                       # Nov 30: a past day's cards show how they did
+                        try:
+                            with _PF.timed(f"Cards: {s.key} results"):
+                                _res = past_results(s.key, day, cards, rows)
+                        except Exception:                       # noqa: BLE001
+                            pass
                     for i, (col, c) in enumerate(zip(st.columns(CARDS_PER_SPORT), cards)):
+                        c = dict(c, _result=_res[i]) if _res[i] else c
                         with col.container(border=True):
                             st.markdown(pick_card_html(dict(c, _coach=coach_for_card(c, _cgt))),
                                         unsafe_allow_html=True)

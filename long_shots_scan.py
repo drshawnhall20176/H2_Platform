@@ -30,8 +30,10 @@ TOP_N = 4
 EVERY_H = 3.0
 KEY = "longshots:{sport}:{date}"
 ALT_ARCHIVE = ["long_shots_alt"]
-TESTED = {"NBA": ("Assists",), "NFL": ("Rush Yards",),          # NHL Goals: a lead only (+28% at 11am, even at close)
-          "NCAAF": ("Rush Yards", "Receiving Yards")}            # Nov 14: +37% / +31% at 11am, +26% / +24% at kickoff
+# Nov 14: NBA Assists, NFL Rush Yards, NCAAF Rush / Receiving Yards were positive in testing. Nov 30 (deep audit, the
+# scan's own saved rungs Nov 1-29): NFL Rush Yards +21% (219 rungs), NCAAF Rush Yards -0.3% (298), NCAAF Receiving
+# Yards -7.9% (264), NBA Assists -16.5% (542) -- the two that lost on the live record are no longer "tested".
+TESTED = {"NFL": ("Rush Yards",), "NCAAF": ("Rush Yards",)}
 
 
 SKIP = {"NCAAF": ("Pass Yards",)}                   # Nov 14: college Pass Yards value rungs lost 27-33% in testing
@@ -67,6 +69,7 @@ def pick_top(rows: Sequence[Dict], n: int = TOP_N, min_price: int = MIN_PRICE) -
 
 def _slim(r: Dict, sport: str, game: str, time_: str) -> Dict:
     keep = ("Player", "Bet", "Market", "Price", "Book says", "Honest chance", "Model raw", "EV per $1", "Projection",
+            "Before record", "EV before record",
             "Main line", "Flags", "player", "market", "side", "line", "price", "book", "pid")
     out = {k: r.get(k) for k in keep if k in r}
     out.update(sport=sport, game=game, time=time_, tested=r.get("Market") in TESTED.get(sport, ()),
@@ -143,8 +146,10 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
         t = "" if not ko else ko.astimezone(pytz.timezone("US/Eastern")).strftime("%-I:%M %p")
         rows = LS.finder({k: v for k, v in reads.items() if v.get("game") == g["label"]}, quotes, PE.norm_name,
                          PE.prob_over, sport=sport)
+        # Nov 30: the same rungs as before are kept (worth it at the chance before the long shots' own record), so the
+        # record keeps measuring one population; the page, Today and the ticket show only those still worth it after
         found += [_slim(r, sport, g["label"], t) for r in rows
-                  if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV per $1") or 0) > 0
+                  if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV before record", r.get("EV per $1")) or 0) > 0
                   and r.get("Market") not in SKIP.get(sport, ())]
     found.sort(key=lambda r: -(r.get("Honest chance") or 0))
     res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games}
@@ -183,9 +188,15 @@ def sorted_rows(saved: Optional[Dict]) -> List[Dict]:
     return sorted((saved or {}).get("rows") or [], key=lambda r: (not r.get("tested"), -(r.get("Honest chance") or 0)))
 
 
+def value_rows(saved: Optional[Dict]) -> List[Dict]:
+    """Nov 30: the scan's rows still worth their price at the honest chance after the long shots' own record
+    (long_shots.LIVE_CAL), in sorted_rows' order. The record itself grades every saved row (sorted_rows)."""
+    return [r for r in sorted_rows(saved) if r.get("EV per $1") is None or r["EV per $1"] > 0]
+
+
 def all_rows(saved: Optional[Dict]) -> List[Dict]:
     """Every value long shot in the day's scan as table rows, tested markets first, then the most probable."""
-    rows = sorted_rows(saved)
+    rows = value_rows(saved)
     return [{"Time": r.get("time") or "", "Game": r.get("game") or "", "Pick": r.get("pick"), "Price": r.get("Price"),
              "Honest chance": r.get("Honest chance"), "Book says": r.get("Book says"), "EV per $1": r.get("EV per $1"),
              "Market": ("✅ " if r.get("tested") else "") + str(r.get("Market") or "")} for r in rows]

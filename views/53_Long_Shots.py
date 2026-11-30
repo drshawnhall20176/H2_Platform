@@ -332,6 +332,7 @@ st.divider()
 _cards = _LSS.lead_cards(_saved)
 C.section_header("💎", f"Tonight's top {SPORT} long shots",
                  "From today's scan of every game: the most likely long shots still worth their price.")
+st.info(LS.RECORD_NOTE)                                         # Nov 30 (owner): how they've actually done
 if _cards:
     for _col, _c in zip(st.columns(len(_cards)), _cards):
         with _col.container(border=True):
@@ -349,7 +350,7 @@ if _cards:
     with st.expander(f"All {len(_all)} value long shots from today's scan"
                      + (f" ({_saved.get('games', 0)} games)" if _saved.get("games") else "")):
         import card_links as _CL                                # Nov 25: a row opens the player card
-        _items_all = _LSS.sorted_rows(_saved)
+        _items_all = _LSS.value_rows(_saved)
         _grade = LU.coach_grader(date_str)                      # Nov 29 (owner): My Coach's call on each one
         _CL.table(pd.DataFrame([{**_lead(r), **({"Coach": _grade(it)} if _grade else {}), **r}
                                 for r, it in zip(_all, _items_all)]), key=f"ls_all_{SPORT}",
@@ -363,6 +364,9 @@ if _cards:
     st.caption((f"Prices as of {_asof} ET. " if _asof else "")
                + "Most long shots lose: these are tail outcomes on a normal night, priced a little longer than the "
                  "honest chance. Flat stakes of a few dollars, never two of the same player in one parlay.")
+elif _saved and _saved.get("rows"):
+    st.info("Nothing on today's scan is worth its price once the long shots' own record is counted. That's the honest "
+            "answer most nights — pick a game below to see every rung.")
 else:
     st.info("No long-shot scan for today yet. It runs a few times a day once the books post alternate lines; "
             "until then, pick a game below.")

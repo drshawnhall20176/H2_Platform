@@ -21,6 +21,7 @@ import pick_records as PR
 N = 4
 MIN_CONVICTION = 1.2
 WINNING, NEW, NO_RECORD = "✅ Winning record", "🆕 Too new to judge", "No record for this pick type yet"
+EVEN = "➖ Break-even record"
 
 
 def _price(v, book=None) -> str:
@@ -48,7 +49,8 @@ def shortlist(sport: str, plays: List[Dict], records_for: Optional[Callable] = N
                     "price": ("pick'em only" if r.get("pickem_only") else _price(r.get("price"), r.get("book"))),
                     "game": r.get("game") or "", "time": r.get("time") or "", "lock": bool(r.get("lock")),
                     "money": bool(r.get("money")),
-                    "standing": WINNING if r.get("verdict") == "ok" else NEW, "record": r.get("record") or ""})
+                    "standing": (WINNING if r.get("verdict") == "ok" else EVEN if r.get("verdict") == "even" else NEW),
+                    "record": r.get("record") or ""})
         if len(out) >= n:
             return out
     if out:

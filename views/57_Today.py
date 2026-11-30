@@ -382,6 +382,53 @@ if not _cards_ok:
         st.info("No playable game lines today. A game line is listed only when a tested rule supports it or leans of "
                 "its kind have won 55% or more.")
 
+# Nov 30 (pro-desk decision 3): the strongest pick'em lines -- on nights the sportsbook board is thin, the pick'em
+# board often has dozens of lines clearing break-even. Read from the Pick'em board's saved lines (no new fetch).
+@st.cache_data(ttl=600, show_spinner=False)
+def _pk_saved(app_k, day_s, today_d):
+    import pickem_slip as _PKS
+    b = _PKS.board(app_k, day_s) or {}
+    try:
+        rec = _PKS.record(app_k, today_d)
+    except Exception:                                           # noqa: BLE001
+        rec = {}
+    return b.get("latest") or [], rec, b.get("at")
+
+
+if not _past:
+    try:
+        import my_books as _MBK
+        import pickem as _PKE
+        _app = _MBK.app()
+        _pk_cfg = _PKE.APPS.get(_app) or {}
+        with _PF.timed("Pick'em edges"):
+            _pk_latest, _pk_rec, _pk_at = _pk_saved(_app, _day, _today)
+        _pk_n = 3 if 3 in (_pk_cfg.get("power") or {}) else None
+        _pk_floor = _PKE.breakeven(_pk_cfg["power"][_pk_n], _pk_n) if _pk_n else 0.5
+        _pk_legs = [x for x in _pk_latest if not picked or x.get("sport") in picked]
+        _pk_top = CT.pickem_edges(_pk_legs, _pk_floor, now=_now, parse_time=C._kick_dt)
+        if _pk_top and CT.pickem_proven(_pk_rec, _pk_floor):
+            C.section_header("🎟️", f"Pick'em edges — {_pk_cfg.get('name', _app)}")
+            st.dataframe(pd.DataFrame([{
+                "Sport": x.get("sport"), "Player": x.get("player"),
+                "Pick": f"{x.get('side')} {x.get('app_line'):g} {x.get('market')}",
+                "Chance": x.get("chance"), "Needs": max(_pk_floor, x.get("needed") or 0.0),
+                "Game": x.get("game")} for x in _pk_top]),
+                hide_index=True, width="stretch",
+                column_config={"Chance": st.column_config.NumberColumn(format="percent"),
+                               "Needs": st.column_config.NumberColumn(format="percent")})
+            _cap = (f"Each line is checked against the sportsbooks' own prices, one per game, and clears the "
+                    f"{_pk_floor:.1%} a pick needs in a {_pk_n}-pick {_pk_cfg.get('name', _app)} entry"
+                    if _pk_n else "Each line is checked against the sportsbooks' prices and clears its own price")
+            if _pk_rec.get("cleared_n"):
+                _cap += (f". Lines like these over the last 30 days: {_pk_rec['cleared_hits']} of "
+                         f"{_pk_rec['cleared_n']} hit ({_pk_rec['cleared_hits'] / _pk_rec['cleared_n']:.0%})")
+            _at = C._kick_dt(_pk_at) if _pk_at else None
+            st.caption(_cap + (f". Lines as of {_at:%-I:%M %p}" if _at else "")
+                       + ". Build the entry on the Pick'em board (sidebar).")
+    except Exception:                                           # noqa: BLE001 -- never costs the page
+        pass
+
 # Nov 25 (PropSeason scrub item 4): stack filters over every playable pick, not just the top ones
 try:
     import screener as _SCR
