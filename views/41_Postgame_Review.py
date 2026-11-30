@@ -97,13 +97,28 @@ def load_results(sport: str, slate_date: str, games: tuple) -> dict:
     return PG.fetch_results(sport, slate_date, list(games))
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def load_results_many(sport: str, wanted: tuple) -> dict:
+    """Nov 30 (41 of the page's 47 s cold were box scores fetched one date, then one game, at a time): every date's
+    results fetched side by side. {date: results}."""
+    from concurrent.futures import ThreadPoolExecutor
+    if not wanted:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(4, len(wanted))) as pool:
+        got = list(pool.map(lambda dg: PG.fetch_results(sport, dg[0], list(dg[1])), wanted))
+    return {dg[0]: r for dg, r in zip(wanted, got)}
+
+
 def graded_for(sport: str, dates: list) -> list:
     snaps = MS.load_snapshots(sport, dates)
+    by_day = {}
+    for s in snaps:
+        by_day.setdefault(s["slate_date"], []).append(s)
+    wanted = tuple((d, tuple(sorted({(s["team"], s["opp"]) for s in by_day[d]}))) for d in sorted(by_day))
+    res = load_results_many(sport, wanted)
     out = []
-    for d in sorted({s["slate_date"] for s in snaps}):
-        day = [s for s in snaps if s["slate_date"] == d]
-        res = load_results(sport, d, tuple(sorted({(s["team"], s["opp"]) for s in day})))
-        out += PG.grade(day, res)
+    for d in sorted(by_day):
+        out += PG.grade(by_day[d], res.get(d) or {})
     return out
 
 
