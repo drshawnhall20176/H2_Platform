@@ -73,7 +73,7 @@ def test_model_record_rows_carry_sample_size_range_and_status():
     assert props[0]["Hit rate"] == 0.6 and 0.09 < props[0]["90% range (±)"] < 0.13
     lines = MR.lines_table(["NBA", "NHL"], records_for=lambda lg: {
         "Spread": (24, 50), "Total": (0, 0), "Moneyline": (30, 40), ("Spread", 1): (5, 6)} if lg == "NBA" else {})
-    assert [(r["Pick type"], r["Status"]) for r in lines] == [("Spread", "Holding up"), ("Moneyline", "Holding up")]
+    assert [(r["Pick type"], r["Status"]) for r in lines] == [("Spread", "About break-even"), ("Moneyline", "Holding up")]   # Nov 30: 48% is break-even, not winning
     assert MR.lines_table(["NBA"], records_for=lambda lg: {"Spread": (23, 50)})[0]["Status"] == "Losing"   # under 47.6%
 
 
