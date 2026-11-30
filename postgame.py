@@ -261,6 +261,7 @@ def _aliases(team: Dict) -> set:
     return {_norm(v) for v in vals if v}
 
 
+BOX_WORKERS = 8                  # box scores fetched at once (ESPN's public API)
 PRO_NICKNAMES = ("NBA", "WNBA", "NFL", "NHL", "MLB")       # nicknames are unique only in the pro leagues
 
 
@@ -295,16 +296,28 @@ def fetch_results(sport: str, slate_date: str, games: Sequence[Tuple[str, str]],
         events.append((ev.get("id"), [_aliases(t) for t in teams]))
     parse = {"basketball": basketball_box, "hockey": hockey_box}.get(FAMILY.get(sport), football_box)
     out: Dict[Tuple[str, str], Dict] = {}
-    cache: Dict[str, Dict] = {}
+    want: Dict[Tuple[str, str], str] = {}
+    nk = sport in PRO_NICKNAMES
     for team, opp in dict.fromkeys(games):
         a, b = _team_alias(sport, team), _team_alias(sport, opp)
         for eid, al in events:
-            nk = sport in PRO_NICKNAMES
             if len(al) == 2 and ((_is(a, al[0], nk) and _is(b, al[1], nk)) or (_is(a, al[1], nk) and _is(b, al[0], nk))):
-                if eid not in cache:
-                    cache[eid] = parse(fetch(f"{base}/summary", {"event": eid}))
-                out[(team, opp)] = cache[eid]
+                want[(team, opp)] = eid
                 break
+    # Nov 30 (Postgame Review: 41 of its 47 s cold were these box scores, fetched one after another): the games'
+    # summaries are fetched side by side.
+    eids = list(dict.fromkeys(want.values()))
+    cache: Dict[str, Dict] = {}
+    if len(eids) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(BOX_WORKERS, len(eids))) as pool:
+            for eid, raw in zip(eids, pool.map(lambda e: fetch(f"{base}/summary", {"event": e}), eids)):
+                cache[eid] = parse(raw)
+    else:
+        for eid in eids:
+            cache[eid] = parse(fetch(f"{base}/summary", {"event": eid}))
+    for k, eid in want.items():
+        out[k] = cache[eid]
     return out
 
 

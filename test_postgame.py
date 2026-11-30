@@ -318,3 +318,30 @@ def test_college_nicknames_never_match_on_their_own():
     import postgame as PG
     az = PG._aliases({"displayName": "Arizona Wildcats", "name": "Wildcats", "abbreviation": "ARIZ", "location": "Arizona"})
     assert not PG._is("kentucky wildcats", az, nick=False) and PG._is("kentucky wildcats", az)
+
+
+def test_box_scores_are_fetched_side_by_side():
+    """Nov 30: Postgame Review spent 41 s fetching box scores one after another."""
+    import threading
+    import time
+    import postgame as PG
+    board = {"events": [{"id": str(i), "competitions": [{"competitors": [
+        {"team": {"displayName": f"Home {i}", "name": f"H{i}", "abbreviation": f"H{i}", "id": f"h{i}"}},
+        {"team": {"displayName": f"Away {i}", "name": f"A{i}", "abbreviation": f"A{i}", "id": f"a{i}"}}]}]}
+        for i in range(6)]}
+    live, peak = [0], [0]
+    lock = threading.Lock()
+
+    def fetch(url, params=None):
+        if url.endswith("scoreboard"):
+            return board
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        time.sleep(0.05)
+        with lock:
+            live[0] -= 1
+        return {}
+    games = [(f"Away {i}", f"Home {i}") for i in range(6)]
+    out = PG.fetch_results("NBA", "2026-11-29", games, fetch=fetch)
+    assert set(out) == set(games) and peak[0] > 1
