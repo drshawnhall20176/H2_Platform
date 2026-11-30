@@ -23,6 +23,55 @@ _active = sports.active()
 C.base_css()
 C.page_header("💎", "Long Shots", "Alternate lines (8+ assists, 100+ rush yards…) where the book's price is longer than the "
                                  "model's honest chance — the Fears-at-+1500 kind of bet, found before the game starts.")
+# Nov 30 (owner: "for Long shots, how come I cannot choose all sports?"): All sports shows tonight's long shots from every
+# sport's scan in one list; the ticket and the game-by-game ladder still need one sport (their markets differ by sport).
+import sport_scope as _SCP
+import long_shots_scan as _LSS_ALL
+_scope = _SCP.current()
+if _scope in (_SCP.ALL, _SCP.MANY):
+    _want = [k for k in _LSS_ALL.SPORTS if _scope == _SCP.ALL or k in _SCP.many()]
+    _today_s = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+    st.info(LS.RECORD_NOTE)
+    _leads, _rows_all, _items_all = [], [], []
+    for _k in _want:
+        try:
+            _sv = _LSS_ALL.load(_k, _today_s)
+        except Exception:                                       # noqa: BLE001
+            _sv = None
+        _leads += [dict(c, sport=_k) for c in _LSS_ALL.lead_cards(_sv)]
+        for _r, _it in zip(_LSS_ALL.all_rows(_sv), _LSS_ALL.value_rows(_sv)):
+            _rows_all.append({"Sport": _k, **_r})
+            _items_all.append(dict(_it, sport=_k))
+    _leads.sort(key=lambda c: -(c.get("chance") or 0))
+    C.section_header("💎", "Tonight's top long shots — every sport",
+                     "The most likely long shots still worth their price, from each sport's latest scan.")
+    if _leads:
+        _show = _leads[:4]
+        for _col, _c in zip(st.columns(len(_show)), _show):
+            with _col.container(border=True):
+                st.markdown(f"**{_c['pick']}**  \n{_c['sport']}")
+                st.metric("Price", "—" if _c["price"] is None else f"{float(_c['price']):+.0f}",
+                          label_visibility="collapsed")
+                st.caption(("—" if _c["chance"] is None else f"Honest chance {_c['chance']:.0%}")
+                           + ("" if _c["book"] is None else f" · book says {_c['book']:.0%}")
+                           + f"  \n{_c['game']}" + (f" · {_c['time']}" if _c["time"] else ""))
+                st.caption(_c["note"])
+    else:
+        st.info("Nothing on today's scans is worth its price once the long shots' own record is counted — the honest "
+                "answer most nights.")
+    if _rows_all:
+        import card_links as _CLA
+        with st.expander(f"All {len(_rows_all)} value long shots from today's scans ({', '.join(_want)})"):
+            _CLA.table(pd.DataFrame(_rows_all), key="ls_all_sports", items=_items_all,
+                       open_fn=lambda it: _CLA.open_player_named(it["sport"])(it), hide_index=True, width="stretch",
+                       caption="Tap a row to open the player's card.", column_config={
+                           "Price": st.column_config.NumberColumn(format="%+d"),
+                           "Honest chance": st.column_config.NumberColumn(format="percent"),
+                           "Book says": st.column_config.NumberColumn(format="percent"),
+                           "EV per $1": st.column_config.NumberColumn(format="%+.2f")})
+    st.caption("Pick one sport in the sidebar for its long-shot ticket, a past night's results and every rung for one "
+               "game — those depend on the sport's own markets.")
+    st.stop()
 if not sports.require_sport(["NBA", "NFL", "NHL", "NCAAF"], "Long Shots"):
     st.stop()
 SPORT = _active.key if _active.key in LS.SPORTS else "NBA"
