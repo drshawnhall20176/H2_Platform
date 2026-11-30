@@ -10,14 +10,15 @@ permissions:
 jobs:
   index:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install psycopg2-binary==2.9.9
-      - name: Build the indexes
+      - name: Database health
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python -u tools/db_index.py
+          CANCEL_STUCK: "1"
+        run: python -u tools/db_health.py
