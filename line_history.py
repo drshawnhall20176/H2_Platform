@@ -333,40 +333,8 @@ def sport_index(sport: str, since: Optional[str] = None, db_path: Optional[str] 
     the difference between one round trip and sixty on the cloud backend. `since` (an ISO date or time) leaves out
     snapshots captured before it."""
     db_path = db_path if db_path is not None else DB_PATH
-    if not USING_POSTGRES:
-        return _group(_sqlite_index(db_path, sport, since))
-    # Nov 29 (owner: "get the speed back"): Today, the cards, the Analyst Desk and Pick'em each cached their own copy
-    # of this read, so one page visit could run the same big query four times (and at once on a cold start). One
-    # shared copy per process for INDEX_TTL seconds; callers arriving while it loads wait for it instead of re-asking.
-    import threading
-    import time
-    key = (sport, since)
-    with _INDEX_LOCK:
-        hit = _INDEX_MEMO.get(key)
-        if hit and time.time() - hit[0] < INDEX_TTL:
-            return dict(hit[1])
-        lock = _INDEX_LOADING.setdefault(key, threading.Lock())
-    with lock:
-        hit = _INDEX_MEMO.get(key)
-        if hit and time.time() - hit[0] < INDEX_TTL:
-            return dict(hit[1])
-        out = _group(_pg_index(sport, since))
-        with _INDEX_LOCK:
-            if len(_INDEX_MEMO) >= 6:
-                _INDEX_MEMO.pop(next(iter(_INDEX_MEMO)))
-            _INDEX_MEMO[key] = (time.time(), out)
-        return dict(out)
-
-
-def _group(rows) -> Dict[Tuple[str, str], List[Dict]]:
+    rows = _pg_index(sport, since) if USING_POSTGRES else _sqlite_index(db_path, sport, since)
     out: Dict[Tuple[str, str], List[Dict]] = {}
     for r in rows:
         out.setdefault((r["player"], r["market"]), []).append(r)
     return out
-
-
-import threading as _threading                                  # noqa: E402
-INDEX_TTL = 300
-_INDEX_MEMO: Dict = {}
-_INDEX_LOADING: Dict = {}
-_INDEX_LOCK = _threading.Lock()
