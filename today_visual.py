@@ -462,6 +462,13 @@ def _bet_mark(r: Dict) -> str:
         return ""
 
 
+def _pos_tag(r: Dict) -> str:
+    """Nov 30 (owner): his position beside his name in the game card ("(G)", "(LW)"); "" when unknown."""
+    import player_card as PC
+    p = PC.pos_short(r.get("slot") or r.get("_slot"))
+    return f" ({p})" if p else ""
+
+
 def _players_section(w: Dict, rows: Sequence[Dict], k: str) -> None:
     """Nov 25 (members: PropSeason's game card scrolls down to the players and their props): each team's players with
     a pick tonight; tap one for his card, right here in the game card."""
@@ -479,7 +486,7 @@ def _players_section(w: Dict, rows: Sequence[Dict], k: str) -> None:
                 n_props = sum(1 for x in rows if _norm(player_of(x)) == _norm(player_of(r)))
                 ch = _chance(r.get("earned") if r.get("earned") is not None else r.get("chance"))
                 label = (f"{_bet_mark(r)}{ls_mark(r.get('sport') or w.get('sport') or '', player_of(r))}"
-                         f"{player_of(r)} — {market_label(r)} · "
+                         f"{player_of(r)}{_pos_tag(r)} — {market_label(r)} · "
                          f"{ch}{'' if r.get('earned') is not None else ' model'}"
                          + (f" (+{n_props - 1} more)" if n_props > 1 else ""))
                 # Nov 25 (owner): a pick that passes the board's checks is highlighted, not a gate on who's listed
