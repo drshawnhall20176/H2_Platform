@@ -20,8 +20,11 @@ import gc
 import os
 import time
 
+LIMIT_MB = 1000                    # Nov 30: 1300 -> 1000 after two over-limit outages; clear earlier, recover sooner
 DEFAULT_MAX_ENTRIES = 150          # Nov 25: 300 -> 150 after the Nov 24 out-of-memory restart (30+ in-place reloads)
-_STATE = {"last": 0.0, "clears": 0, "trimmed": 0.0, "arenas": None}
+_STATE = {"last": 0.0, "clears": 0, "trimmed": 0.0, "arenas": None, "beat": 0.0, "peak": 0.0}
+BEAT_EVERY = 60                    # seconds between memory heartbeats saved to the database
+BEAT_KEY = "memory:{audience}"
 TRIM_EVERY = 60                    # seconds between hand-backs of freed memory (tidy)
 ARENAS = 2
 
@@ -107,9 +110,9 @@ def rss_mb() -> float | None:
 
 def limit_mb() -> float:
     try:
-        return float(os.environ.get("H2_MEM_LIMIT_MB") or 1300)
+        return float(os.environ.get("H2_MEM_LIMIT_MB") or LIMIT_MB)
     except ValueError:
-        return 1300.0
+        return float(LIMIT_MB)
 
 
 def clear_module_caches() -> int:
@@ -171,3 +174,48 @@ def safe_import(name: str, tries: int = 3):
                 raise
             sys.modules.pop(name, None)
             time.sleep(0.3 * (i + 1))
+
+
+# --------------------------------------------------------------------------- the heartbeat (Nov 30)
+# Owner: "it is unacceptable for functionality to be below an A." The members' site went over its memory limit twice
+# without anyone seeing it coming. Each site now saves its memory use once a minute (and the day's peak), so Data Health
+# and the audits can see the trend -- before Streamlit shows its over-limit page.
+def heartbeat(now: float | None = None, save=None, audience: str | None = None) -> bool:
+    """Save {"at", "rss_mb", "peak_mb", "limit_mb", "clears"} at most once a minute. True when it saved."""
+    now = time.time() if now is None else now
+    used = rss_mb()
+    if used is not None:
+        _STATE["peak"] = max(_STATE["peak"], used)
+    if now - _STATE["beat"] < BEAT_EVERY or used is None:
+        return False
+    _STATE["beat"] = now
+    try:
+        if audience is None:
+            import streamlit as st
+            audience = st.secrets.get("AUDIENCE", "owner")
+    except Exception:                                           # noqa: BLE001
+        audience = audience or "owner"
+    try:
+        if save is None:
+            import model_store as MS
+            save = MS.save_setting
+        from datetime import datetime, timezone
+        save(BEAT_KEY.format(audience=audience), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                                  "rss_mb": round(used), "peak_mb": round(_STATE["peak"]),
+                                                  "limit_mb": round(limit_mb()), "clears": _STATE["clears"]})
+        return True
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
+def after_run() -> None:
+    """After every page run: clear caches if this run pushed memory over the limit (the next visitor gets a clean
+    process, not the over-limit page), then the heartbeat. Never raises."""
+    try:
+        watchdog()
+    except Exception:                                           # noqa: BLE001
+        pass
+    try:
+        heartbeat()
+    except Exception:                                           # noqa: BLE001
+        pass
