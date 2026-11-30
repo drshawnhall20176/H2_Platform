@@ -75,6 +75,9 @@ th.start()
 try:
     at.run()
     ok = "exc" if at.exception else "ok"
+    if at.exception:
+        for _e in at.exception:
+            print("   EXC", str(getattr(_e, "message", _e))[:300].replace("\n", " "))
 except Exception as e:
     ok = "runner:" + type(e).__name__
 stop.set()
