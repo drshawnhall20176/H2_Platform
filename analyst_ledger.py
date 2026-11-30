@@ -178,6 +178,8 @@ PG_RETRIES = 3                # a query that loses a deadlock/serialization race
 
 def _run(db_path: Optional[str], sql: str, params: tuple = (), fetch: bool = False):
     """Run one statement on the active backend. `sql` is written with ? placeholders."""
+    if not fetch or not sql.lstrip().upper().startswith("SELECT"):
+        _wrote()
     if USING_POSTGRES:
         import time
         from psycopg2 import errors
@@ -235,6 +237,7 @@ def _run_many(db_path: Optional[str], jobs: List[Tuple[str, tuple]]) -> List[int
     connection it is a single round trip's worth of setup. A deadlock retries the whole batch (nothing was committed)."""
     if not jobs:
         return []
+    _wrote()
     if USING_POSTGRES:
         import time
         from psycopg2 import errors
@@ -406,8 +409,37 @@ def _shape(r: Dict) -> Dict:
     return r
 
 
+# Nov 30 (live profile: the Analyst Desk spent ~2 s reading its whole ledger on every visit, sometimes twice): kept per
+# process for CALLS_TTL seconds; any write in this process empties it at once. Writes elsewhere (the nightly jobs)
+# show within the minute. Callers get their own copies of the rows.
+CALLS_TTL = 60.0
+_CALLS_MEMO: Dict[tuple, tuple] = {}
+_GEN = [0]
+
+
+def _wrote() -> None:
+    _GEN[0] += 1
+    _CALLS_MEMO.clear()
+
+
 def fetch_calls(sport: Optional[str] = None, since: Optional[str] = None, settled_only: bool = False,
                 db_path: Optional[str] = None) -> List[Dict]:
+    import time as _t
+    key = (sport, since, settled_only, db_path)
+    hit = _CALLS_MEMO.get(key)
+    if hit and hit[1] == _GEN[0] and _t.time() - hit[0] < CALLS_TTL:
+        return [dict(r) for r in hit[2]]
+    gen = _GEN[0]
+    rows = _fetch_calls(sport, since, settled_only, db_path)
+    if gen == _GEN[0]:
+        if len(_CALLS_MEMO) >= 16:
+            _CALLS_MEMO.pop(next(iter(_CALLS_MEMO)))
+        _CALLS_MEMO[key] = (_t.time(), gen, rows)
+    return [dict(r) for r in rows]
+
+
+def _fetch_calls(sport: Optional[str] = None, since: Optional[str] = None, settled_only: bool = False,
+                 db_path: Optional[str] = None) -> List[Dict]:
     q, params = "SELECT * FROM analyst_calls WHERE 1=1", []
     if sport:
         q += " AND sport=?"

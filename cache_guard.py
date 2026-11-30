@@ -24,6 +24,8 @@ LIMIT_MB = 1000                    # Nov 30: 1300 -> 1000 after two over-limit o
 DEFAULT_MAX_ENTRIES = 150          # Nov 25: 300 -> 150 after the Nov 24 out-of-memory restart (30+ in-place reloads)
 _STATE = {"last": 0.0, "clears": 0, "trimmed": 0.0, "arenas": None, "beat": 0.0, "peak": 0.0}
 BEAT_EVERY = 60                    # seconds between memory heartbeats saved to the database
+BACKOFF_S = 900                    # a clear that didn't help: no more clears for 15 minutes
+DETAIL_EVERY = 300                 # seconds between the heartbeat's "what holds the memory" detail
 BEAT_KEY = "memory:{audience}"
 TRIM_EVERY = 60                    # seconds between hand-backs of freed memory (tidy)
 ARENAS = 2
@@ -131,6 +133,16 @@ def clear_module_caches() -> int:
         if isinstance(c, dict):
             n += len(c)
             c.clear()
+    glr = sys.modules.get("game_line_recap")                    # Nov 30: the recap's day grades
+    gm = getattr(glr, "_GRADE_MEMO", None) if glr else None
+    if isinstance(gm, dict):
+        n += len(gm)
+        gm.clear()
+    al = sys.modules.get("analyst_ledger")                      # Nov 30: the analyst ledger's minute-long copy
+    memo = getattr(al, "_CALLS_MEMO", None) if al else None
+    if isinstance(memo, dict):
+        n += len(memo)
+        memo.clear()
     bbd = sys.modules.get("best_bets_data")                     # Nov 30: the odds feed's kept copies
     odds = getattr(bbd, "_ODDS", None) if bbd else None
     if isinstance(odds, dict):
@@ -143,7 +155,7 @@ def watchdog(now: float | None = None, rss=None, clear=None) -> bool:
     """Clear the data caches if memory is over the limit. True when it cleared."""
     now = time.time() if now is None else now
     used = rss_mb() if rss is None else rss
-    if used is None or used < limit_mb() or now - _STATE["last"] < 60:
+    if used is None or used < limit_mb() or now - _STATE["last"] < 60 or now < _STATE.get("backoff_until", 0.0):
         return False
     if clear is None:
         import streamlit as st
@@ -155,6 +167,11 @@ def watchdog(now: float | None = None, rss=None, clear=None) -> bool:
     _STATE["last"] = now
     _STATE["clears"] += 1
     after = rss_mb()
+    # Nov 30 (live heartbeat: both sites sat near 2 GB and the clears didn't move them -- the memory wasn't in the
+    # caches -- so every page was rebuilt cold once a minute for nothing): a clear that leaves memory over the limit
+    # backs the watchdog off for BACKOFF_S.
+    if after is not None and after > limit_mb() * 0.95:
+        _STATE["backoff_until"] = now + BACKOFF_S
     print(f"[cache_guard] memory {used:.0f} MB over {limit_mb():.0f} MB: data caches cleared"
           + (f", now {after:.0f} MB" if after is not None else "") + f" (clear #{_STATE['clears']})")
     return True
@@ -209,9 +226,12 @@ def heartbeat(now: float | None = None, save=None, audience: str | None = None) 
             import model_store as MS
             save = MS.save_setting
         from datetime import datetime, timezone
-        save(BEAT_KEY.format(audience=audience), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                                  "rss_mb": round(used), "peak_mb": round(_STATE["peak"]),
-                                                  "limit_mb": round(limit_mb()), "clears": _STATE["clears"]})
+        rec = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "rss_mb": round(used),
+               "peak_mb": round(_STATE["peak"]), "limit_mb": round(limit_mb()), "clears": _STATE["clears"]}
+        if now - _STATE.get("detail", 0.0) >= DETAIL_EVERY:
+            _STATE["detail"] = now
+            rec["detail"] = detail()
+        save(BEAT_KEY.format(audience=audience), rec)
         return True
     except Exception:                                           # noqa: BLE001
         return False
@@ -228,3 +248,52 @@ def after_run() -> None:
         heartbeat()
     except Exception:                                           # noqa: BLE001
         pass
+
+
+def detail() -> dict:
+    """What holds the memory -- names and sizes only: open sessions, the biggest Streamlit caches, the engines' and
+    the odds' own caches, and the most numerous object types. Never raises."""
+    out: dict = {}
+    try:
+        from streamlit.runtime import Runtime
+        rt = Runtime.instance()
+        try:
+            sm = rt._session_mgr
+            out["sessions"] = len(sm.list_sessions()) if hasattr(sm, "list_sessions") else None
+            out["active_sessions"] = len(sm.list_active_sessions()) if hasattr(sm, "list_active_sessions") else None
+        except Exception:                                       # noqa: BLE001
+            pass
+        try:
+            stats = rt.stats_mgr.get_stats()
+            stats = [x for v in stats.values() for x in v] if isinstance(stats, dict) else list(stats)
+            by: dict = {}
+            for st_ in stats:
+                k = f"{getattr(st_, 'category_name', '')}:{getattr(st_, 'cache_name', '')}"
+                by[k] = by.get(k, 0) + int(getattr(st_, "byte_length", 0) or 0)
+            out["cache_mb_total"] = round(sum(by.values()) / 1e6, 1)
+            out["caches_top"] = [[k[-60:], round(v / 1e6, 1)] for k, v in sorted(by.items(), key=lambda kv: -kv[1])[:12]]
+        except Exception as e:                                  # noqa: BLE001
+            out["cache_err"] = type(e).__name__
+    except Exception as e:                                      # noqa: BLE001
+        out["runtime_err"] = type(e).__name__
+    try:
+        import sys
+        mods = {}
+        for name, attr in (("best_bets_data", "_ODDS"), ("nba_engine", "_response_cache"),
+                           ("ncaamb_engine", "_response_cache"), ("nhl_engine", "_response_cache"),
+                           ("analyst_ledger", "_CALLS_MEMO"), ("model_store", "_SETTING_MEMO")):
+            m = sys.modules.get(name)
+            c = getattr(m, attr, None) if m else None
+            if isinstance(c, dict):
+                mods[f"{name}.{attr}"] = len(c)
+        out["module_caches"] = mods
+    except Exception:                                           # noqa: BLE001
+        pass
+    try:
+        import collections
+        cnt = collections.Counter(type(o).__name__ for o in gc.get_objects())
+        out["objects_top"] = cnt.most_common(10)
+        out["threads"] = __import__("threading").active_count()
+    except Exception:                                           # noqa: BLE001
+        pass
+    return out
