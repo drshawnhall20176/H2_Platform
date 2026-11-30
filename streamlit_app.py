@@ -237,6 +237,18 @@ div[role="dialog"] [data-testid="stBaseButton-tertiary"] p { text-align: left !i
 
 
 def run():
+    """Every page run, on both sites (streamlit_app_discord.py calls this too). Nov 30: ?profile=1 on the owner site
+    profiles the run live; after the page, the memory watchdog runs again and the heartbeat is saved."""
+    import live_profile as _LP
+    _lp = _LP.begin()
+    try:
+        _run()
+    finally:
+        _LP.end(_lp)
+        getattr(_CG, "after_run", lambda: None)()
+
+
+def _run():
     # Real H2 Sports mark as the browser tab icon when the asset is present, the original
     # emoji as an honest fallback otherwise (a stripped-down deploy missing assets/ should never
     # crash page config) -- same fail-soft posture components.hero_banner's own logo uses.

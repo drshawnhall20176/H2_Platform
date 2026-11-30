@@ -59,6 +59,30 @@ for r in results:
 _mlb.caption("Baseball's daily files, refreshed by refresh-statcast and refresh-matchups.")
 
 st.divider()
+# Nov 30 (owner: functionality must be an A): each site's memory, saved once a minute by cache_guard.heartbeat --
+# the members' site went over Streamlit's limit twice before anyone saw it coming.
+C.section_header("🧠", "Site memory — both sites, live")
+try:
+    import cache_guard as _CGd
+    import model_store as _MSd
+    _cols = st.columns(2)
+    for _col, (_aud, _name) in zip(_cols, (("public", "Members' site"), ("owner", "Owner site"))):
+        _m = _MSd.get_setting(_CGd.BEAT_KEY.format(audience=_aud)) or {}
+        with _col.container(border=True):
+            if not _m:
+                st.markdown(f"**{_name}** — no reading yet (one arrives within a minute of a visit)")
+                continue
+            _pct = (_m.get("rss_mb") or 0) / max(1, _m.get("limit_mb") or 1)
+            _icon = "🟢" if _pct < 0.7 else ("🟡" if _pct < 0.9 else "🔴")
+            st.markdown(f"**{_icon} {_name}**")
+            st.metric("Memory now", f"{_m.get('rss_mb')} MB", help="Cleared automatically at the limit "
+                      f"({_m.get('limit_mb')} MB) -- before Streamlit's own cut-off.")
+            st.caption(f"Peak since its last restart {_m.get('peak_mb')} MB · caches cleared {_m.get('clears')}× · "
+                       f"reading at {str(_m.get('at') or '')[11:16]} UTC")
+except Exception:                                               # noqa: BLE001
+    st.caption("Site memory isn't available just now.")
+
+st.divider()
 C.section_header("🪙", "Odds API credits — where they go")
 st.caption("Counted from what the Odds API itself reports for each call (odds_meter.py, since Nov 16). "
            "A job marked (manual) was started by hand; \"app\" is this app's own page loads. "
