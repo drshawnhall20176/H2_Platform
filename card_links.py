@@ -55,6 +55,7 @@ def _table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional
     st.caption(caption or "Tap a row to open its card.")
     it = st.session_state.pop(flag, None)
     if it is not None:
+        st.session_state.pop("_pc_from_row", None)              # Nov 29: only the opener that sets it shows it
         try:
             open_fn(it)
         except Exception:                                       # noqa: BLE001 -- a card that can't open never breaks the page

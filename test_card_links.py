@@ -117,3 +117,19 @@ def test_a_tap_opens_the_row_that_was_on_screen_even_if_the_list_changed():
     assert CL.resolve_tap(tap, on_screen) == "Gobert"
     assert CL.resolve_tap({"selection": {"rows": []}}, on_screen) is None
     assert CL.resolve_tap({"selection": {"rows": [5]}}, on_screen) is None
+
+
+def test_a_card_from_best_prices_shows_the_rows_exact_bet():
+    import time
+    import player_card as PC
+    src = {"at": time.time(), "player": "Charles Bassey", "market": "Rebounds", "side": "Under", "line": 7.5,
+           "bet": "Under 7.5 Rebounds", "book": "Fanatics", "price": 120, "model": 0.497, "coach": "B · Lean pass"}
+    card = {"Player": "Charles Bassey", "Market": "Rebounds", "Side": "Under", "Line": 7.5, "RealPrice": -125}
+    note = PC.from_row_note(card, src)
+    assert "Under 7.5 Rebounds at Fanatics +120" in note and "Coach B · Lean pass" in note
+    assert "this line at your book's price (-125)" in note
+    other = dict(card, Line=8.5, Side="Under")
+    assert "his main line (Under 8.5 Rebounds)" in PC.from_row_note(other, src)
+    assert PC.from_row_note(dict(card, Player="Someone Else"), src) == ""
+    assert PC.from_row_note(card, dict(src, at=time.time() - 3600)) == ""
+    assert PC.from_row_note(card, None) == ""
