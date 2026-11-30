@@ -1084,11 +1084,15 @@ def props_team_ids(sport_key: str, date_str: str) -> Optional[set]:
     return {str(m.get(k)) for m in sb[1] for k in ("home_id", "away_id") if m.get(k) is not None}
 
 
+READS_FRESH_S = 5400    # Nov 30: warm-slates saves hourly but GitHub often starts it late; past 60 minutes a visit
+                        # rebuilt the reads itself (seconds) -- 90 minutes covers the late start
+
+
 def saved_reads(sport_key: str, date_str: str) -> Optional[Dict]:
     try:
         import slate_store as SS
         blob = SS.load(READS_KEY.format(sport=sport_key), date_str,
-                       max_age=SS.HEAVY_FRESH_S if sport_key in HEAVY_BOARDS else SS.FRESH_S)
+                       max_age=SS.HEAVY_FRESH_S if sport_key in HEAVY_BOARDS else READS_FRESH_S)
         return SS.decode(blob) if blob is not None else None
     except Exception:                                           # noqa: BLE001
         return None
