@@ -367,6 +367,23 @@ def get_game_team_totals(game_id: str) -> Dict[int, Dict[str, float]]:
     return BB.get_game_team_totals(game_id, CDN_API, _get_json_cached, _diag, diag_seen=_diag_seen)
 
 
+def _team_totals_many(game_ids, workers: int = 6) -> Dict[str, Dict[int, Dict[str, float]]]:
+    """{game_id: get_game_team_totals(game_id)} for several games at once (each is its own ESPN read). A game whose
+    read fails gives {}."""
+    ids = [g for g in dict.fromkeys(game_ids) if g]
+    if len(ids) <= 1:
+        return {g: (get_game_team_totals(g) or {}) for g in ids}
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(g):
+        try:
+            return get_game_team_totals(g) or {}
+        except Exception:                                       # noqa: BLE001
+            return {}
+    with ThreadPoolExecutor(max_workers=min(workers, len(ids))) as ex:
+        return dict(zip(ids, ex.map(one, ids)))
+
+
 def get_team_recent_allowed_stats(team_id: int, before_date: str,
                                   n: int = CFG.RECENT_GAMES_N, days_back: int = 45) -> Dict[str, float]:
     """Average PTS/REB/AST/FG3M this team has ALLOWED over their last n completed games, plus
@@ -377,6 +394,9 @@ def get_team_recent_allowed_stats(team_id: int, before_date: str,
     monkeypatch-able — same pattern as wnba_engine.py/nba_engine.py."""
     games = get_team_recent_game_ids(team_id, before_date, n, days_back=days_back)
     totals = BM.empty_team_totals()
+    # Nov 30 (owner: player cards took 3-4 s to open): the box scores were read one game after another -- ~2 s per
+    # opponent on the card's "what tonight's defense allowed". Read side by side; the totals add up in game order.
+    box = _team_totals_many([g.get("gameId") for g in games if g.get("opp_id") is not None])
     for g in games:
         opp_id = g.get("opp_id")
         if opp_id is None:
@@ -385,7 +405,7 @@ def get_team_recent_allowed_stats(team_id: int, before_date: str,
             opp_id = int(opp_id)
         except (TypeError, ValueError):
             continue
-        game_totals = get_game_team_totals(g["gameId"])
+        game_totals = box.get(g["gameId"]) or {}
         opp_totals = game_totals.get(opp_id)
         if opp_totals:
             BM.accumulate_team_totals(totals, opp_totals)

@@ -50,6 +50,51 @@ def warm() -> int:
                 n += 1
             except Exception:                                   # noqa: BLE001
                 pass
+        n += _warm_matchups(sp)
+    return n
+
+
+def _today() -> str:
+    from datetime import datetime
+    import pytz
+    return datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+
+
+def _warm_matchups(sp: str) -> int:
+    """Nov 30 (runner profile, customer layout: ~2 s of each team's first card was ESPN box scores for "what tonight's
+    defense allowed", and 2 s once for the league defense table): read both for tonight's teams ahead of the click,
+    into the same caches the card uses (player_context.load, soft_spots.cached_league)."""
+    n = 0
+    day = _today()
+    try:
+        import soft_spots as SS
+        if sp in SS.SPORTS:
+            SS.cached_league(sp, day)
+            n += 1
+    except Exception:                                           # noqa: BLE001
+        pass
+    try:
+        import player_card as PC
+        import player_context as PCX
+        import today_visual as TV
+        if sp not in PCX.SPORTS:
+            return n
+        seen = set()
+        for r in TV.all_props(sp):
+            try:
+                ids = PCX._ids(PC.from_row(r))
+            except Exception:                                   # noqa: BLE001
+                ids = None
+            if not ids or (ids[1], ids[2]) in seen:
+                continue
+            seen.add((ids[1], ids[2]))
+            try:
+                PCX.load(sp, day, ids[0], ids[1], ids[2])
+                n += 1
+            except Exception:                                   # noqa: BLE001
+                pass
+    except Exception:                                           # noqa: BLE001
+        pass
     return n
 
 
