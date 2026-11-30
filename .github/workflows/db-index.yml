@@ -17,8 +17,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Database health
+      - name: Speed profile
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          CANCEL_STUCK: "0"
-        run: PYTHONPATH=. python tools/db_health.py
+          PAGES: "39_Analyst_Desk.py,61_Pickem_Board.py"
+          AUDIENCE: "public"
+          WARM: "0"
+          TOP: "30"
+          TOP_AT: "8"
+        run: |
+          git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
+          PYTHONPATH=. python tools/speed_profile.py
