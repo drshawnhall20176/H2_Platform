@@ -38,6 +38,20 @@ def sample():
             if first:
                 own[first] += 1
         time.sleep(DT)
+SETS = []
+if os.environ.get("TRACE_SETTINGS") == "1":
+    import model_store as _MS, json as _json, re as _re
+    _orig = _MS.get_setting
+    def _traced(key, default=None, db_path=None):
+        t = time.time()
+        v = _orig(key, default, db_path)
+        try:
+            n = len(_json.dumps(v, default=str)) if v is not None else 0
+        except Exception:
+            n = -1
+        SETS.append((time.time() - t, n, _re.sub(r"\d{4}-\d{2}-\d{2}", "<day>", str(key))))
+        return v
+    _MS.get_setting = _traced
 th = threading.Thread(target=sample, daemon=True)
 t0 = time.time()
 SHELL = os.environ.get("SHELL_APP") == "1"
@@ -58,6 +72,14 @@ for k, n in cum.most_common(22):
     print(f"   {n * DT:7.1f}s in   {k}")
 for k, n in own.most_common(8):
     print(f"   {n * DT:7.1f}s at   {k}")
+if SETS:
+    agg = {}
+    for dt, n, k in SETS:
+        a = agg.setdefault(k, [0, 0.0, 0])
+        a[0] += 1; a[1] += dt; a[2] = max(a[2], n)
+    print(f"   settings read: {len(SETS)} in {sum(x[0] for x in SETS):.1f}s")
+    for k, (c, t, n) in sorted(agg.items(), key=lambda kv: -kv[1][1])[:15]:
+        print(f"   setting {t:6.2f}s x{c:3d} {n / 1e3:8.0f} KB  {k}")
 '''
 
 
