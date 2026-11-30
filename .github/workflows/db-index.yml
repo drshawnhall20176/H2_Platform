@@ -20,11 +20,11 @@ jobs:
       - name: Speed profile
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PAGES: "18_#L01f4d2_Bet_Log.py,19_Track_Record.py,16_#L01f50d_Retrospective.py,17_Model_Dashboard.py"
+          PAGES: "41_Postgame_Review.py,20_Data_Health.py"
           AUDIENCE: "owner"
           WARM: "1"
-          TOP: "8"
-          TOP_AT: "3"
+          TOP: "25"
+          TOP_AT: "8"
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python tools/speed_profile.py
