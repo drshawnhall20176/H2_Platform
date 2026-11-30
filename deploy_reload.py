@@ -23,6 +23,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent
 CHECK_EVERY = 20.0
+KEYWORDS = ("cache", "memo")                     # module globals emptied when a module is dropped ...
+EXACT = {"_ODDS", "_ODDS_REFRESHING"}            # ... plus these (not *ODDS_KEY* maps: those are settings)
 # install-once patches and this module itself stay as they are
 KEEP = {"deploy_reload", "cache_guard", "table_style", "conftest", "__main__"}
 _STATE: Dict = {"stamp": None, "last": 0.0, "reloads": 0}
@@ -92,7 +94,10 @@ def empty_caches(module) -> int:
     n = 0
     try:
         for name, v in list(vars(module).items()):
-            if "cache" in name.lower() and not name.startswith("__") and _empty(v):
+            low = name.lower()
+            # Nov 30 (heartbeat: both sites near 2.2 GB after a day of merges): the newer in-process copies are named
+            # *_MEMO / _ODDS / _MEMO -- never emptied on a code update, so each merge could strand a copy of them
+            if not name.startswith("__") and (any(w in low for w in KEYWORDS) or name in EXACT) and _empty(v):
                 n += 1
     except Exception:                                           # noqa: BLE001
         pass

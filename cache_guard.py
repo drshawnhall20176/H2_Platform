@@ -244,8 +244,19 @@ def after_run() -> None:
         watchdog()
     except Exception:                                           # noqa: BLE001
         pass
-    try:
-        heartbeat()
+    try:                                                        # off the page's thread: never holds up a visitor
+        if time.time() - _STATE["beat"] >= BEAT_EVERY and not _STATE.get("beating"):
+            import threading
+            _STATE["beating"] = True
+
+            def _beat():
+                try:
+                    heartbeat()
+                except Exception:                               # noqa: BLE001
+                    pass
+                finally:
+                    _STATE["beating"] = False
+            threading.Thread(target=_beat, daemon=True, name="memory-heartbeat").start()
     except Exception:                                           # noqa: BLE001
         pass
 
@@ -289,11 +300,9 @@ def detail() -> dict:
         out["module_caches"] = mods
     except Exception:                                           # noqa: BLE001
         pass
-    try:
-        import collections
-        cnt = collections.Counter(type(o).__name__ for o in gc.get_objects())
-        out["objects_top"] = cnt.most_common(10)
-        out["threads"] = __import__("threading").active_count()
+    try:                                                        # (no object census: walking a 2 GB heap took
+        out["threads"] = __import__("threading").active_count()  # seconds inside a visitor's page)
+        out["gc_counts"] = list(gc.get_count())
     except Exception:                                           # noqa: BLE001
         pass
     return out
