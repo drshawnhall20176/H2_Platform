@@ -20,7 +20,7 @@ jobs:
       - name: Speed profile
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PAGES: "41_Postgame_Review.py,20_Data_Health.py"
+          PAGES: "39_Analyst_Desk.py,20_Data_Health.py"
           AUDIENCE: "owner"
           WARM: "0"
           TOP: "30"
