@@ -85,6 +85,65 @@ def trend(values: List[float], line, side: str, n: int = 5) -> Optional[Dict]:
     return {"text": f"Trend split ({k} of {len(vals)})", "tone": "split"}
 
 
+# Nov 30 (owner: "the card may say under but on the same card the trend shows the over ... without much of an
+# explanation"; research tools/trend_study.py on every graded read with 5+ earlier games, Oct 11 - Nov 29):
+#   NBA, 9,172 reads: the model's side won 50.2% when his last 5 agreed and 49.7% when they disagreed -- the trend alone
+#   predicted about as well as a coin. BUT when his last 5 ALL went the other way, the model's side won only 41% (173).
+#   Calibration (Brier, lower is better): the books' no-vig chance 0.247, a coin 0.250, last-10 rate 0.259, the
+#   model's own chance 0.271 -- the books' price is the best single guide, and the model's raw chance is worse than a
+#   coin on its own. The earned chance (books + the share of the model's disagreement its record has earned) is the one
+#   to read. NHL: the books 0.201, the model 0.207, last-10 0.218.
+TREND_STUDY = {"NBA": {"n": 173, "won": 0.41, "reads": 9172}}
+
+
+def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
+    """One line at the top of the card that reconciles its signals: {"tone": ok / caution / pass, "text"}. The side
+    stays the board's; this says whether to trust it, and why when the recent games disagree."""
+    side, line = p.get("Side") or "", _f(p.get("Line"))
+    if side not in ("Over", "Under") or line is None:
+        return None
+    other = "Over" if side == "Under" else "Under"
+    vals = [v for v in (p.get("_values") or []) if v is not None][:5]
+    k = sum(cleared(v, line, side) for v in vals) if len(vals) >= 4 else None
+    earned_, need = _f(p.get("_earned")), None
+    try:
+        import props_money as PMS
+        need = PMS.needed(p.get("RealPrice"), bool(p.get("Pickem")) or p.get("RealPrice") is None)
+    except Exception:                                           # noqa: BLE001
+        need = None
+    books = _f(p.get("MarketProb")) if not p.get("Pickem") else None
+    st_ = TREND_STUDY.get(sport)
+    if k == 0 and len(vals) >= 5:
+        txt = (f"**Pass.** His last {len(vals)} games all went {other}. When every one of a player's last five went "
+               f"against the model's side, that side won only "
+               + (f"{st_['won']:.0%} of the time ({st_['n']} {sport} picks)" if st_ else "about 4 times in 10")
+               + " — on this pattern the recent games have been right more often than the model.")
+        return {"tone": "pass", "text": txt}
+    if earned_ is not None and need is not None and earned_ < need:
+        txt = (f"**Lean {side}, not a bet.** Its earned chance is {earned_:.0%}, under the {need:.1%} this price needs "
+               "to break even.")
+        if k is not None and k <= 2:
+            txt += f" His recent games lean {other} too ({len(vals) - k} of {len(vals)})."
+        return {"tone": "caution", "text": txt}
+    why = []
+    if books is not None:
+        why.append(f"the books put the {side} at {books:.0%}" + (" too" if books >= 0.5 else ""))
+    if earned_ is not None:
+        why.append(f"its earned chance is {earned_:.0%}")
+    if k is not None and k <= 2:
+        txt = (f"**{side}, even though {len(vals) - k} of his last {len(vals)} went {other}.** "
+               + ("; ".join(why).capitalize() + ". " if why else "")
+               + "A short run of recent games has predicted about as well as a coin flip"
+               + (f" ({st_['reads']:,} {sport} reads)" if st_ else "")
+               + "; the books' price and the earned chance have been the better guides. See below for why the "
+                 "projection differs from his form.")
+        return {"tone": "caution", "text": txt}
+    txt = f"**{side}.** " + ("; ".join(why).capitalize() + "" if why else "The model's side")
+    if k is not None:
+        txt += f", and his recent games agree ({k} of {len(vals)})" if k >= 3 else ""
+    return {"tone": "ok", "text": txt + "."}
+
+
 def form_gap(p: Dict, blowout: Optional[str] = None, n: int = 7) -> Optional[str]:
     """Why the projection sits away from his recent average, when it does by 0.75+ (or 5%): his projected minutes, the
     matchup and the blowout risk -- the pieces the projection is built from."""
@@ -532,6 +591,12 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
     src = from_row_note(p, st.session_state.get(FROM_ROW_KEY))
     if src:
         st.info(src)
+    try:                                                        # Nov 30 (owner): one line that reconciles the card
+        _v = None if lean_off else verdict(p, sport)
+        if _v:
+            {"pass": st.error, "caution": st.warning}.get(_v["tone"], st.success)(_v["text"])
+    except Exception:                                           # noqa: BLE001 -- the card never breaks on it
+        pass
     note = injury_note(p, sport)
     if note:
         (st.error if note.startswith("🚑") else st.warning)(note)
@@ -544,8 +609,8 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
     C.kpi_row(kpis or [
         {"icon": "📐", "value": "—" if p.get("Projection") is None else f"{float(p['Projection']):g}",
          "label": "Projection"},
-        {"icon": "🎯", "value": _pct(p.get("ModelProb")), "label": "Model chance"},
-        {"icon": "🧮", "value": _pct(p.get("_earned")), "label": "Earned chance"},
+        {"icon": "🧮", "value": _pct(p.get("_earned")), "label": "Earned chance (read this one)"},
+        {"icon": "🎯", "value": _pct(p.get("ModelProb")), "label": "Model alone"},
         {"icon": "5️⃣", "value": hit_text(vals, line, side, 5), "label": "Last 5 vs this line"},
         {"icon": "🔟", "value": hit_text(vals, line, side, 10), "label": "Last 10 vs this line"},
     ])

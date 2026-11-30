@@ -81,6 +81,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python props_money.py fit || true
+      # Nov 30: the earned chance's last check -- how the picks the boards showed actually did (shown_cal.py)
+      - name: Shown-pick calibration refit
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python shown_cal.py fit || true
       # Nov 23: football prop candidate rules' forward record (candidate_rules.py), once a day
       - name: Candidate prop rules
         if: always()

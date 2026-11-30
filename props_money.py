@@ -285,8 +285,20 @@ def earned(sport: str, market: str, side: str, p_model_side, p_market_side=None,
 PICKEM_NEED = 0.5425       # a pick'em entry's break-even per pick (5-pick flex / 2-pick power, roughly)
 
 
-def play_earned(sport: str, p: Dict, w_by=None) -> Optional[float]:
-    """earned() for a board play."""
+def play_earned(sport: str, p: Dict, w_by=None, shown: bool = True) -> Optional[float]:
+    """earned() for a board play. Nov 30: `shown` (default) adds the last check -- how picks like it have actually
+    done when the boards showed them (shown_cal.py); False gives the chance before it."""
+    e = _play_earned(sport, p, w_by)
+    if shown and e is not None:
+        try:
+            import shown_cal as SC
+            e = SC.apply(e, bool(p.get("Pickem")))
+        except Exception:                                       # noqa: BLE001
+            pass
+    return e
+
+
+def _play_earned(sport: str, p: Dict, w_by=None) -> Optional[float]:
     mkt = None if p.get("Pickem") else p.get("MarketProb")
     if mkt is None and not p.get("Pickem") and p.get("RealPrice") is not None:   # Nov 22 (v3): a priced line without
         try:                                                    # the other side's price -- its own implied chance
