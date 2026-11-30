@@ -38,3 +38,10 @@ def test_rotation_carries_position():
     rot = {r["name"]: r for r in RP.rotation(pg, 1)}
     assert RP.pos_tag(rot["A"]) == " (PG)" and RP.pos_tag(rot["B"]) == ""
     assert "A (PG)" in RP.team_html("X", list(rot.values()))
+
+
+def test_rotation_uses_latest_games_position():
+    import rotation_panel as RP
+    pg = [{"team": 1, "game": "g2", "order": "2", "pid": 7, "name": "A", "pos": "G", "stats": {"min": 30}},
+          {"team": 1, "game": "g1", "order": "1", "pid": 7, "name": "A", "pos": "F", "stats": {"min": 30}}]
+    assert RP.rotation(pg, 1)[0]["pos"] == "G"

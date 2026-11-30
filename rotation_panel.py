@@ -38,9 +38,10 @@ def rotation(pgames: Iterable[Dict], team, last_n: int = LAST_N) -> List[Dict]:
         if m <= 0:
             continue
         r = per.setdefault(p.get("pid"), {"name": p.get("name"), "pid": p.get("pid"), "mins": 0.0, "starts": 0,
-                                           "games": 0, "of": len(keep), "pos": ""})
-        if not r["pos"] and p.get("pos") and str(p.get("pos")).upper() not in ("NONE", "NAN"):
-            r["pos"] = str(p["pos"]).upper()                   # Nov 30 (owner): his position beside his name
+                                           "games": 0, "of": len(keep), "pos": "", "_pos_at": ""})
+        if p.get("pos") and str(p.get("pos")).upper() not in ("NONE", "NAN") \
+                and str(p.get("order") or "") >= r.get("_pos_at", ""):   # Nov 30 (owner): the position he played in
+            r["pos"], r["_pos_at"] = str(p["pos"]).upper(), str(p.get("order") or "")   # his latest game
         r["mins"] += m
         r["games"] += 1
         r["starts"] += 1 if p.get("starter") else 0
