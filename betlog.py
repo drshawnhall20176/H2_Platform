@@ -309,7 +309,10 @@ def _pg_checkin(con, ok: bool) -> None:
 
 
 @contextmanager
-def _pg_conn():
+def _pg_conn(read: bool = False):
+    """A pooled connection. `read=True` (Nov 30, owner: "each page as fast as possible"): a plain read runs without a
+    transaction -- psycopg2 otherwise sends BEGIN, the query and COMMIT as three round trips (~0.2 s for any read from
+    the site); autocommit makes it one. Only for single-statement reads: nothing to roll back."""
     global _PG_SCHEMA_DONE
     con = _pg_checkout()
     ok = False
@@ -327,6 +330,17 @@ def _pg_conn():
                     cur.execute("ALTER TABLE bets ADD COLUMN IF NOT EXISTS ticket TEXT")
             con.commit()
             _PG_SCHEMA_DONE = True
+        if read:
+            con.autocommit = True
+            try:
+                yield con
+            finally:
+                try:
+                    con.autocommit = False
+                except Exception:                               # noqa: BLE001 -- a broken connection: dropped below
+                    con.close()
+            ok = True
+            return
         yield con
         con.commit()
         ok = True
