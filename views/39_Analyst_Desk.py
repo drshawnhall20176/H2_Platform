@@ -191,8 +191,8 @@ _scan_curve = CAL.corrected_for_sport(history)
 _cold = A.cold_markets(history)
 
 
-@st.cache_data(ttl=300, show_spinner=False)
 def _line_index(sport_key: str, since: str):
+    """Nov 30: line_history keeps one shared copy (5 min) that the background warm-up loads ahead of time."""
     return line_history.sport_index(sport_key, since)
 
 

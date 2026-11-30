@@ -12,6 +12,7 @@ import analyst_context as AC
 import analyst_ledger as AL
 import best_bets_data as BBD
 import line_history
+_REAL_SPORT_INDEX = line_history.sport_index         # Nov 30: the fixture stubs it; one test needs the real one
 import sports
 
 PAGE = str(Path(__file__).parent / "views" / "39_Analyst_Desk.py")
@@ -778,13 +779,18 @@ def test_the_loaders_are_cached_so_a_second_visit_does_not_repeat_the_work(desk,
 def test_line_movement_is_read_in_one_query_for_the_whole_sport_not_one_per_play(desk, monkeypatch):
     calls = []
 
-    def index(sport, since=None, db_path=None):
+    def pg_index(sport, since=None):
         calls.append((sport, since))
-        return {("Gem Guy", "Points"): [
+        return [dict(r, player="Gem Guy", market="Points") for r in [
             {"side": "Over", "line": 20.5, "price": -110, "book": "draftkings", "captured_at": "x"},
             {"side": "Over", "line": 20.5, "price": -140, "book": "draftkings", "captured_at": "y"},
-            {"side": "Under", "line": 20.5, "price": +300, "book": "draftkings", "captured_at": "z"}]}
-    monkeypatch.setattr(line_history, "sport_index", index)
+            {"side": "Under", "line": 20.5, "price": +300, "book": "draftkings", "captured_at": "z"}]]
+    # Nov 30: the reuse lives in line_history's shared copy now (the page's own cache was dropped), so the fake sits
+    # under it, at the one database read
+    monkeypatch.setattr(line_history, "sport_index", _REAL_SPORT_INDEX)
+    monkeypatch.setattr(line_history, "USING_POSTGRES", True)
+    monkeypatch.setattr(line_history, "_pg_index", pg_index)
+    line_history._INDEX_MEMO.clear()
     monkeypatch.setattr(line_history, "line_series", lambda *a, **k: pytest.fail("one query per play is the slow path"))
     at = desk()
     assert not at.exception, [e.value for e in at.exception]

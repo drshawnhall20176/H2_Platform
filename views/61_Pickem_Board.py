@@ -168,7 +168,6 @@ for _sk in {x["sport"] for x in legs}:
         _inj[_sk] = {}
 
 
-@st.cache_data(ttl=600, show_spinner=False, max_entries=8)
 def _snapshots(sk, d):
     """Today's hourly line snapshots for the sport (line_history): a book that posted a prop earlier and not in the
     latest capture has pulled it (Nov 27)."""
