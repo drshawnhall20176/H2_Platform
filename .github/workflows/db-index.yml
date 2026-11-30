@@ -10,7 +10,7 @@ permissions:
 jobs:
   index:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,10 +20,11 @@ jobs:
       - name: Speed profile
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PAGES: "40_Analyst_Record.py"
-          AUDIENCE: "public"
-          WARM: "0"
-          EXTRA_STATE: '{"record_sport": "NBA"}'
+          PAGES: "Today.py,Home.py,64_Test_List.py,18_#L01f4d2_Bet_Log.py,19_Track_Record.py,42_Progression_Plan.py,48_Reports.py,51_My_Coach.py,16_#L01f50d_Retrospective.py,17_Model_Dashboard.py,40_Analyst_Record.py,41_Postgame_Review.py,56_Model_Record.py,65_Rule_Scoreboard.py,20_Data_Health.py,21_Media_Room.py,22_Podcast_Studio.py,49_Model_Performance.py"
+          AUDIENCE: "owner"
+          WARM: "1"
+          TOP: "8"
+          TOP_AT: "3"
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python tools/speed_profile.py
