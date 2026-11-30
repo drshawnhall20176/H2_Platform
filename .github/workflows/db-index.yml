@@ -17,14 +17,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Speed profile
+      - name: Memory
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PAGES: "39_Analyst_Desk.py,61_Pickem_Board.py"
-          AUDIENCE: "public"
-          WARM: "0"
-          TOP: "30"
-          TOP_AT: "8"
         run: |
-          git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
-          PYTHONPATH=. python tools/speed_profile.py
+          PYTHONPATH=. python -c "import model_store as MS, json; [print(k, json.dumps(MS.get_setting(k))[:300]) for a in ('public','owner') for k in ('memory:'+a,)]"
