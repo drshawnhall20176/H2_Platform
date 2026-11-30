@@ -175,9 +175,24 @@ df = pd.DataFrame([{
     "Check": "⚠ Price may be stale" if r["stale"] else ""} for r in rows])
 items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in rows]
 import card_links as CL
-CL.table(df, "pe_tbl", items, CL.open_player_named(SK), hide_index=True, width="stretch",
-         caption="Tap a row to open the player card — it opens on his main line in that market, which may differ from "
-                 "this row's line and book.", column_config={
+_open_card = CL.open_player_named(SK)
+
+
+def _open_row(it):
+    """Nov 29 (owner: the row and the card disagreed): the card is told this row's exact bet and coach grade, and
+    shows them beside its own grade (his main line at your book)."""
+    import time
+    import player_card as PCD
+    st.session_state[PCD.FROM_ROW_KEY] = {
+        "at": time.time(), "player": it["player"], "market": it["market"], "side": it["side"], "line": it["line"],
+        "bet": f"{it['side']} {it['line']:g} {it['market']}", "book": BBD.O.book_label(it["book"]),
+        "price": it["price"], "model": _model(it), "coach": _coach(it) if _cg else ""}
+    _open_card(it)
+
+
+CL.table(df, "pe_tbl", items, _open_row, hide_index=True, width="stretch",
+         caption="Tap a row to open the player card. The card shows this row's exact bet and grade at the top; its "
+                 "own grade is his main line at your book's price.", column_config={
              "Price": st.column_config.NumberColumn(format="%+d"),
              "Fair price": st.column_config.NumberColumn(format="%+d"),
              "Fair chance": st.column_config.NumberColumn(format="percent"),

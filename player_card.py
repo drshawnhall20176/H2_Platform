@@ -512,6 +512,9 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
                            + '</div>'))
             + '</div></div></div>')
     st.markdown(head, unsafe_allow_html=True)
+    src = from_row_note(p, st.session_state.get(FROM_ROW_KEY))
+    if src:
+        st.info(src)
     note = injury_note(p, sport)
     if note:
         (st.error if note.startswith("🚑") else st.warning)(note)
@@ -643,6 +646,36 @@ def _coach_bets():
         import betlog as B
         return B.list_bets()
     return bets()
+
+
+FROM_ROW_KEY = "_pc_from_row"
+FROM_ROW_TTL = 900
+
+
+def from_row_note(p: Dict, src: Optional[Dict]) -> str:
+    """Nov 29 (owner: Best prices graded Charles Bassey B, his card D): a card opened from a Best prices row shows that
+    row's exact bet -- its line, book and price, with the same coach grade the table gave -- next to the card's own
+    grade, which is his main line at your book's price. "" when this card didn't come from such a row."""
+    import time
+    if not src or time.time() - float(src.get("at") or 0) > FROM_ROW_TTL:
+        return ""
+    def _n(x):
+        return " ".join(str(x or "").lower().replace(".", "").split())
+    if _n(src.get("player")) != _n(p.get("Player")):
+        return ""
+    txt = (f"**From Best prices:** {src.get('bet')} at {src.get('book')} {float(src.get('price')):+.0f}"
+           + (f" · model {float(src['model']):.0%}" if src.get("model") is not None else "")
+           + (f" · **Coach {src['coach']}**" if src.get("coach") else ""))
+    same = (src.get("market") == p.get("Market") and src.get("side") == p.get("Side")
+            and src.get("line") is not None and p.get("Line") is not None
+            and float(src["line"]) == float(p["Line"]))
+    rp = p.get("RealPrice")
+    here = "this line" if same else f"his main line ({p.get('Side') or ''} {p.get('Line')} {p.get('Market') or ''})"
+    txt += (f". The grade on the card above is {here}"
+            + (f" at your book's price ({float(rp):+.0f})" if rp is not None else " at your book's price")
+            + " — a different price, so the grade can differ.")
+    import components as C
+    return C.money_md(txt)
 
 
 def coach_grade(p: Dict, sport: str, bets=None, tag_records_for=None) -> Optional[Dict]:
