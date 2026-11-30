@@ -215,9 +215,31 @@ def load(sport: str, day: str, get=None, live: Optional[bool] = None) -> Optiona
             live = get is None and day == datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
         except Exception:                                       # noqa: BLE001
             live = False
+    saved = recalibrate(saved, sport)
     if live:
         saved = recheck(saved, sport)
     return saved
+
+
+def recalibrate(saved: Optional[Dict], sport: str) -> Optional[Dict]:
+    """Nov 30: a scan saved before the long shots' own record was applied (long_shots.LIVE_CAL) -- its rows carry no
+    "Before record" -- is re-read with it, and its top picks chosen again, so it never shows the old chances. The rows
+    stay the same rungs (the record grades them either way)."""
+    if not saved or not saved.get("rows") or any("Before record" in r for r in saved["rows"]):
+        return saved
+    import long_shots as LS
+
+    def fix(r):
+        h, p = r.get("Honest chance"), r.get("Price")
+        if h is None or not p:
+            return r
+        c = LS.live_cal(float(h), r.get("Market") or "", sport)
+        dec = 1 + (float(p) / 100 if float(p) > 0 else 100 / -float(p))
+        return dict(r, **{"Before record": h, "EV before record": r.get("EV per $1"), "Honest chance": c,
+                          "chance": c, "EV per $1": c * dec - 1, "tested": r.get("Market") in TESTED.get(sport, ())})
+    rows = [fix(r) for r in saved["rows"]]
+    rows.sort(key=lambda r: -(r.get("Honest chance") or 0))
+    return dict(saved, rows=rows, top=pick_top(rows))
 
 
 def _rung(r: Dict) -> Optional[float]:

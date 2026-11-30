@@ -73,3 +73,17 @@ def test_lead_cards_put_tested_markets_first_and_say_which_is_which():
     rows = LSS.all_rows(saved)
     assert [r["Pick"] for r in rows] == ["B 10+ Assists", "A 8+ Assists"] and rows[0]["Market"] == "✅ Assists"
     assert LSS.all_rows(None) == []
+
+
+def test_old_scan_recalibrated_on_load_nov30():
+    import long_shots_scan as LSS
+    old = {"at": "x", "rows": [
+        {"Player": "A", "Bet": "8+ Assists", "Market": "Assists", "Price": 500, "Honest chance": 0.28, "EV per $1": 0.68,
+         "Projection": 6.0, "Main line": 5.5, "Flags": ""},
+        {"Player": "B", "Bet": "200+ Rush Yards", "Market": "Rush Yards", "Price": 1500, "Honest chance": 0.12,
+         "EV per $1": 0.92, "Projection": 90, "Main line": 85.5, "Flags": ""}], "top": []}
+    got = LSS.load("NFL", "2026-11-29", get=lambda k: old, live=False)
+    a, b = {r["Player"]: r for r in got["rows"]}["A"], {r["Player"]: r for r in got["rows"]}["B"]
+    assert a["Before record"] == 0.28 and a["Honest chance"] < 0.28 and b["tested"]
+    assert [r["Player"] for r in got["top"]] == [r["Player"] for r in got["rows"] if r["EV per $1"] > 0][:len(got["top"])]
+    assert LSS.recalibrate(got, "NFL") is got                   # already carries the record
