@@ -87,3 +87,9 @@ def test_old_scan_recalibrated_on_load_nov30():
     assert a["Before record"] == 0.28 and a["Honest chance"] < 0.28 and b["tested"]
     assert [r["Player"] for r in got["top"]] == [r["Player"] for r in got["rows"] if r["EV per $1"] > 0][:len(got["top"])]
     assert LSS.recalibrate(got, "NFL") is got                   # already carries the record
+
+
+def test_note_market_with_live_record_is_not_new_nov30():
+    import long_shots_scan as LSS
+    assert LSS.note({"sport": "NHL", "Market": "Points"}) == LSS.UNTESTED_NOTE     # 422 graded rungs, -16%
+    assert LSS.note({"sport": "NFL", "Market": "Longest Reception"}) == LSS.NEW_NOTE
