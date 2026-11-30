@@ -586,15 +586,25 @@ def picks_of(by_sport: Dict, sport: str) -> List[Dict]:
     return list(v or [])
 
 
-def load_game_picks(sport: str, ungraded: bool = False, db_path: Optional[str] = None) -> List[Dict]:
+def load_game_picks(sport: str, ungraded: bool = False, db_path: Optional[str] = None,
+                    since: Optional[str] = None, until: Optional[str] = None) -> List[Dict]:
+    """`since`/`until` (ISO dates, Nov 30): only games kicking off in that window -- Today's "does this sport have
+    games" check read every game this league ever had (4-5 s cold) to look at one day."""
     if db_path is None and not available():
         return []
     try:
         with _conn(db_path) as (con, ph):
             cur = con.cursor()
-            cur.execute(f"SELECT * FROM game_picks WHERE sport={ph}" + (" AND result IS NULL AND final_home IS NULL"
-                                                                         if ungraded else "") + " ORDER BY kickoff",
-                        [sport])
+            where, args = f"sport={ph}", [sport]
+            if ungraded:
+                where += " AND result IS NULL AND final_home IS NULL"
+            if since:
+                where += f" AND kickoff >= {ph}"
+                args.append(since)
+            if until:
+                where += f" AND kickoff < {ph}"
+                args.append(until)
+            cur.execute(f"SELECT * FROM game_picks WHERE {where} ORDER BY kickoff", args)
             out = []
             for r in _rows(cur):
                 p = json.loads(r.get("payload") or "{}")
