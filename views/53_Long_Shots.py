@@ -56,6 +56,10 @@ if _scope in (_SCP.ALL, _SCP.MANY):
                            + ("" if _c["book"] is None else f" · book says {_c['book']:.0%}")
                            + f"  \n{_c['game']}" + (f" · {_c['time']}" if _c["time"] else ""))
                 st.caption(_c["note"])
+                if _c.get("Player") and st.button("Player card →", key=f"ls_all_card_{_c['sport']}_{_c['Player']}",
+                                                  width="stretch"):   # Nov 30 (owner): open his card
+                    import card_links as _CLc
+                    _CLc.open_player_named(_c["sport"])(_c)
     else:
         st.info("Nothing on today's scans is worth its price once the long shots' own record is counted — the honest "
                 "answer most nights.")
@@ -384,6 +388,10 @@ if _cards:
                        + ("" if _c["book"] is None else f" · book says {_c['book']:.0%}")
                        + f"  \n{_c['game']}" + (f" · {_c['time']}" if _c["time"] else ""))
             st.caption(_c["note"])
+            if _c.get("Player") and st.button("Player card →", key=f"ls_card_{SPORT}_{_c['Player']}",
+                                              width="stretch"):       # Nov 30 (owner): open his card
+                import card_links as _CLc
+                _CLc.open_player_named(SPORT)(_c)
     try:
         _asof = datetime.fromisoformat(_saved["at"]).astimezone(eastern).strftime("%-I:%M %p")
     except (KeyError, TypeError, ValueError):

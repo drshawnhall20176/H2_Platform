@@ -181,7 +181,8 @@ def lead_cards(saved: Optional[Dict], n: int = TOP_N) -> List[Dict]:
     return [{"pick": r.get("pick") or f"{r.get('Player')} {r.get('Bet')}", "price": r.get("Price"),
              "chance": r.get("Honest chance"), "book": r.get("Book says"), "ev": r.get("EV per $1"),
              "game": r.get("game") or "", "time": r.get("time") or "", "tested": bool(r.get("tested")),
-             "note": note(r)} for r in top[:n]]
+             "note": note(r), "Player": r.get("Player"), "Market": r.get("Market"), "Bet": r.get("Bet"),
+             "Game": r.get("game") or ""} for r in top[:n]]          # Nov 30 (owner): each card opens the player card
 
 
 def sorted_rows(saved: Optional[Dict]) -> List[Dict]:
