@@ -21,4 +21,4 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           CANCEL_STUCK: "0"
-        run: python -u tools/grade_diag.py
+        run: PYTHONPATH=. python -u tools/grade_diag.py
