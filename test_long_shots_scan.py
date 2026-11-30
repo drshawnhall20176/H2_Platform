@@ -93,3 +93,10 @@ def test_note_market_with_live_record_is_not_new_nov30():
     import long_shots_scan as LSS
     assert LSS.note({"sport": "NHL", "Market": "Points"}) == LSS.UNTESTED_NOTE     # 422 graded rungs, -16%
     assert LSS.note({"sport": "NFL", "Market": "Longest Reception"}) == LSS.NEW_NOTE
+
+
+def test_lead_cards_carry_the_player_nov30():
+    import long_shots_scan as LSS
+    c = LSS.lead_cards({"top": [{"Player": "A", "Bet": "8+ Assists", "Market": "Assists", "Price": 600,
+                                 "Honest chance": 0.2, "game": "X @ Y"}]})[0]
+    assert c["Player"] == "A" and c["Market"] == "Assists" and c["Game"] == "X @ Y"
