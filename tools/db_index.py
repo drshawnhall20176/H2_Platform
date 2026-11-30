@@ -24,19 +24,39 @@ def main() -> int:
     return 1
 
 
+def _session_url(url: str) -> str:
+    """The pooler's transaction port (6543) hands each statement to any server connection, so a SET doesn't stick and
+    the role's statement timeout cancelled the first build (Nov 29). Its session port (5432) keeps one connection."""
+    return url.replace(":6543/", ":5432/")
+
+
+def _drop_invalid(cur) -> None:
+    """A cancelled CONCURRENTLY build leaves an INVALID index behind (IF NOT EXISTS would then skip it forever)."""
+    cur.execute("SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                "WHERE NOT i.indisvalid AND c.relname = 'line_snapshots_player'")
+    for (name,) in cur.fetchall():
+        print("dropping the invalid", name, flush=True)
+        cur.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
+
+
 def _run() -> int:
     import psycopg2
-    url = os.environ["DATABASE_URL"]
-    con = psycopg2.connect(url, keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5)
+    url = _session_url(os.environ["DATABASE_URL"])
+    con = psycopg2.connect(url, keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5,
+                           options="-c statement_timeout=0")
     con.autocommit = True                                       # CONCURRENTLY can't run inside a transaction
     with con.cursor() as cur:
         cur.execute("SET statement_timeout = 0")
+        cur.execute("SHOW statement_timeout")
+        print("statement_timeout:", cur.fetchone()[0], flush=True)
+        _drop_invalid(cur)
         for q in INDEXES:
             t = time.time()
             cur.execute(q)
             print(f"{time.time() - t:6.1f}s  {q.split(' ON ')[0].split()[-1]}", flush=True)
-        cur.execute("SELECT indexname FROM pg_indexes WHERE tablename = 'line_snapshots'")
-        print("line_snapshots indexes:", [r[0] for r in cur.fetchall()])
+        cur.execute("SELECT c.relname, i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                    "JOIN pg_class t ON t.oid = i.indrelid WHERE t.relname = 'line_snapshots'")
+        print("line_snapshots indexes (name, valid):", cur.fetchall())
     con.close()
     return 0
 
