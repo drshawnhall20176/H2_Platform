@@ -417,6 +417,8 @@ def _shape(r: Dict) -> Dict:
 # process for CALLS_TTL seconds; any write in this process empties it at once. Writes elsewhere (the nightly jobs)
 # show within the minute. Callers get their own copies of the rows.
 CALLS_TTL = 60.0
+CALLS_STALE = 1800.0        # Nov 30 (live: Analyst Record 7 s on every visit a minute apart): an older copy, up to 30 min,
+                            # is shown at once while a fresh one is read in the background
 _CALLS_MEMO: Dict[tuple, tuple] = {}
 _GEN = [0]
 
@@ -431,8 +433,13 @@ def fetch_calls(sport: Optional[str] = None, since: Optional[str] = None, settle
     import time as _t
     key = (sport, since, settled_only, db_path)
     hit = _CALLS_MEMO.get(key)
-    if hit and hit[1] == _GEN[0] and _t.time() - hit[0] < CALLS_TTL:
-        return [dict(r) for r in hit[2]]
+    if hit and hit[1] == _GEN[0]:
+        age = _t.time() - hit[0]
+        if age < CALLS_TTL:
+            return [dict(r) for r in hit[2]]
+        if age < CALLS_STALE:                                   # Nov 30: serve it, refresh it behind the page
+            _refresh_later(key, sport, since, settled_only, db_path)
+            return [dict(r) for r in hit[2]]
     gen = _GEN[0]
     rows = _fetch_calls(sport, since, settled_only, db_path)
     if gen == _GEN[0]:
@@ -440,6 +447,34 @@ def fetch_calls(sport: Optional[str] = None, since: Optional[str] = None, settle
             _CALLS_MEMO.pop(next(iter(_CALLS_MEMO)))
         _CALLS_MEMO[key] = (_t.time(), gen, rows)
     return [dict(r) for r in rows]
+
+
+_REFRESHING: set = set()
+
+
+def _refresh_later(key, sport, since, settled_only, db_path) -> None:
+    """Re-read the ledger in a background thread (once per key at a time); a write meanwhile wins (the generation
+    check), and a failed read leaves the kept copy in place."""
+    import threading
+    import time as _t
+    if key in _REFRESHING:
+        return
+    _REFRESHING.add(key)
+
+    def run():
+        try:
+            gen = _GEN[0]
+            rows = _fetch_calls(sport, since, settled_only, db_path)
+            if gen == _GEN[0]:
+                _CALLS_MEMO[key] = (_t.time(), gen, rows)
+        except Exception:                                       # noqa: BLE001
+            pass
+        finally:
+            _REFRESHING.discard(key)
+    try:
+        threading.Thread(target=run, daemon=True, name="ledger_refresh").start()
+    except Exception:                                           # noqa: BLE001
+        _REFRESHING.discard(key)
 
 
 def _fetch_calls(sport: Optional[str] = None, since: Optional[str] = None, settled_only: bool = False,
