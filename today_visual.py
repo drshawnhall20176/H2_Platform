@@ -934,7 +934,10 @@ def _prop_moves_strip(sports_: Sequence[str], day: str) -> None:
     """Nov 26 (PropSeason pass 3): the biggest pregame prop line moves today, two or more books agreeing."""
     import streamlit as st
     import prop_moves as PMV
-    mv = PMV.for_sports([s for s in sports_ if s in ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")], day, _prop_index)
+    want = [s for s in sports_ if s in PMV.SPORTS]
+    mv = PMV.saved(day, want)                                   # Nov 30: the hourly job's list (~1 s saved here)
+    if mv is None:
+        mv = PMV.for_sports(want, day, _prop_index)
     if not mv:
         return
     with st.expander(f"📊 Prop market watch — biggest line moves today ({len(mv)})", expanded=False):

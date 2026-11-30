@@ -25,7 +25,7 @@ def test_batch_matches_one_at_a_time(tmp_path, monkeypatch):
 
 
 def test_fallback_keeps_each_leagues_error(monkeypatch):
-    monkeypatch.setattr(MS, "_load_many", lambda sports, ungraded: None)
+    monkeypatch.setattr(MS, "_load_many", lambda sports, ungraded, since=None, until=None: None)
 
     def one(sp, ungraded=False):
         if sp == "BAD":
