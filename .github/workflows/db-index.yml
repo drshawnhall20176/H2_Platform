@@ -21,4 +21,4 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           CANCEL_STUCK: "0"
-        run: PYTHONPATH=. TRACE=1 PAGES=Today.py,Hot_Hand,Analyst_Desk python -u tools/mem_profile.py
+        run: PYTHONPATH=. TRACE=1 FRAMES=30 PAGES=10_Hot_Hand,25_NFL_Hot,39_Analyst python -u tools/mem_profile.py

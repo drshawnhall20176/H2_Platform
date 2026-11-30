@@ -35,7 +35,7 @@ def main():
     trace = os.environ.get("TRACE") == "1"
     if trace:
         import tracemalloc
-        tracemalloc.start(1)
+        tracemalloc.start(int(os.environ.get('FRAMES', '1')))
     for f in files:
         snap0 = tracemalloc.take_snapshot() if trace else None
         t = time.time()
@@ -54,9 +54,17 @@ def main():
         last = now
         if trace:
             snap1 = tracemalloc.take_snapshot()
-            for st_ in snap1.compare_to(snap0, "lineno")[:15]:
-                fr = st_.traceback[0]
-                print(f"      {st_.size_diff / 1e6:8.1f} MB  {os.path.relpath(fr.filename, HERE)[:60]}:{fr.lineno}", flush=True)
+            mode = "traceback" if int(os.environ.get("FRAMES", "1")) > 1 else "lineno"
+            for st_ in snap1.compare_to(snap0, mode)[:(4 if mode == "traceback" else 15)]:
+                if mode == "lineno":
+                    fr = st_.traceback[0]
+                    print(f"      {st_.size_diff / 1e6:8.1f} MB  {os.path.relpath(fr.filename, HERE)[:60]}:{fr.lineno}", flush=True)
+                    continue
+                print(f"      {st_.size_diff / 1e6:8.1f} MB  traceback:", flush=True)
+                for fr in st_.traceback:
+                    fn = os.path.relpath(fr.filename, HERE)
+                    if not fn.startswith("..") and "frozen" not in fn:
+                        print(f"            {fn}:{fr.lineno}", flush=True)
     try:
         from streamlit.runtime.caching import cache_data_api, cache_resource_api
         def _flat(x):
