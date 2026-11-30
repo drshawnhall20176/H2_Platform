@@ -151,7 +151,7 @@ def clear_module_caches() -> int:
         n += len(memo)
         memo.clear()
     for mod, attr in (("pick_records", "_TAG_MEMO"), ("pick_records", "_LEAN_MEMO"), ("model_record", "_LH_MEMO"),
-                      ("grading_history", "_RECORDED_MEMO")):   # Nov 30: morning-review reads
+                      ("grading_history", "_RECORDED_MEMO"), ("betlog", "_BETS_MEMO"), ("model_store", "_READ_MEMO")):   # Nov 30: morning-review reads
         m = sys.modules.get(mod)
         c = getattr(m, attr, None) if m else None
         if isinstance(c, dict):

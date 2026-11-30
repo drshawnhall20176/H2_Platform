@@ -109,11 +109,13 @@ def _whole(ver, _all_rows):
     return AT.record_csv(_all_rows), AL.record_fingerprint(_all_rows)
 
 
-try:
-    _ver = AL.calls_version()
+try:                                                            # Nov 30 (owner's live profile): keyed on what the
+    _ver = (len(all_rows), max((max(str(r.get(k) or "") for k in   # record holds -- its size and newest change -- not
+                                    ("logged_at", "settled_at", "marked_at", "published_at"))  # on when it was re-read
+                               for r in all_rows), default=""))
 except Exception:                                               # noqa: BLE001
     _ver = None
-if _ver is None or _ver[1] is None:                             # no kept copy to key on: work it out now
+if _ver is None:                                                # nothing to key on: work it out now
     _D = _derive(sport_pick, _today, all_rows, rows, graded)
     _W = (AT.record_csv(all_rows), AL.record_fingerprint(all_rows))
 else:
