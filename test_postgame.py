@@ -295,3 +295,26 @@ def test_display_name_combos_grade():
     assert PG.stat_value("NBA", "Turnovers", box) == 3.0
     assert PG.stat_value("NBA", "RA", box) == 13.0
     assert PG.stat_value("NBA", "Nonsense", box) is None
+
+
+def test_los_angeles_clippers_matches_espns_la_clippers():
+    """Nov 30 audit: ESPN names them "LA Clippers"; the boards say "Los Angeles Clippers"."""
+    import postgame as PG
+    la = PG._aliases({"displayName": "LA Clippers", "shortDisplayName": "Clippers", "abbreviation": "LAC",
+                      "location": "LA", "name": "Clippers", "id": "12"})
+    gs = PG._aliases({"displayName": "Golden State Warriors", "shortDisplayName": "Warriors", "abbreviation": "GS",
+                      "location": "Golden State", "name": "Warriors", "id": "9"})
+    assert PG._is("los angeles clippers", la) and PG._is("golden state warriors", gs)
+    assert PG._is("lac", la) and not PG._is("los angeles lakers", la) and not PG._is("la", gs)
+    board = {"events": [{"id": "1", "competitions": [{"competitors": [
+        {"team": {"displayName": "Golden State Warriors", "name": "Warriors", "abbreviation": "GS", "location": "Golden State", "id": "9"}},
+        {"team": {"displayName": "LA Clippers", "name": "Clippers", "abbreviation": "LAC", "location": "LA", "id": "12"}}]}]}]}
+    fetch = lambda url, params=None: board if url.endswith("scoreboard") else {}       # noqa: E731
+    out = PG.fetch_results("NBA", "2026-11-29", [("Los Angeles Clippers", "Golden State Warriors")], fetch=fetch)
+    assert ("Los Angeles Clippers", "Golden State Warriors") in out
+
+
+def test_college_nicknames_never_match_on_their_own():
+    import postgame as PG
+    az = PG._aliases({"displayName": "Arizona Wildcats", "name": "Wildcats", "abbreviation": "ARIZ", "location": "Arizona"})
+    assert not PG._is("kentucky wildcats", az, nick=False) and PG._is("kentucky wildcats", az)

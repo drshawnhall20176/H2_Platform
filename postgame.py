@@ -261,6 +261,16 @@ def _aliases(team: Dict) -> set:
     return {_norm(v) for v in vals if v}
 
 
+PRO_NICKNAMES = ("NBA", "WNBA", "NFL", "NHL", "MLB")       # nicknames are unique only in the pro leagues
+
+
+def _is(name: str, aliases: set, nick: bool = True) -> bool:
+    """Our team name is one of ESPN's names for the team -- or ends in ESPN's nickname for it. Nov 30 (3 AM audit):
+    ESPN calls the Clippers "LA Clippers", the boards "Los Angeles Clippers", so that game never graded or settled."""
+    return name in aliases or (nick and any(len(x) > 3 and not x.isdigit() and name.endswith(" " + x)
+                                            for x in aliases))
+
+
 def _team_alias(sport: str, team) -> str:
     t = str(team or "")
     if sport == "NFL":
@@ -289,7 +299,8 @@ def fetch_results(sport: str, slate_date: str, games: Sequence[Tuple[str, str]],
     for team, opp in dict.fromkeys(games):
         a, b = _team_alias(sport, team), _team_alias(sport, opp)
         for eid, al in events:
-            if len(al) == 2 and ((a in al[0] and b in al[1]) or (a in al[1] and b in al[0])):
+            nk = sport in PRO_NICKNAMES
+            if len(al) == 2 and ((_is(a, al[0], nk) and _is(b, al[1], nk)) or (_is(a, al[1], nk) and _is(b, al[0], nk))):
                 if eid not in cache:
                     cache[eid] = parse(fetch(f"{base}/summary", {"event": eid}))
                 out[(team, opp)] = cache[eid]
