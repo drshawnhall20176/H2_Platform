@@ -123,3 +123,13 @@ def test_nhl_lean_is_judged_on_win_chance_not_the_puck_line():
     road = [dict(r, model_p=0.45) for r in up]
     text = " ".join(i["detail"] for i in DC.check_bias("2026-11-25", load=lambda lg: road if lg == "NHL" else [], now=now))
     assert "NHL game model leans road on 14 of 14" in text
+
+
+def test_parlay_ticket_price_past_10000_is_real_nov30():
+    import betlog as BL
+    import data_checks as DC
+    hdr = {"id": 1, "slate_date": "2026-11-28", "market": BL.PARLAY_MARKET, "ticket": "T1", "entry_odds": 25000}
+    assert BL.is_parlay_header(hdr) and DC.check_prices([hdr], [], "2026-11-30") == []
+    assert DC.check_prices([dict(hdr, entry_odds=50)], [], "2026-11-30")          # still impossible
+    assert DC.check_prices([{"id": 2, "slate_date": "2026-11-28", "market": "Points", "entry_odds": 25000}], [],
+                           "2026-11-30")
