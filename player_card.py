@@ -233,6 +233,30 @@ SLOT_NAME = {"G": "guards", "F": "forwards", "C": "centers", "PG": "point guards
              "WR": "wide receivers", "TE": "tight ends", "D": "defensemen"}
 
 
+POS_WORD = {"G": "Guard", "F": "Forward", "C": "Center", "PG": "Point guard", "SG": "Shooting guard",
+            "SF": "Small forward", "PF": "Power forward", "GF": "Guard-forward", "FC": "Forward-center",
+            "QB": "Quarterback", "RB": "Running back", "FB": "Fullback", "WR": "Wide receiver", "TE": "Tight end",
+            "K": "Kicker", "P": "Punter", "LB": "Linebacker", "DL": "Defensive line", "DE": "Defensive end",
+            "DT": "Defensive tackle", "CB": "Cornerback", "S": "Safety", "DB": "Defensive back",
+            "D": "Defenseman", "LW": "Left wing", "RW": "Right wing"}
+
+
+def pos_label(slot, sport: str = "") -> str:
+    """Nov 30 (owner: "add the player's position to the game and player card ... who is playing what role"): his
+    position as a word ("Guard", "Left wing"); "" when unknown. NHL's G is a goalie, basketball's a guard."""
+    k = str(slot or "").strip().upper()
+    if not k or k in ("NONE", "NAN"):
+        return ""
+    if k == "G" and sport == "NHL":
+        return "Goalie"
+    return POS_WORD.get(k, k)
+
+
+def pos_short(slot) -> str:
+    k = str(slot or "").strip().upper()
+    return "" if k in ("", "NONE", "NAN") else k
+
+
 def matchup_chip(factor, slot=None) -> Optional[Dict]:
     """Nov 25: tonight's defense against his position, from the matchup factor the projection already uses (what this
     defense allows his position vs the league average, this season blended with last). Words, not a letter grade:
@@ -575,7 +599,9 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
             f'border-radius:14px;padding:16px 20px;margin:4px 0 10px;">'
             f'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">'
             f'<div><div style="color:{HB.INK};font-size:22px;font-weight:800;line-height:1.15;">{p.get("Player")}</div>'
-            f'<div style="color:{HB.INK_SOFT};font-size:13.5px;margin-top:3px;">{sport} · {p.get("Team") or ""}'
+            f'<div style="color:{HB.INK_SOFT};font-size:13.5px;margin-top:3px;">{sport} · '
+            + (f'<b style="color:{HB.INK};">{pos_label(p.get("_slot"), sport)}</b> · ' if pos_label(p.get("_slot"), sport) else "")
+            + f'{p.get("Team") or ""}'
             f' vs {p.get("Opp") or p.get("Versus") or ""} · {p.get("Time") or ""}</div>'
             f'<div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">{HB.bet_chip(bet or "Info only")}'
             + (f' {HB.chip(str(p.get("_use") or p.get("Use")), HB.BLUE)}' if (p.get("_use") or p.get("Use")) else "")
