@@ -230,6 +230,83 @@ else:
                {"icon": "✅", "value": str(s["winning"]), "label": "From pick types with a winning record"},
                {"icon": "🏟️", "value": str(s["lines"]), "label": "Playable game lines"},
                {"icon": "📅", "value": str(len(s["sports"])), "label": "Sports with a pick"}])
+# Nov 30 (owner: "solid non-risky picks as well as high risk ones"): three lanes, each with one rule, a stake and a record
+@st.cache_data(ttl=1800, show_spinner=False)
+def _lane_records(today_s):
+    import lanes as _LA
+    import ev_board as _EV
+    from datetime import date as _date
+    core = _LA.core_record(_LA.ledger_picks(_date.fromisoformat(today_s)))
+    since = (_date.fromisoformat(today_s) - timedelta(days=30)).isoformat()
+    ev_all = _EV.load(since)
+    value = _EV.record(r for r in ev_all if r.get("book") not in _EV.OFFSHORE)
+    today_ev = [r for r in ev_all if r.get("day") == today_s and r.get("book") not in _EV.OFFSHORE
+                and not _EV.model_disagrees(r.get("model"), r.get("fair"))]
+    return core, value, today_ev
+
+
+def _lanes_panel():
+    import lanes as _LA
+    import pick_ledger as _PLg
+    core_rec, value_rec, today_ev = _lane_records(_day)
+    _now_u = datetime.now(pytz.utc)
+    pool = [r for r in rows if not picked or r.get("sport") in picked]
+    core = _LA.core_picks(pool, started=lambda r: _PLg.started(_day, r, _now_u))
+    vals = sorted([r for r in today_ev if (not picked or r.get("sport") in picked)
+                   and not _PLg.started(_day, {"kickoff": r.get("kickoff")}, _now_u)], key=lambda r: -(r.get("ev") or 0))[:2]
+    try:
+        import long_shots_scan as _LSSl
+        _ls = []
+        for _k in _LSSl.SPORTS:
+            if picked and _k not in picked:
+                continue
+            for c in _LSSl.lead_cards(_LSSl.load(_k, _day)):
+                _ls.append(dict(c, sport=_k))
+        _ls.sort(key=lambda c: -(c.get("chance") or 0))
+        longs = _ls[:2]
+    except Exception:                                           # noqa: BLE001
+        longs = []
+    C.section_header("🧭", "Three lanes", "One rule, one stake and one record each — and no play when nothing clears.")
+    a, b, c = st.columns(3)
+    with a.container(border=True):
+        st.markdown(f"**🛡️ Core — lower risk** · {_LA.STAKE['core']}  \n{_LA.status(core_rec)}: "
+                    f"{_LA.record_text(core_rec)}")
+        if core:
+            for r in core:
+                st.markdown(f"- **{r.get('pick')}** {float(r['price']):+.0f} · earned "
+                            f"{float(r.get('earned') or r.get('chance')):.0%} vs {_LA.needed(r['price']):.0%} needed")
+        else:
+            st.caption("No core play right now — nothing at a short price clears its break-even by 3 points.")
+        st.caption("Short-priced player picks (−101 to −200) whose earned chance clears the price by 3+ points, and "
+                   "whose last five games didn't all go the other way.")
+    with b.container(border=True):
+        st.markdown(f"**💲 Value — price edges** · {_LA.STAKE['value']}  \n{_LA.status(value_rec)}: "
+                    f"{_LA.record_text(value_rec)}")
+        if vals:
+            for r in vals:
+                st.markdown(f"- **{r.get('player')} {r.get('side')} {r.get('line')} {r.get('market')}** "
+                            f"{float(r['price']):+.0f} at {r.get('book')} · {float(r['ev']):+.0%} edge (first seen)")
+        else:
+            st.caption("No price edge on today's board yet.")
+        st.caption("A licensed book paying more than the market's fair price. Prices move — check it on Best prices.")
+    with c.container(border=True):
+        st.markdown(f"**💎 Long shot — high risk** · {_LA.STAKE['longshot']}  \n⛔ Losing record: 21–127 on the "
+                    "page's leads, Nov 1–29 (−16% a pick)")
+        if longs:
+            for x in longs:
+                st.markdown(f"- **{x['pick']}** {float(x['price']):+.0f} · {(x.get('chance') or 0):.0%} honest chance ({x['sport']})")
+        else:
+            st.caption("No long shot is worth its price after the long shots' own record.")
+        st.caption("Chances corrected by the long shots' record. Expect long losing runs; a tenth of a unit.")
+
+
+if not _past:
+    try:
+        with _PF.timed("Three lanes"):
+            _lanes_panel()
+    except Exception:                                           # noqa: BLE001 -- never costs the page
+        pass
+
 if not s["picks"] and not _past:                                # Nov 26 (owner): say why, never a bare 0
     try:
         _keys = [k for k in props_sports if not picked or k in picked]
