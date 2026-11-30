@@ -81,7 +81,12 @@ def wanted() -> bool:
         import streamlit as st
         if st.secrets.get("AUDIENCE", "owner") != "owner":
             return False
-        return str(st.query_params.get("profile", "")) == "1"
+        # Nov 30: sticky for the session -- page links, row ticks and card clicks drop the URL's ?profile=1, so once a
+        # run sees it every later run in the session is profiled too, until ?profile=0
+        q = str(st.query_params.get("profile", ""))
+        if q in ("0", "1"):
+            st.session_state["_h2_profile"] = q == "1"
+        return bool(st.session_state.get("_h2_profile"))
     except Exception:                                           # noqa: BLE001
         return False
 

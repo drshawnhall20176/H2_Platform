@@ -345,3 +345,27 @@ def test_box_scores_are_fetched_side_by_side():
     games = [(f"Away {i}", f"Home {i}") for i in range(6)]
     out = PG.fetch_results("NBA", "2026-11-29", games, fetch=fetch)
     assert set(out) == set(games) and peak[0] > 1
+
+
+def test_postgame_page_reads_a_settled_day_saved_and_saves_a_newly_graded_one(monkeypatch):
+    """Nov 30: a settled day's grades are saved once and read back after that -- no snapshots or box scores for it."""
+    from streamlit.testing.v1 import AppTest
+    snaps = [dict(snap("Jordan Love", "GB", "Pass Attempts", 30.0, 29.5, "Over", opp=30.0, use=PE.USE_PARLAY, slot="QB"),
+                  slate_date="2026-10-30")]
+    loaded, saved = [], {}
+    monkeypatch.setattr(MS, "snapshot_dates", lambda sport, db_path=None: ["2026-10-30", "2026-10-29"])
+    monkeypatch.setattr(MS, "load_snapshots", lambda sport=None, dates=None, db_path=None: (loaded.append(list(dates or [])), snaps)[1])
+    monkeypatch.setattr(MS, "list_tuning", lambda active_only=True, db_path=None: [])
+    pre = [dict(snaps[0], slate_date="2026-10-29", actual=40.0, result="hit", model_hit=True)]
+    monkeypatch.setattr(MS, "get_settings", lambda keys, db_path=None: {k: pre for k in keys if k.endswith(":2026-10-29")})
+    monkeypatch.setattr(MS, "save_setting", lambda k, v, db_path=None: saved.__setitem__(k, v) or True)
+    box = PG.football_box(SUMMARY)
+    monkeypatch.setattr(PG, "fetch_results", lambda sport, d, games, fetch=None: {("GB", "CAR"): box})
+    real_grade = PG.grade
+    monkeypatch.setattr(PG, "grade", lambda sn, res: [dict(r, result="hit") for r in real_grade(sn, res)])
+    at = AppTest.from_file(str(Path(__file__).parent / "views" / "41_Postgame_Review.py"), default_timeout=30)
+    at.session_state["sport"] = "NFL"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert all("2026-10-29" not in d for d in loaded)            # the saved day was never re-graded
+    assert any(k.endswith(":NFL:2026-10-30") for k in saved)      # the newly graded, settled day was saved
