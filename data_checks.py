@@ -89,8 +89,19 @@ def check_closes(bets: Sequence[Dict], today: str, days: int = 7) -> List[Dict]:
 
 def check_prices(bets: Sequence[Dict], ledger_rows: Sequence[Dict], today: str, days: int = 7) -> List[Dict]:
     since = (date.fromisoformat(today) - timedelta(days=days)).isoformat()
+    # Nov 30: a parlay ticket's total price can be past +10000 for real (a long-shot ticket), so only a price between
+    # -100 and +100 is impossible there
+    import betlog as _BL
+
+    def _bad(b, o):
+        if _BL.is_parlay_header(b):
+            try:
+                return -100 < float(o) < 100
+            except (TypeError, ValueError):
+                return False
+        return bad_odds(o)
     bb = [b for b in bets if str(b.get("slate_date") or "") >= since
-          and (bad_odds(b.get("entry_odds")) or bad_odds(b.get("close_odds")))]
+          and (_bad(b, b.get("entry_odds")) or _bad(b, b.get("close_odds")))]
     lb = [r for r in ledger_rows if bad_odds(r.get("price"))]
     out = []
     if bb:
