@@ -22,7 +22,7 @@ def test_a_table_row_opens_its_card_once():
     at = AppTest.from_function(app, default_timeout=30)
     at.run()
     assert not at.exception and at.session_state["opened"] == []
-    at.session_state["t__open"] = 1
+    at.session_state["t__open"] = "b"                                     # Nov 29: the marker holds the row's item
     at.run()
     assert at.session_state["opened"] == ["b"]
     at.run()
@@ -107,3 +107,13 @@ def test_game_line_rows_become_coach_items():
     import coach as CO
     chk = CO.ticket_check([it], "Singles", 1.0, 0.0, None, [], "2026-11-29")
     assert chk["grade"] and chk["legs"][0]["verdict"]
+
+
+def test_a_tap_opens_the_row_that_was_on_screen_even_if_the_list_changed():
+    import card_links as CL
+    on_screen = ["Shamet", "Carter", "Gobert"]
+    tap = {"selection": {"rows": [2], "columns": []}}
+    # the page's new list (games started and dropped off) is never consulted: the tap is the row that was shown
+    assert CL.resolve_tap(tap, on_screen) == "Gobert"
+    assert CL.resolve_tap({"selection": {"rows": []}}, on_screen) is None
+    assert CL.resolve_tap({"selection": {"rows": [5]}}, on_screen) is None
