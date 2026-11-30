@@ -673,7 +673,7 @@ def generic_fetch_info(sport_key: str, date_str: str) -> Optional[Dict]:
 # per key at a time); older, the visit waits for the feed. Same memory as the 10-minute cache it replaces.
 ODDS_FRESH_S = 600
 ODDS_STALE_S = 1800
-ODDS_MAX_KEYS = 32
+ODDS_MAX_KEYS = 12             # live objects, bigger than the old cache's pickles: today's sports only
 _ODDS: Dict[Tuple, Tuple[float, List[Dict]]] = {}
 _ODDS_REFRESHING: set = set()
 _ODDS_LOCK = __import__("threading").Lock()

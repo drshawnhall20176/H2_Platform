@@ -459,3 +459,16 @@ def test_pg_batches_runs_of_the_same_statement(monkeypatch):
     assert sum(counts[:10]) == 8 and len(counts) == 17
     assert calls[0] == ("values", "INSERT INTO analyst_calls (a,b) VALUES %s ON CONFLICT (a, b) DO NOTHING RETURNING 1", 10)
     assert calls[1] == ("batch", "UPDATE analyst_calls SET x=%s WHERE a=%s", 6) and calls[2][0] == "one"
+
+
+def test_the_ledger_is_read_once_a_minute_and_a_write_refreshes_it(monkeypatch):
+    """Nov 30: the Analyst Desk read its whole ledger on every visit (~2 s live)."""
+    reads = []
+    monkeypatch.setattr(AL, "_fetch_calls", lambda *a: reads.append(a) or [{"id": 1, "hit": None}])
+    AL._CALLS_MEMO.clear()
+    a = AL.fetch_calls(sport="NBA")
+    a[0]["hit"] = 1                                                    # a caller changes its copy
+    assert AL.fetch_calls(sport="NBA") == [{"id": 1, "hit": None}] and len(reads) == 1
+    AL._wrote()                                                        # this process wrote to the ledger
+    AL.fetch_calls(sport="NBA")
+    assert len(reads) == 2

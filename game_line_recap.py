@@ -44,8 +44,27 @@ def _agrees(r: Dict, league: str) -> bool:
         return False
 
 
+_GRADE_MEMO: Dict[tuple, tuple] = {}
+GRADE_TTL = 900.0               # Nov 30 (live profile): the Analyst Desk re-graded seven days on every visit
+
+
 def grade_day(league: str, day: str, rows: Optional[List[Dict]] = None) -> Dict[str, Dict]:
-    """{group: {w, l, p, units, items: [(result, label)]}} for one league's graded board on `day`."""
+    """{group: {w, l, p, units, items: [(result, label)]}} for one league's graded board on `day`. Read from the
+    database it is kept GRADE_TTL seconds per process."""
+    if rows is None:
+        import time as _t
+        hit = _GRADE_MEMO.get((league, day))
+        if hit and _t.time() - hit[0] < GRADE_TTL:
+            return hit[1]
+        out = _grade_day(league, day, None)
+        if len(_GRADE_MEMO) >= 64:
+            _GRADE_MEMO.pop(next(iter(_GRADE_MEMO)))
+        _GRADE_MEMO[(league, day)] = (_t.time(), out)
+        return out
+    return _grade_day(league, day, rows)
+
+
+def _grade_day(league: str, day: str, rows: Optional[List[Dict]] = None) -> Dict[str, Dict]:
     if rows is None:
         import todays_best as TB
         try:
