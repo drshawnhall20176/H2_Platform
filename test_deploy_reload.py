@@ -63,3 +63,25 @@ def test_every_kept_module_is_reloaded_by_the_app_on_new_code():
     reloaded = {"cache_guard" if "_CG" in block else None, "table_style" if "table_style" in block else None}
     for name in DR.KEEP - {"deploy_reload", "conftest", "__main__"}:
         assert name in reloaded, f"{name} is kept across updates but never reloaded"
+
+
+def test_memo_globals_are_emptied_too():
+    """Nov 30: _ODDS / _SETTING_MEMO / _CALLS_MEMO were never emptied on a code update."""
+    import types
+    import deploy_reload as DR
+    m = types.ModuleType("m")
+    m._ODDS = {("k",): (0, [1, 2])}
+    m._SETTING_MEMO = {"a": (0, "x")}
+    m._CALLS_MEMO = {("s",): 1}
+    m.SPORTS = {"NBA": 1}                                             # not a cache: left alone
+    assert DR.empty_caches(m) == 3
+    assert not m._ODDS and not m._SETTING_MEMO and not m._CALLS_MEMO and m.SPORTS == {"NBA": 1}
+
+
+def test_settings_maps_named_odds_are_left_alone():
+    import types
+    import deploy_reload as DR
+    m = types.ModuleType("m")
+    m.EXTRA_ODDS_KEYS = ["player_points"]
+    m.MARKET_TO_ODDS_KEY = {"Points": "player_points"}
+    assert DR.empty_caches(m) == 0 and m.EXTRA_ODDS_KEYS and m.MARKET_TO_ODDS_KEY
