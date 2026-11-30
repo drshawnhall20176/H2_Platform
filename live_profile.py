@@ -86,9 +86,28 @@ def wanted() -> bool:
         return False
 
 
+_LAST: dict = {}                    # page -> the last profiled load's report (pages that end with st.stop() can't
+                                    # draw after it, so their report shows on the next profiled load)
+
+
+def _page() -> str:
+    try:
+        import streamlit as st
+        return str(getattr(st.context, "url", "") or "").split("?")[0].rstrip("/").split("/")[-1] or "today"
+    except Exception:                                           # noqa: BLE001
+        return "?"
+
+
 def begin() -> Optional[Sampler]:
     try:
-        return Sampler().start() if wanted() else None
+        if not wanted():
+            return None
+        prev = _LAST.get(_page())
+        if prev:
+            import streamlit as st
+            with st.expander("🔬 Live profile of the previous load of this page (only you see this)", expanded=False):
+                st.markdown(prev)
+        return Sampler().start()
     except Exception:                                           # noqa: BLE001
         return None
 
@@ -98,8 +117,12 @@ def end(s: Optional[Sampler]) -> None:
         return
     try:
         s.stop()
+        rep = s.report()
+        if len(_LAST) > 40:
+            _LAST.pop(next(iter(_LAST)))
+        _LAST[_page()] = rep
         import streamlit as st
         with st.expander("🔬 Live profile of this load (only you see this)", expanded=True):
-            st.markdown(s.report())
+            st.markdown(rep)
     except Exception:                                           # noqa: BLE001
         pass
