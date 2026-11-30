@@ -180,16 +180,38 @@ def band_label(i: int, market: str, league: str) -> str:
         f"{f(lo * sd)}–{f(hi * sd)} {'goal' if sd < 5 else 'pt'} gap"
 
 
+LEAN_TTL = 600
+_LEAN_MEMO: Dict = {}
+
+
 def lean_records(league: str, days: int = DAYS, recs=None) -> Dict:
     """{"Spread" / "Total" / "Moneyline": (wins, decided)} for the model's leans over the last `days` days, plus
     {("Spread" / "Total", gap band): (wins, decided)} split by the size of the disagreement."""
+    cutoff = (date.today() - timedelta(days=days)).isoformat()
     if recs is None:
+        # Nov 30 (live profile: Today spent ~0.5 s of its 1.2 s here on every visit): only the window's games are read,
+        # and each league's answer is kept LEAN_TTL seconds (records move only as games are graded)
+        import time as _t
+        key = (league, days, cutoff)
+        hit = _LEAN_MEMO.get(key)
+        if hit and _t.time() - hit[0] < LEAN_TTL:
+            return dict(hit[1])
         try:
             import model_store as MS
-            recs = MS.load_game_picks(league)
+            try:
+                recs = MS.load_game_picks(league, since=cutoff)
+            except TypeError:                                   # a stand-in without the window
+                recs = MS.load_game_picks(league)
         except Exception:                                       # noqa: BLE001
-            recs = []
-    cutoff = (date.today() - timedelta(days=days)).isoformat()
+            recs = None
+        if recs is None:
+            return lean_records(league, days, recs=[])
+        res = lean_records(league, days, recs=recs)
+        if recs:
+            if len(_LEAN_MEMO) > 40:
+                _LEAN_MEMO.clear()
+            _LEAN_MEMO[key] = (_t.time(), res)
+        return dict(res)
     out = {"Spread": [0, 0], "Total": [0, 0], "Moneyline": [0, 0]}
     for r in recs or []:
         if str(r.get("kickoff") or "")[:10] < cutoff:

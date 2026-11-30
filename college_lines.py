@@ -56,7 +56,11 @@ def _close_gap(league: str, day: str, recs: Optional[List[Dict]]) -> Dict[str, D
         import candidate_rules as CR
         if recs is None:
             import model_store as MS
-            recs = MS.load_game_picks(league)
+            try:                                                # Nov 30: only the day's games (picks() reads no more)
+                since, until = MS.day_window(day)
+                recs = MS.load_game_picks(league, since=since, until=until)
+            except TypeError:
+                recs = MS.load_game_picks(league)
         start = datetime.fromisoformat(day + "T05:00:00+00:00")
         return {c["game"]: c for c in CR.picks(recs, day, now=start)}
     except Exception:                                           # noqa: BLE001
