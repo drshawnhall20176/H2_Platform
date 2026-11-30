@@ -129,13 +129,14 @@ _SNAP_SCHEMA_DONE = False
 
 
 @contextmanager
-def _conn(db_path: Optional[str] = None):
+def _conn(db_path: Optional[str] = None, read: bool = False):
     db_path = db_path or DB_PATH
-    """(connection, placeholder). Postgres through the Bet Log's connection; SQLite otherwise."""
+    """(connection, placeholder). Postgres through the Bet Log's connection; SQLite otherwise. `read=True`: a single
+    read, run in one round trip (betlog._pg_conn)."""
     if _pg() and db_path == DB_PATH:
         import betlog as B
         global _SNAP_SCHEMA_DONE
-        with B._pg_conn() as con:
+        with B._pg_conn(read=read and _SNAP_SCHEMA_DONE) as con:
             if not _SNAP_SCHEMA_DONE:                           # Nov 17: once per process, not on every read
                 # Nov 29 (owner: the site slowed to a stall): ALTER TABLE takes the table's exclusive lock even when
                 # the column already exists, and a waiting ALTER queues every read of prop_snapshots behind it. With
@@ -310,7 +311,7 @@ def load_snapshots(sport: Optional[str] = None, dates: Optional[List[str]] = Non
     if db_path is None and not available():
         return []
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             where, args = [], []
             if sport:
@@ -330,7 +331,7 @@ def snapshot_dates(sport: str, db_path: Optional[str] = None) -> List[str]:
     if db_path is None and not available():
         return []
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             cur.execute(f"SELECT DISTINCT slate_date FROM prop_snapshots WHERE sport={ph} ORDER BY slate_date DESC",
                         [sport])
@@ -586,15 +587,25 @@ def picks_of(by_sport: Dict, sport: str) -> List[Dict]:
     return list(v or [])
 
 
-def load_game_picks(sport: str, ungraded: bool = False, db_path: Optional[str] = None) -> List[Dict]:
+def load_game_picks(sport: str, ungraded: bool = False, db_path: Optional[str] = None,
+                    since: Optional[str] = None, until: Optional[str] = None) -> List[Dict]:
+    """`since`/`until` (ISO dates, Nov 30): only games kicking off in that window -- Today's "does this sport have
+    games" check read every game this league ever had (4-5 s cold) to look at one day."""
     if db_path is None and not available():
         return []
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
-            cur.execute(f"SELECT * FROM game_picks WHERE sport={ph}" + (" AND result IS NULL AND final_home IS NULL"
-                                                                         if ungraded else "") + " ORDER BY kickoff",
-                        [sport])
+            where, args = f"sport={ph}", [sport]
+            if ungraded:
+                where += " AND result IS NULL AND final_home IS NULL"
+            if since:
+                where += f" AND kickoff >= {ph}"
+                args.append(since)
+            if until:
+                where += f" AND kickoff < {ph}"
+                args.append(until)
+            cur.execute(f"SELECT * FROM game_picks WHERE {where} ORDER BY kickoff", args)
             out = []
             for r in _rows(cur):
                 p = json.loads(r.get("payload") or "{}")
@@ -768,7 +779,7 @@ def get_setting(key: str, default=None, db_path: Optional[str] = None):
         if hit and time.time() - hit[0] < SETTING_TTL:
             return default if hit[1] is None else json.loads(hit[1])
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             cur.execute(f"SELECT value FROM app_settings WHERE key={ph}", [key])
             row = cur.fetchone()
@@ -790,7 +801,7 @@ def get_settings(keys: List[str], db_path: Optional[str] = None) -> Dict[str, An
         return {}
     try:
         out = {}
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             for i in range(0, len(keys), 200):
                 part = keys[i:i + 200]
@@ -801,6 +812,40 @@ def get_settings(keys: List[str], db_path: Optional[str] = None) -> Dict[str, An
         return out
     except Exception:                                           # noqa: BLE001
         return {}
+
+
+def prefetch_settings(keys: List[str]) -> int:
+    """Nov 30 (Today made 26 separate ~0.2 s reads): read many settings in ONE query and keep them in the per-process
+    memo, so the get_setting calls that follow are instant. Missing keys are remembered as missing; big values (over
+    SETTING_MEMO_MAX_BYTES) are left for get_setting to read itself. Returns how many were fetched."""
+    if not _pg():
+        return 0
+    now = time.time()
+    keys = [k for k in dict.fromkeys(keys or []) if k and not (
+        _SETTING_MEMO.get(k) and now - _SETTING_MEMO[k][0] < SETTING_TTL)]
+    if not keys:
+        return 0
+    try:
+        raw = {}
+        with _conn(None, read=True) as (con, ph):
+            cur = con.cursor()
+            for i in range(0, len(keys), 200):
+                part = keys[i:i + 200]
+                cur.execute(f"SELECT key, value FROM app_settings WHERE key IN ({','.join([ph] * len(part))})", part)
+                for k, v in cur.fetchall():
+                    raw[k] = v
+    except Exception:                                           # noqa: BLE001
+        return 0
+    n = 0
+    for k in keys:
+        v = raw.get(k)
+        if v is not None and len(v) > SETTING_MEMO_MAX_BYTES:
+            continue
+        if len(_SETTING_MEMO) >= _SETTING_MEMO_MAX:
+            _SETTING_MEMO.pop(next(iter(_SETTING_MEMO)))
+        _SETTING_MEMO[k] = (now, v)
+        n += 1
+    return n
 
 
 def save_setting(key: str, value, db_path: Optional[str] = None) -> bool:
@@ -908,7 +953,7 @@ def load_blobs(kind: str, keys: List[str], db_path: Optional[str] = None) -> Dic
         return {}
     out: Dict[str, str] = {}
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             for i in range(0, len(keys), 500):
                 part = keys[i:i + 500]

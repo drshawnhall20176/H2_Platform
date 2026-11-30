@@ -150,7 +150,11 @@ def has_games(key: str, day: str):
     try:
         if key in sports.LAB_SPORTS:
             import lab_schedule as LS
-            return bool(LS.rows(key, LS.load(key), _dt.strptime(day, "%Y-%m-%d").date()))
+            import model_store as MS
+            from datetime import timedelta as _td
+            d = _dt.strptime(day, "%Y-%m-%d").date()
+            lo, hi = (d - _td(days=1)).isoformat(), (d + _td(days=2)).isoformat()   # UTC kickoffs around the ET day
+            return bool(LS.rows(key, LS.load(key, lambda lg: MS.load_game_picks(lg, since=lo, until=hi)), d))
         if key == "UFC":                                        # Nov 25: fight days only (the free events list)
             import ufc_engine as UE
             k = odds_key()
