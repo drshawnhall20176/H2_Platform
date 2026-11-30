@@ -542,15 +542,21 @@ def rewrite_game_pick_payload(sport: str, game_id: str, payload: Dict, db_path: 
         return False
 
 
-def _load_many(sports, ungraded: bool) -> Optional[Dict[str, List[Dict]]]:
+def _load_many(sports, ungraded: bool, since: Optional[str] = None,
+               until: Optional[str] = None) -> Optional[Dict[str, List[Dict]]]:
     if not available() or not sports:
         return None
     try:
-        with _conn(None) as (con, ph):
+        with _conn(None, read=True) as (con, ph):
             cur = con.cursor()
-            cur.execute(f"SELECT * FROM game_picks WHERE sport IN ({', '.join([ph] * len(sports))})"
-                        + (" AND result IS NULL AND final_home IS NULL" if ungraded else "") + " ORDER BY kickoff",
-                        list(sports))
+            q, args = f"SELECT * FROM game_picks WHERE sport IN ({', '.join([ph] * len(sports))})", list(sports)
+            if ungraded:
+                q += " AND result IS NULL AND final_home IS NULL"
+            if since:
+                q, args = q + f" AND kickoff >= {ph}", args + [since]
+            if until:
+                q, args = q + f" AND kickoff < {ph}", args + [until]
+            cur.execute(q + " ORDER BY kickoff", args)
             out: Dict[str, List[Dict]] = {}
             for r in _rows(cur):
                 p = json.loads(r.get("payload") or "{}")
@@ -561,17 +567,31 @@ def _load_many(sports, ungraded: bool) -> Optional[Dict[str, List[Dict]]]:
         return None
 
 
-def game_picks_by_sport(sports, ungraded: bool = False) -> Dict[str, List[Dict]]:
+def day_window(date_str: str) -> tuple:
+    """(since, until) of UTC kickoffs that can fall on the US/Eastern day `date_str` -- a day either side."""
+    from datetime import date as _d, timedelta as _td
+    d = _d.fromisoformat(str(date_str)[:10])
+    return (d - _td(days=1)).isoformat(), (d + _td(days=2)).isoformat()
+
+
+def game_picks_by_sport(sports, ungraded: bool = False, day: Optional[str] = None) -> Dict[str, List[Dict]]:
+    """`day` (Nov 30, live profile: Today spent ~2 s decoding every game pick ever saved to show one day's games):
+    only games that can kick off on that US/Eastern day."""
+    since, until = day_window(day) if day else (None, None)
     """Nov 26 (owner: speed): every league's game picks in ONE query -- Today's soccer section asked once per league,
     up to 57 connections and ~12 of the page's 15 seconds. Falls back to one league at a time (load_game_picks) when
     the single query can't run."""
     sports = [str(x) for x in sports or []]
-    got = _load_many(sports, ungraded)
+    got = _load_many(sports, ungraded, since, until)
     if got is None:
         out = {}
         for sp in sports:
             try:
-                out[sp] = load_game_picks(sp, ungraded=ungraded)
+                try:
+                    out[sp] = load_game_picks(sp, ungraded=ungraded, since=since, until=until) if since else \
+                        load_game_picks(sp, ungraded=ungraded)
+                except TypeError:                               # a stand-in without the window: read all of it
+                    out[sp] = load_game_picks(sp, ungraded=ungraded)
             except Exception as exc:                            # noqa: BLE001 -- kept, raised by picks_of
                 out[sp] = exc
         return out

@@ -44,7 +44,7 @@ try:                                                            # Nov 30: the pa
     import model_store as _MSp
     _sp = [s_.key for s_ in sports.enabled_sports()]
     _MSp.prefetch_settings(
-        [f"brief:{_day}:{k}" for k in ("picks", "morning")] + [f"linemove:{_day}", f"games_on:{_day}", "rules:stages",
+        [f"brief:{_day}:{k}" for k in ("picks", "morning")] + [f"linemove:{_day}", f"games_on:{_day}", "rules:stages", f"propmoves:{_day}",
                                                                "soccer_slate"]
         + [f"{pfx}:{k}:{_day}" for k in _sp for pfx in ("todays_best", "todays_best_all")]
         + [f"records:lean:{k}" for k in _sp])

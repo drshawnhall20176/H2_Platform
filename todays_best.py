@@ -253,7 +253,7 @@ def game_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
     import model_store as MS
     leagues = list(leagues) if leagues is not None else list(GAME_LEAGUES) + [k for k in H.LEAGUES if k not in GAME_LEAGUES]
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=not past)    # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=not past, day=date_str)   # Nov 30: that day only
     for lg in leagues:
         try:
             recs = MS.picks_of(_all, lg)
@@ -564,7 +564,7 @@ def winner_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
     import model_store as MS
     leagues = list(leagues) if leagues is not None else list(WINNER_LEAGUES) + [k for k in H.LEAGUES if k not in WINNER_LEAGUES]
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=not past)    # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=not past, day=date_str)   # Nov 30: that day only
     for lg in leagues:
         try:
             recs = MS.picks_of(_all, lg)
@@ -668,7 +668,7 @@ def soccer_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
     if leagues is None:
         leagues = SP.slate_leagues() or list(D.LEAGUES)
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=not past)    # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=not past, day=date_str)   # Nov 30: that day only
     for lg in leagues:
         try:
             recs = SP.dedupe(MS.picks_of(_all, lg))
@@ -716,7 +716,7 @@ def soccer_flags(date_str: str, leagues=None) -> List[Dict]:
     if leagues is None:
         leagues = SP.slate_leagues() or list(D.LEAGUES)
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=True)        # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=True, day=date_str)       # Nov 30: that day only
     for lg in leagues:
         try:
             recs = SP.dedupe(MS.picks_of(_all, lg))

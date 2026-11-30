@@ -132,6 +132,13 @@ def main() -> int:
         total_recorded += report["snapshots_recorded"]
         total_seen += report["offers_seen"]
 
+    try:                                                       # Nov 30: Today's prop market watch, computed once
+        import prop_moves as PMV
+        from datetime import datetime as _dt
+        import pytz as _tz
+        print(f"prop moves saved: {PMV.save_today(_dt.now(_tz.timezone('US/Eastern')).strftime('%Y-%m-%d'))}")
+    except Exception as ex:  # noqa: BLE001
+        print(f"prop moves not saved: {type(ex).__name__}")
     print(f"Recorded {total_recorded} new line-movement snapshot(s) out of {total_seen} offer(s) "
          f"checked ({total_seen - total_recorded} unchanged since last capture, correctly skipped).")
     return 0

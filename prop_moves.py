@@ -45,7 +45,7 @@ def moves(index: Dict[Tuple[str, str], List[Dict]], now: Optional[datetime] = No
     out = []
     for (player, market), rows in (index or {}).items():
         per_book: Dict[str, List[Dict]] = {}
-        game = None
+        game = first_start = None
         for r in rows:
             if str(r.get("side") or "").lower() != side.lower() or r.get("line") is None:
                 continue
@@ -55,6 +55,7 @@ def moves(index: Dict[Tuple[str, str], List[Dict]], now: Optional[datetime] = No
                 continue                                        # started games and in-game captures never count
             per_book.setdefault(str(r.get("book")), []).append(r)
             game = game or r.get("game")
+            first_start = first_start or start
         deltas = []
         opens, lasts = [], []
         for lst in per_book.values():
@@ -76,7 +77,8 @@ def moves(index: Dict[Tuple[str, str], List[Dict]], now: Optional[datetime] = No
         d = median(same)
         o = median(opens)
         out.append({"player": player, "market": market, "game": game, "open": o, "now": o + d, "delta": d,
-                    "books": len(same), "pct": abs(d) / max(abs(o), 1.0)})
+                    "books": len(same), "pct": abs(d) / max(abs(o), 1.0),
+                    "start": first_start.isoformat() if first_start else None})
     return sorted(out, key=lambda m: -m["pct"])
 
 
@@ -121,3 +123,40 @@ def for_sports(sports_: Iterable[str], day: str, index_for=None, now: Optional[d
         names = market_names(sp)
         out += [dict(m, sport=sp, market=names.get(m["market"], m["market"])) for m in moves(idx, now)]
     return sorted(out, key=lambda m: -m["pct"])[:n]
+
+
+# --------------------------------------------------------------------------- saved once an hour (Nov 30)
+# Live profile: Today spent ~1 s loading every line snapshot of the day to build this strip. The hourly capture job
+# computes it once (save_today) and the page reads the short list back, dropping games that have started since.
+SAVED_KEY = "propmoves:{day}"
+SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")
+SAVED_FRESH_MIN = 120
+
+
+def save_today(day: str, put=None, index_for=None, now: Optional[datetime] = None) -> int:
+    now = now or datetime.now(timezone.utc)
+    mv = for_sports(SPORTS, day, index_for=index_for, now=now, n=40)
+    if put is None:
+        import model_store as MS
+        put = MS.save_setting
+    put(SAVED_KEY.format(day=day), {"at": now.isoformat(timespec="seconds"), "moves": mv})
+    return len(mv)
+
+
+def saved(day: str, sports_: Iterable[str], get=None, now: Optional[datetime] = None, n: int = 8) -> Optional[List[Dict]]:
+    """The saved list for `day`, games not yet started, these sports -- or None when nothing fresh is saved."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        if get is None:
+            import model_store as MS
+            get = MS.get_setting
+        rec = get(SAVED_KEY.format(day=day)) or {}
+        at = _ts(rec.get("at"))
+        if not at or (now - at).total_seconds() > SAVED_FRESH_MIN * 60:
+            return None
+        want = set(sports_)
+        out = [m for m in rec.get("moves") or [] if m.get("sport") in want
+               and (_ts(m.get("start")) or now) > now]
+        return out[:n]
+    except Exception:                                           # noqa: BLE001
+        return None

@@ -222,7 +222,9 @@ def _pg_series(sport, player, market, side=None, book=None) -> List[Dict]:
 def _pg_index(sport, since=None) -> List[Dict]:
     from psycopg2.extras import RealDictCursor
     # Nov 21: the columns readers use, not every column (the page audit's biggest memory line)
-    q, params = ("SELECT captured_at, game, player, market, side, line, price, book FROM line_snapshots "
+    # Nov 30: + commence_time -- prop_moves needs each game's start; without it every move was skipped (the Today
+    # page's market watch was empty from Nov 21 on)
+    q, params = ("SELECT captured_at, commence_time, game, player, market, side, line, price, book FROM line_snapshots "
                  "WHERE sport=%s"), [sport]
     if since:
         q += " AND captured_at>=%s"
