@@ -22,5 +22,5 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           CANCEL_STUCK: "0"
         run: |
-          PYTHONPATH=. AUDIENCE=public SPORT=NBA PAGES=Today.py,53_Long_Shots.py,61_Pickem_Board.py,39_Analyst_Desk.py,56_Model_Record.py python -u tools/speed_profile.py
+          PYTHONPATH=. AUDIENCE=public SPORT=NBA PAGES=56_Model_Record.py python -u tools/speed_profile.py
           PYTHONPATH=. AUDIENCE=owner SPORT=NBA PAGES=41_Postgame_Review.py python -u tools/speed_profile.py
