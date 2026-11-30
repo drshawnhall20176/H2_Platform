@@ -401,3 +401,29 @@ def fetch_graded_plays(sport: str, market: Optional[str] = None, since_date: Opt
             "_slate_date": r.get("slate_date"), "_graded_at": r.get("graded_at"),
         })
     return out
+
+
+# Nov 30 (owner-page audit: the Retrospective rewrote the same graded day on every visit -- the bulk of its 4.7 s first
+# visit): the page records a day through this, which skips a write this process already made for the exact same graded
+# rows in the last RECORD_ONCE_S seconds. record_graded_slate itself is unchanged.
+RECORD_ONCE_S = 1800
+_RECORDED_MEMO: Dict[tuple, float] = {}
+
+
+def _plays_sig(plays) -> int:
+    return hash(tuple((p.get("PlayerId"), p.get("Market"), p.get("Side"), p.get("Line"), p.get("Hit"), p.get("Actual"),
+                       p.get("Rank"), p.get("GameMargin"), p.get("TeamMargin")) for p in plays or []))
+
+
+def should_record(slate_date: str, sport: str, graded_plays: List[Dict], db_path: Optional[str] = None) -> bool:
+    """False when this process wrote these exact graded rows for the day in the last RECORD_ONCE_S seconds; True (and
+    noted) otherwise -- the caller then writes."""
+    import time as _t
+    key = (slate_date, sport, db_path, _plays_sig(graded_plays))
+    at = _RECORDED_MEMO.get(key)
+    if at is not None and _t.time() - at < RECORD_ONCE_S:
+        return False
+    if len(_RECORDED_MEMO) > 200:
+        _RECORDED_MEMO.clear()
+    _RECORDED_MEMO[key] = _t.time()
+    return True
