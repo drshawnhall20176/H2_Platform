@@ -15,6 +15,8 @@ def script():
     import streamlit as st
     import today_visual as TV
     HERE = os.getcwd()
+    import nav_layout as NL
+    st.session_state[NL.PREVIEW_KEY] = True                     # the customer layout's card extras, as the owner sees
     rows = TV.all_props("NBA")
     games = []
     for r in rows:
@@ -60,8 +62,8 @@ def script():
         for i, r in enumerate(ps):
             dt, cum = sample(lambda: TV.player_view(r, "NBA", rows, key=f"k{i}_{abs(hash(g))}"))
             print(f"CARD game#{games.index(g)} player#{i} {dt:.2f}s", flush=True)
-            if i == 0:
-                for k, n in cum.most_common(18):
+            if i <= 1:
+                for k, n in cum.most_common(30):
                     print(f"   {n * 0.02:6.2f}s in {k}", flush=True)
 
 
