@@ -17,14 +17,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Speed profile
+      - name: Card profile
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PAGES: "41_Postgame_Review.py,20_Data_Health.py"
-          AUDIENCE: "owner"
-          WARM: "1"
-          TOP: "25"
-          TOP_AT: "8"
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
-          PYTHONPATH=. python tools/speed_profile.py
+          PYTHONPATH=. python tools/card_profile.py
