@@ -28,7 +28,7 @@ SINCE = "2026-11-21"                     # the first slate with a ledger
 STRONG_N = 15
 PER_SPORT = 5                            # Nov 21: no one sport fills the list (the first earned list was 15 NCAAF Unders)
 KEEP = ("sport", "kind", "pick", "player", "pid", "market", "side", "line", "price", "book", "chance", "money", "lock",
-        "game", "time", "pickem_only", "edge", "use", "stake", "raw_chance", "earned", "earned_edge", "rule_v", "kind",
+        "game", "time", "pickem_only", "edge", "use", "stake", "raw_chance", "earned", "earned_pre", "earned_edge", "rule_v", "kind",
         # game lines
         "league", "game_id", "money_market", "money_side", "money_line", "money_score", "kickoff")
 
