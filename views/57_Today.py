@@ -40,6 +40,16 @@ def _to_today():
 
 _sel = st.session_state["today_day"]
 _day = _sel.strftime("%Y-%m-%d")
+try:                                                            # Nov 30: the page's settings in one query, not 26
+    import model_store as _MSp
+    _sp = [s_.key for s_ in sports.enabled_sports()]
+    _MSp.prefetch_settings(
+        [f"brief:{_day}:{k}" for k in ("picks", "morning")] + [f"linemove:{_day}", f"games_on:{_day}", "rules:stages",
+                                                               "soccer_slate"]
+        + [f"{pfx}:{k}:{_day}" for k in _sp for pfx in ("todays_best", "todays_best_all")]
+        + [f"records:lean:{k}" for k in _sp])
+except Exception:                                               # noqa: BLE001
+    pass
 _past = _sel < _today
 _when = "Today" if _sel == _today else ("Yesterday" if (_today - _sel).days == 1 else
                                         "Tomorrow" if (_sel - _today).days == 1 else "")
