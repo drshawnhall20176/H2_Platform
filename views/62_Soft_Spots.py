@@ -93,7 +93,7 @@ class _NoGames(Exception):
     kept "No NBA games on this date" up for 15 minutes on a 10-game night)."""
 
 
-@st.cache_data(ttl=900, show_spinner="Reading the league's defenses…", max_entries=4)
+@st.cache_data(ttl=10800, show_spinner="Reading the league's defenses…", max_entries=4)   # Nov 30: 15 min -> 3 h, as All picks' copy
 def _load(day: str):
     games = PD.list_games("NBA", day)
     if not games:

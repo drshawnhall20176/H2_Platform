@@ -8,12 +8,14 @@ def test_heartbeat_saves_once_a_minute(monkeypatch):
     assert CG.heartbeat(now=1000.0, save=lambda k, v: saved.append((k, v)), audience="public")
     assert not CG.heartbeat(now=1030.0, save=lambda k, v: saved.append((k, v)), audience="public")
     assert CG.heartbeat(now=1061.0, save=lambda k, v: saved.append((k, v)), audience="public")
-    k, v = saved[0]
-    assert k == "memory:public" and v["rss_mb"] == 512 and v["limit_mb"] == CG.limit_mb() and len(saved) == 2
+    beats = [(k, v) for k, v in saved if k == "memory:public"]
+    k, v = beats[0]
+    assert v["rss_mb"] == 512 and v["limit_mb"] == CG.limit_mb() and len(beats) == 2
+    assert any(k == "memory_detail:public" for k, _ in saved)               # the detail under its own key
 
 
-def test_the_limit_is_lower_now():
-    assert CG.limit_mb() <= 1000
+def test_the_limit_sits_above_normal_use():
+    assert 1000 < CG.limit_mb() <= 1600
 
 
 def test_a_clear_that_does_not_help_backs_off(monkeypatch):
