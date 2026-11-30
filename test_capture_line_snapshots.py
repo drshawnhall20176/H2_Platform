@@ -189,3 +189,36 @@ def test_bulk_save_writes_only_moved_prices(tmp_path, monkeypatch):
     assert LH.record_snapshots_bulk("NBA", recs, db_path=db) == 0           # unchanged -> nothing written
     recs[0]["price"] = -125
     assert LH.record_snapshots_bulk("NBA", recs, db_path=db) == 1
+
+
+def test_capture_dedupe_reads_only_recent_rows(monkeypatch):
+    """Nov 30 audit: the last-line lookup is bounded by captured_at so it uses the (sport, captured_at) index."""
+    import contextlib
+    import sys
+    import types
+    import line_history as LH
+    seen = []
+
+    class Cur:
+        def execute(self, q, params=None):
+            seen.append((q, params))
+        def fetchall(self):
+            return []
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    class Con:
+        def cursor(self):
+            return Cur()
+
+    monkeypatch.setattr(LH, "USING_POSTGRES", True)
+    monkeypatch.setattr(LH, "_pg_conn", lambda: contextlib.nullcontext(Con()))
+    fake = types.ModuleType("psycopg2.extras")
+    fake.execute_values = lambda cur, q, rows, *a, **k: seen.append((q, rows))
+    monkeypatch.setitem(sys.modules, "psycopg2.extras", fake)
+    LH.record_snapshots_bulk("NBA", [{"player": "A", "market": "Points", "side": "Over", "line": 20.5, "price": -110,
+                                      "book": "fanduel", "game": "X @ Y"}])
+    q, params = seen[0]
+    assert "captured_at >= %s" in q and params[0] == "NBA" and params[2] == ["X @ Y"]

@@ -31,7 +31,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS line_snapshots (
 CREATE INDEX IF NOT EXISTS line_snapshots_sport_captured ON line_snapshots (sport, captured_at);
 CREATE INDEX IF NOT EXISTS line_snapshots_player ON line_snapshots (sport, player, market);
 """
+
+DEDUPE_DAYS = 8                 # an NFL game's lines are saved all week; 8 days covers it
 
 _FIELDS = ["captured_at", "sport", "game", "player", "market", "side", "line",
            "price", "book", "commence_time"]
@@ -291,10 +293,15 @@ def record_snapshots_bulk(sport: str, records: List[Dict], db_path: Optional[str
                                                       db_path=db_path, captured_at=captured_at))
     from psycopg2.extras import execute_values
     games = sorted({r.get("game") for r in recs if r.get("game")})
+    # Nov 30 (3 AM audit): this lookup ran on every capture (hourly lines, closing lines) and, with no index on game,
+    # read most of the 400 MB table each time -- 2-5 s a call and the week's disk budget. A game's last saved line is
+    # always recent, so look back DEDUPE_DAYS on the (sport, captured_at) index. Missing an older one only means one
+    # extra (identical) row is saved, never a lost one.
+    since = (datetime.now(timezone.utc) - timedelta(days=DEDUPE_DAYS)).isoformat(timespec="seconds")
     with _pg_conn() as con, con.cursor() as cur:
         cur.execute("SELECT DISTINCT ON (player, market, side, book) player, market, side, book, line, price "
-                    "FROM line_snapshots WHERE sport=%s AND game = ANY(%s) "
-                    "ORDER BY player, market, side, book, id DESC", (sport, games))
+                    "FROM line_snapshots WHERE sport=%s AND captured_at >= %s AND game = ANY(%s) "
+                    "ORDER BY player, market, side, book, id DESC", (sport, since, games))
         last = {(a, b, c, d): (e, f) for a, b, c, d, e, f in cur.fetchall()}
         new, seen = [], set()
         for r in recs:
