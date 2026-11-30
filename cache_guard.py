@@ -92,7 +92,11 @@ def install() -> None:
             kw.setdefault("max_entries", DEFAULT_MAX_ENTRIES)
             return orig(func, **kw) if func is not None else orig(**kw)
 
-        def __getattr__(self, name):                            # .clear() and anything else
+        def clear(self):                                        # Nov 30: Refresh buttons and the watchdog also
+            orig.clear()                                        # empty the engines' and the odds' own caches
+            clear_module_caches()
+
+        def __getattr__(self, name):                            # anything else
             return getattr(orig, name)
 
     st.cache_data = _Guarded()
@@ -127,6 +131,11 @@ def clear_module_caches() -> int:
         if isinstance(c, dict):
             n += len(c)
             c.clear()
+    bbd = sys.modules.get("best_bets_data")                     # Nov 30: the odds feed's kept copies
+    odds = getattr(bbd, "_ODDS", None) if bbd else None
+    if isinstance(odds, dict):
+        n += len(odds)
+        odds.clear()
     return n
 
 

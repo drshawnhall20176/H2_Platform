@@ -667,12 +667,70 @@ def generic_fetch_info(sport_key: str, date_str: str) -> Optional[Dict]:
 
 # Nov 28 (owner: "yes speed up"): lines and reads saved 10 minutes (was 5) -- the Pick'em board rebuilt them on most
 # visits; warm-pickem.yml opens it every 10 minutes. Prices can be up to 10 minutes old (owner accepted).
-@st.cache_data(ttl=600, show_spinner=False, max_entries=32)   # Nov 20: bounded memory under load
+# Nov 30 (owner: every page at an A; live profile: Pick'em spent 8 of 11 s and the Analyst Desk 3 s waiting on the odds
+# feed): the props fetches keep one copy per sport and day in this process. Under ODDS_FRESH_S it is used as is; up to
+# ODDS_STALE_S it is shown at once while a background thread fetches fresh prices for the next visitor (one refresh
+# per key at a time); older, the visit waits for the feed. Same memory as the 10-minute cache it replaces.
+ODDS_FRESH_S = 600
+ODDS_STALE_S = 1800
+ODDS_MAX_KEYS = 32
+_ODDS: Dict[Tuple, Tuple[float, List[Dict]]] = {}
+_ODDS_REFRESHING: set = set()
+_ODDS_LOCK = __import__("threading").Lock()
+
+
+def _swr(key: Tuple, fetch, now: Optional[float] = None) -> List[Dict]:
+    import threading
+    import time as _t
+    now = _t.time() if now is None else now
+    hit = _ODDS.get(key)
+    if hit is not None:
+        age = now - hit[0]
+        if age <= ODDS_FRESH_S:
+            return hit[1]
+        if age <= ODDS_STALE_S:
+            with _ODDS_LOCK:
+                go = key not in _ODDS_REFRESHING
+                _ODDS_REFRESHING.add(key)
+            if go:
+                def work():
+                    try:
+                        _odds_put(key, fetch())
+                    except Exception:                           # noqa: BLE001 -- the old copy stays
+                        pass
+                    finally:
+                        _ODDS_REFRESHING.discard(key)
+                threading.Thread(target=work, daemon=True, name="odds-refresh").start()
+            return hit[1]
+    v = fetch()
+    _odds_put(key, v)
+    return v
+
+
+def _odds_put(key: Tuple, v: List[Dict]) -> None:
+    import time as _t
+    with _ODDS_LOCK:
+        _ODDS[key] = (_t.time(), v)
+        while len(_ODDS) > ODDS_MAX_KEYS:
+            _ODDS.pop(next(iter(_ODDS)))
+
+
+def _clear_odds() -> None:
+    _ODDS.clear()
+
+
 def fetch_generic_offers(sport_key: str, date_str: str, api_key: str) -> List[Dict]:
-    """The ONE real-offers fetch for every non-MLB sport (MLB has fetch_mlb_real_lines): cached, so
-    load_generic_best_bets_board and Slip Lab — which needs the raw per-book offers, not just the
-    plays built from them — share a single Odds API spend instead of each paying for the same
-    slate. Raises on failure (callers already have their own fail-soft handling)."""
+    """The ONE real-offers fetch for every non-MLB sport (MLB has fetch_mlb_real_lines): kept per process (see _swr),
+    so load_generic_best_bets_board and Slip Lab — which needs the raw per-book offers, not just the plays built from
+    them — share a single Odds API spend instead of each paying for the same slate. Raises on failure (callers
+    already have their own fail-soft handling)."""
+    return _swr(("generic", sport_key, date_str), lambda: _fetch_generic_offers(sport_key, date_str, api_key))
+
+
+fetch_generic_offers.clear = _clear_odds                       # the st.cache_data API callers use
+
+
+def _fetch_generic_offers(sport_key: str, date_str: str, api_key: str) -> List[Dict]:
     sport = sports.get(sport_key)
     try:
         offers, info = O.fetch_slate_props(date_str, api_key, list(sport.markets), sport=sport.odds_sport_key)
@@ -684,12 +742,21 @@ def fetch_generic_offers(sport_key: str, date_str: str, api_key: str) -> List[Di
     return offers
 
 
-@st.cache_data(ttl=600, show_spinner=False, max_entries=32)
 def fetch_pickem_extra_offers(sport_key: str, date_str: str, api_key: str,
                               event_ids: Optional[Tuple[str, ...]] = None) -> List[Dict]:
     """Nov 18: the Pick'em Board's own fetch -- Underdog, Dabble, ParlayPlay and the Novig / ProphetX exchanges
     (odds_api.PICKEM_EXTRA_FETCH, 5 books = one region's credits a market). Only the Pick'em Board pays for it; the
-    boards' main fetch is unchanged. Fails soft to [] (the board still works from the main fetch)."""
+    boards' main fetch is unchanged. Fails soft to [] (the board still works from the main fetch). Kept per process
+    like fetch_generic_offers (Nov 30)."""
+    return _swr(("pickem", sport_key, date_str, event_ids),
+                lambda: _fetch_pickem_extra_offers(sport_key, date_str, api_key, event_ids))
+
+
+fetch_pickem_extra_offers.clear = _clear_odds
+
+
+def _fetch_pickem_extra_offers(sport_key: str, date_str: str, api_key: str,
+                               event_ids: Optional[Tuple[str, ...]] = None) -> List[Dict]:
     sport = sports.get(sport_key)
     try:
         offers, _info = O.fetch_slate_props(date_str, api_key, list(sport.markets), sport=sport.odds_sport_key,

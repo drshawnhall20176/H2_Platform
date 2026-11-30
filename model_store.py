@@ -834,6 +834,36 @@ def get_settings(keys: List[str], db_path: Optional[str] = None) -> Dict[str, An
         return {}
 
 
+def settings_field(keys: List[str], field: str) -> Dict[str, Any]:
+    """Nov 30 (Pick'em's 30-day record downloaded 30 whole saved boards -- megabytes -- to read each day's small
+    "graded" summary): {key: value[field]} for the keys that have it, the field picked out by the database. SQLite
+    and failures fall back to reading each value."""
+    keys = list(dict.fromkeys(k for k in keys or [] if k))
+    if not keys:
+        return {}
+    if _pg():
+        try:
+            out = {}
+            with _conn(None, read=True) as (con, ph):
+                cur = con.cursor()
+                for i in range(0, len(keys), 200):
+                    part = keys[i:i + 200]
+                    cur.execute(f"SELECT key, (value::jsonb) -> {ph} FROM app_settings "
+                                f"WHERE key IN ({','.join([ph] * len(part))})", [field] + part)
+                    for k, v in cur.fetchall():
+                        if v is not None:
+                            out[k] = json.loads(v) if isinstance(v, str) else v
+            return out
+        except Exception:                                       # noqa: BLE001
+            pass
+    out = {}
+    for k in keys:
+        v = get_setting(k)
+        if isinstance(v, dict) and v.get(field) is not None:
+            out[k] = v[field]
+    return out
+
+
 def prefetch_settings(keys: List[str]) -> int:
     """Nov 30 (Today made 26 separate ~0.2 s reads): read many settings in ONE query and keep them in the per-process
     memo, so the get_setting calls that follow are instant. Missing keys are remembered as missing; big values (over

@@ -395,6 +395,15 @@ def record(app: str, today, days: int = 30, get: Callable = None) -> Dict:
     """The board's graded record for `app` over the last `days` days (summaries added up)."""
     from datetime import timedelta
     tot = {"days": 0, "n": 0, "hits": 0, "chance_sum": 0.0, "cleared_n": 0, "cleared_hits": 0, "cleared_chance": 0.0}
+    if get is None:                                             # Nov 30 (live profile: 2.5 s): just each day's
+        try:                                                    # "graded" summary, all days in one query
+            import model_store as MS
+            keys = {(today - timedelta(days=i)).isoformat(): KEY.format(app=app, date=(today - timedelta(days=i)).isoformat())
+                    for i in range(1, days + 1)}
+            got = MS.settings_field(list(keys.values()), "graded")
+            get = lambda k, d=None: ({"graded": got[k]} if k in got else d)   # noqa: E731
+        except Exception:                                       # noqa: BLE001
+            get = None
     for i in range(1, days + 1):
         rec = board(app, (today - timedelta(days=i)).isoformat(), get) or {}
         g = rec.get("graded")
