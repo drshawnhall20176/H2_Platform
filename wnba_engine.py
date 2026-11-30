@@ -102,7 +102,7 @@ def _get_json_cached(url: str, params: Optional[Dict] = None) -> Optional[Dict]:
     """_get_json, but de-duplicated within this process — see _response_cache above."""
     key = (url, tuple(sorted((params or {}).items())))
     if key not in _response_cache:
-        _response_cache[key] = _get_json(url, params)
+        return BB.cache_put(_response_cache, key, _get_json(url, params))   # Nov 30: slimmed + capped (memory)
     return _response_cache[key]
 
 
