@@ -392,8 +392,32 @@ def load_odds(sport: str, slate_date: str, home: str, away: str, markets,
 
 
 # --------------------------------------------------------------------------- morning reports (daily_review.py)
+# --------------------------------------------------------------------------- Nov 30: short-lived kept reads
+_READ_MEMO: Dict[tuple, tuple] = {}
+
+
+def _kept(key: tuple, ttl: float, read):
+    """A read kept `ttl` seconds per process (callers get their own copy); an empty answer isn't kept."""
+    import copy as _copy
+    import time as _t
+    hit = _READ_MEMO.get(key)
+    if hit and _t.time() - hit[0] < ttl:
+        return _copy.deepcopy(hit[1])
+    v = read()
+    if v:
+        if len(_READ_MEMO) > 256:
+            _READ_MEMO.clear()
+        _READ_MEMO[key] = (_t.time(), v)
+    return _copy.deepcopy(v)
+
+
+def _read_changed() -> None:
+    _READ_MEMO.clear()
+
+
 def save_daily_review(sport: str, morning: str, report: Dict, db_path: Optional[str] = None) -> bool:
     """Keep one sport's 3:30 AM report (re-running a morning replaces it)."""
+    _read_changed()
     if _test_run(db_path):
         return False
     try:
@@ -408,6 +432,13 @@ def save_daily_review(sport: str, morning: str, report: Dict, db_path: Optional[
 
 
 def load_daily_review(sport: str, morning: str, db_path: Optional[str] = None) -> Optional[Dict]:
+    """Nov 30 (owner's Office pages): kept 600 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _load_daily_review_read(sport=sport, morning=morning, db_path=db_path)
+    return _kept(("load_daily_review", sport, morning), 600.0, lambda: _load_daily_review_read(sport=sport, morning=morning, db_path=db_path))
+
+
+def _load_daily_review_read(sport: str, morning: str, db_path: Optional[str] = None) -> Optional[Dict]:
     if db_path is None and not available():
         return None
     try:
@@ -426,6 +457,13 @@ def load_daily_review(sport: str, morning: str, db_path: Optional[str] = None) -
 
 
 def daily_review_mornings(sport: str, db_path: Optional[str] = None) -> List[str]:
+    """Nov 30 (owner's Office pages): kept 600 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _daily_review_mornings_read(sport=sport, db_path=db_path)
+    return _kept(("daily_review_mornings", sport,), 600.0, lambda: _daily_review_mornings_read(sport=sport, db_path=db_path))
+
+
+def _daily_review_mornings_read(sport: str, db_path: Optional[str] = None) -> List[str]:
     if db_path is None and not available():
         return []
     try:
@@ -693,6 +731,13 @@ def retire_calibration(cal_id: int, db_path: Optional[str] = None) -> bool:
 
 # --------------------------------------------------------------------------- tuning (approved adjustments)
 def list_tuning(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
+    """Nov 30 (owner's Office pages): kept 120 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _list_tuning_read(active_only=active_only, db_path=db_path)
+    return _kept(("list_tuning", active_only,), 120.0, lambda: _list_tuning_read(active_only=active_only, db_path=db_path))
+
+
+def _list_tuning_read(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
     if db_path is None and not available():
         return []
     try:
@@ -706,6 +751,7 @@ def list_tuning(active_only: bool = True, db_path: Optional[str] = None) -> List
 
 def approve_tuning(sport: str, market: str, factor: float, reason: str, slot: str = "", db_path: Optional[str] = None) -> bool:
     """Turn on a multiplier (replacing any active one for the same sport / market / slot)."""
+    _read_changed()
     if _test_run(db_path):
         return False
     try:
@@ -724,6 +770,7 @@ def approve_tuning(sport: str, market: str, factor: float, reason: str, slot: st
 
 
 def retire_tuning(tuning_id: int, db_path: Optional[str] = None) -> bool:
+    _read_changed()
     try:
         with _conn(db_path) as (con, ph):
             con.cursor().execute(f"UPDATE model_tuning SET active=0 WHERE id={ph}", [tuning_id])
@@ -738,6 +785,7 @@ def retire_tuning(tuning_id: int, db_path: Optional[str] = None) -> bool:
 # How much the model counts against the books' no-vig line, per sport + market, fitted by the weekly tuning report
 # and turned on only by the owner. props_engine.MODEL_WEIGHT is the default where none is approved.
 def approve_blend(sport: str, market: str, w: float, details: Optional[Dict] = None, db_path: Optional[str] = None) -> bool:
+    _read_changed()
     if _test_run(db_path):
         return False
     try:
@@ -754,6 +802,13 @@ def approve_blend(sport: str, market: str, w: float, details: Optional[Dict] = N
 
 
 def list_blend(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
+    """Nov 30 (owner's Office pages): kept 120 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _list_blend_read(active_only=active_only, db_path=db_path)
+    return _kept(("list_blend", active_only,), 120.0, lambda: _list_blend_read(active_only=active_only, db_path=db_path))
+
+
+def _list_blend_read(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
     if db_path is None and not available():
         return []
     try:
@@ -766,6 +821,7 @@ def list_blend(active_only: bool = True, db_path: Optional[str] = None) -> List[
 
 
 def retire_blend(blend_id: int, db_path: Optional[str] = None) -> bool:
+    _read_changed()
     try:
         with _conn(db_path) as (con, ph):
             con.cursor().execute(f"UPDATE blend_weights SET active=0 WHERE id={ph}", [blend_id])

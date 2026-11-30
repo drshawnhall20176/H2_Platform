@@ -397,7 +397,10 @@ def add_bet(db_path: str = DB_PATH, **fields) -> int:
     # not True. Defaulting it explicitly here, the same way ts_placed already is, protects every
     # caller -- present and future -- not just the ones updated to know about this field.
     fields.setdefault("is_real_bet", True)
-    return _pg_add_bet(fields) if USING_POSTGRES else _sqlite_add_bet(db_path, fields)
+    try:
+        return _pg_add_bet(fields) if USING_POSTGRES else _sqlite_add_bet(db_path, fields)
+    finally:
+        _bets_changed()
  
  
 def filter_bets_since(bets: List[Dict], since_date_str: Optional[str]) -> List[Dict]:
@@ -474,9 +477,30 @@ def same_team_recent_bets(team: str, bets: List[Dict], before_date: str,
 
 
 
+# Nov 30 (owner's live check: Bet Log 3.3-3.5 s on every visit): the page asked the database for the whole bet list
+# six to eight times per load. The Postgres list is kept BETS_TTL seconds per process; every write through this module
+# (add_bet / update_bet / delete_bet) empties it at once, so your own edits always show on the next run.
+BETS_TTL = 15.0
+_BETS_MEMO: Dict[str, tuple] = {}
+
+
+def _bets_changed() -> None:
+    _BETS_MEMO.clear()
+
+
+def _pg_list_kept() -> List[Dict]:
+    import time as _t
+    hit = _BETS_MEMO.get("all")
+    if hit and _t.time() - hit[0] < BETS_TTL:
+        return [dict(r) for r in hit[1]]
+    rows = _pg_list_retry()
+    _BETS_MEMO["all"] = (_t.time(), rows)
+    return [dict(r) for r in rows]
+
+
 def list_bets(db_path: str = DB_PATH, settled: Optional[bool] = None,
               sport: Optional[str] = None, is_real_bet: Optional[bool] = None) -> List[Dict]:
-    rows = _pg_list_retry() if USING_POSTGRES else _sqlite_list(db_path)
+    rows = _pg_list_kept() if USING_POSTGRES else _sqlite_list(db_path)
     if sport is not None:
         # Match the sport; treat legacy rows with no sport recorded as MLB (the original sport).
         rows = [b for b in rows if (b.get("sport") or "MLB") == sport]
@@ -498,17 +522,25 @@ def update_bet(bet_id: int, db_path: str = DB_PATH, **fields) -> None:
     fields = {k: v for k, v in fields.items() if k in _FIELDS}
     if not fields:
         return
-    if USING_POSTGRES:
-        _pg_update(bet_id, fields)
-    else:
-        _sqlite_update(bet_id, db_path, fields)
+    _bets_changed()
+    try:
+        if USING_POSTGRES:
+            _pg_update(bet_id, fields)
+        else:
+            _sqlite_update(bet_id, db_path, fields)
+    finally:
+        _bets_changed()
  
  
 def delete_bet(bet_id: int, db_path: str = DB_PATH) -> None:
-    if USING_POSTGRES:
-        _pg_delete(bet_id)
-    else:
-        _sqlite_delete(bet_id, db_path)
+    _bets_changed()
+    try:
+        if USING_POSTGRES:
+            _pg_delete(bet_id)
+        else:
+            _sqlite_delete(bet_id, db_path)
+    finally:
+        _bets_changed()
  
  
 # ===========================================================================
