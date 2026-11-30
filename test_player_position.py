@@ -26,3 +26,15 @@ def test_card_header_shows_position(monkeypatch):
     except Exception:                                           # noqa: BLE001 -- later parts need a page
         pass
     assert any("Point guard" in s for s in shown)
+
+
+def test_rotation_carries_position():
+    import rotation_panel as RP
+    pg = [{"team": 1, "game": "g1", "order": "1", "pid": 7, "name": "A", "pos": "PG", "starter": True,
+           "stats": {"min": 30}},
+          {"team": 1, "game": "g2", "order": "2", "pid": 7, "name": "A", "pos": None, "starter": True,
+           "stats": {"min": 32}},
+          {"team": 1, "game": "g1", "order": "1", "pid": 8, "name": "B", "stats": {"min": 20}}]
+    rot = {r["name"]: r for r in RP.rotation(pg, 1)}
+    assert RP.pos_tag(rot["A"]) == " (PG)" and RP.pos_tag(rot["B"]) == ""
+    assert "A (PG)" in RP.team_html("X", list(rot.values()))

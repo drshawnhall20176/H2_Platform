@@ -941,7 +941,7 @@ def _rotations(away: str, home: str, day: str, sport: str = "NBA", key: str = "g
                 for i, r in enumerate(lst):
                     c1, c2 = st.columns([2, 3], vertical_alignment="center")
                     with c1:
-                        player_link(r["name"], RP.tag(r["name"], inj) + _ls(sport, r["name"]) + r["name"], key,
+                        player_link(r["name"], RP.tag(r["name"], inj) + _ls(sport, r["name"]) + r["name"] + RP.pos_tag(r), key,
                                     f"{key}_rot_{IC._norm(team)}_{label}_{i}")
                     c2.markdown(RP.bar_html(r, top, proj, inj), unsafe_allow_html=True)
     st.caption(RP.CAPTION + " 💎 = a value long shot tonight. Tap a name for his card.")
