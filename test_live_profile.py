@@ -30,3 +30,12 @@ def test_profile_only_on_the_owner_site_when_asked():
         at.run()
         assert not at.exception
         assert any("Live profile" in e.label for e in at.expander) is shown
+
+
+def test_a_stopped_pages_report_shows_on_its_next_load():
+    import live_profile as LP
+    LP._LAST.clear()
+    s = LP.Sampler(dt=0.01).start()
+    s.stop()
+    LP._LAST[LP._page()] = s.report()
+    assert "this run" in LP._LAST[LP._page()]

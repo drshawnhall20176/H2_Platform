@@ -231,13 +231,14 @@ def _pg_batched(cur, jobs: List[Tuple[str, tuple]]) -> List[int]:
     return counts
 
 
-def _run_many(db_path: Optional[str], jobs: List[Tuple[str, tuple]]) -> List[int]:
+def _run_many(db_path: Optional[str], jobs: List[Tuple[str, tuple]], invalidate: bool = True) -> List[int]:
     """Run several write statements on ONE connection and return each one's row count. On the cloud database every
     connection is a network handshake, so a card of 300 calls written one connection each took minutes; on one
     connection it is a single round trip's worth of setup. A deadlock retries the whole batch (nothing was committed)."""
     if not jobs:
         return []
-    _wrote()
+    if invalidate:
+        _wrote()
     if USING_POSTGRES:
         import time
         from psycopg2 import errors
@@ -301,7 +302,10 @@ def record_calls(calls: List[Dict], today_str: str, now: Optional[datetime] = No
         sql = (f"INSERT INTO analyst_calls ({','.join(_COLS)}) VALUES ({','.join('?' * len(_COLS))}) "
                f"ON CONFLICT (call_date, sport, player, market, side) DO NOTHING")
         jobs.append((sql, vals))
-    return sum(1 for n in _run_many(db_path, jobs) if n)
+    new = sum(1 for n in _run_many(db_path, jobs, invalidate=False) if n)
+    if new:                                                     # Nov 30: an unchanged card keeps the kept copy
+        _wrote()
+    return new
 
 
 def mark_calls(calls: List[Dict], today_str: str, now: Optional[datetime] = None,

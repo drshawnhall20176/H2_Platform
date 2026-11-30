@@ -472,3 +472,13 @@ def test_the_ledger_is_read_once_a_minute_and_a_write_refreshes_it(monkeypatch):
     AL._wrote()                                                        # this process wrote to the ledger
     AL.fetch_calls(sport="NBA")
     assert len(reads) == 2
+
+
+def test_an_unchanged_card_or_a_mark_keeps_the_kept_ledger(monkeypatch):
+    calls = []
+    monkeypatch.setattr(AL, "_run_many", lambda db, jobs, invalidate=True: calls.append(invalidate) or [0] * len(jobs))
+    AL._GEN[0] = 0
+    AL._wrote = AL._wrote                                                   # real
+    g0 = AL._GEN[0]
+    AL.record_calls([], "2026-11-30")
+    assert AL._GEN[0] == g0
