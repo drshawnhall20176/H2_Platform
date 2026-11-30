@@ -123,7 +123,7 @@ def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
         txt = (f"**Lean {side}, not a bet.** Its earned chance is {earned_:.1%}, under the {need:.1%} this price needs "
                "to break even.")
         if k is not None and k <= 2:
-            txt += f" His recent games lean {other} too ({len(vals) - k} of {len(vals)})."
+            txt += f" His recent games also point the other way ({len(vals) - k} of {len(vals)} went {other})."
         return {"tone": "caution", "text": txt}
     why = []
     if books is not None:
