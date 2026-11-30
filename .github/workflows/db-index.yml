@@ -22,5 +22,4 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           CANCEL_STUCK: "0"
         run: |
-          PYTHONPATH=. AUDIENCE=public python -u tools/mem_profile.py
-          PYTHONPATH=. AUDIENCE=owner python -u tools/mem_profile.py
+          PYTHONPATH=. SHELL_APP=1 AUDIENCE=owner SPORT=NBA PAGES=53_Long_Shots.py,61_Pickem_Board.py python -u tools/speed_profile.py
