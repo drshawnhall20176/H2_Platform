@@ -564,3 +564,21 @@ def test_season_baseline_never_pads_from_last_season(monkeypatch):
                         lambda pid, last_n=0, team_id=None, before_date=None, days_back=0, pad_prior=True: seen.update(pad=pad_prior) or [])
     E.get_player_season_games(7, 1, "2026-11-01")
     assert seen["pad"] is False
+
+
+def test_response_cache_is_slim_and_capped(monkeypatch):
+    """Nov 30: the members' site went over its memory limit; Hot Hand kept every raw ESPN game package forever."""
+    import basketball_engine as BB
+    import nba_engine as E
+    E._response_cache.clear()
+    pkg = {"gamepackageJSON": {"boxscore": {"players": [1]}, "header": {"id": "9"}, "plays": list(range(5000)),
+                               "winprobability": list(range(5000))}}
+    monkeypatch.setattr(E, "_get_json", lambda url, params=None: pkg)
+    got = E._get_json_cached(E.CDN_API, {"gameId": "1"})
+    assert got == {"gamepackageJSON": {"boxscore": {"players": [1]}, "header": {"id": "9"}}}
+    assert E._get_json_cached(E.CDN_API, {"gameId": "1"}) is got                  # still de-duplicated
+    monkeypatch.setattr(BB, "RESPONSE_CACHE_CAP", 3)
+    for i in range(2, 8):
+        E._get_json_cached(E.CDN_API, {"gameId": str(i)})
+    assert len(E._response_cache) == 3 and (E.CDN_API, (("gameId", "7"),)) in E._response_cache
+    E._response_cache.clear()
