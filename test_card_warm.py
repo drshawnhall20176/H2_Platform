@@ -54,3 +54,34 @@ def test_box_scores_read_side_by_side_keep_totals(monkeypatch):
                         lambda g: {2: {"pts": 100.0}, 1: {"pts": 90.0}} if g == "a" else {3: {"pts": 120.0}})
     out = NE.get_team_recent_allowed_stats(1, "2026-11-30", n=2)
     assert out["pts"] == 110.0
+
+
+def test_warm_pages_reads_line_history_ledger_and_grades(monkeypatch):
+    import analyst_ledger as AL
+    import game_line_recap as GLR
+    import line_history as LH
+    import sports
+    calls = []
+    monkeypatch.setattr(CW, "_sports", lambda: ["NBA"])
+    monkeypatch.setattr(LH, "sport_index", lambda sp, since=None: calls.append(("idx", sp, since)) or {})
+    monkeypatch.setattr(AL, "fetch_calls", lambda: calls.append(("calls",)) or [])
+    monkeypatch.setattr(GLR, "grade_day", lambda lg, d: calls.append(("grade", lg, d)) or {})
+    monkeypatch.setattr(sports, "in_season", lambda k, day=None: k == "NBA")
+    CW._warm_pages(first=False)
+    assert sum(1 for c in calls if c[0] == "idx") == 2
+    assert ("calls",) in calls
+    assert sum(1 for c in calls if c[:2] == ("grade", "NBA")) == 7
+
+
+def test_line_history_index_is_shared(monkeypatch):
+    import line_history as LH
+    calls = []
+    monkeypatch.setattr(LH, "USING_POSTGRES", True)
+    monkeypatch.setattr(LH, "_pg_index", lambda sp, since=None: calls.append(sp) or [{"player": "A", "market": "Points"}])
+    LH._INDEX_MEMO.clear()
+    a = LH.sport_index("NBA", since="2026-11-30")
+    b = LH.sport_index("NBA", since="2026-11-30")
+    assert a == b and len(calls) == 1
+    a.clear()
+    assert LH.sport_index("NBA", since="2026-11-30")
+    LH._INDEX_MEMO.clear()

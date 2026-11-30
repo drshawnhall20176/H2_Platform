@@ -7,7 +7,8 @@ grades against, the pick-type records) and each later card ~0.3 s. So after a pa
 one-time work, and repeats it every WARM_EVERY seconds so today's props stay loaded: the cards' own caches
 (today_visual's 10-minute props copy, the morning-review records) are warm before anyone clicks.
 
-Reads only -- it spends no Odds API credits and writes nothing. Never raises; never holds up a page.
+Reads only and writes nothing; the first warm after a restart also loads today's odds (Odds API credits, once per
+restart -- see _warm_pages). Never raises; never holds up a page.
 """
 from __future__ import annotations
 
@@ -51,6 +52,64 @@ def warm() -> int:
             except Exception:                                   # noqa: BLE001
                 pass
         n += _warm_matchups(sp)
+    n += _warm_pages(first=_STATE.get("runs", 0) == 0)
+    return n
+
+
+def _warm_pages(first: bool = False) -> int:
+    """Nov 30 (first visits after a restart: the Daily write-up ~9 s, Pick'em ~7 s): their shared reads, ahead of the
+    click -- the day's line snapshots (line_history's shared copy: today for Pick'em, two days back for the Desk), the
+    analyst ledger, the last week's game-line grades. On the first warm after a restart only, today's odds and app
+    lines for the props sports too (that spends Odds API credits once per restart; visits keep them fresh after)."""
+    from datetime import timedelta
+    n = 0
+    today = _today()
+    try:
+        import pytz
+        from datetime import datetime
+        two_back = (datetime.now(pytz.timezone("US/Eastern")) - timedelta(days=2)).strftime("%Y-%m-%d")
+    except Exception:                                           # noqa: BLE001
+        two_back = None
+    steps = []
+    import line_history as LH
+    for sp in _sports():
+        steps.append(lambda sp=sp: LH.sport_index(sp, since=today))
+        if two_back:
+            steps.append(lambda sp=sp: LH.sport_index(sp, since=two_back))
+    import analyst_ledger as AL
+    steps.append(lambda: AL.fetch_calls())
+    try:
+        import game_line_recap as GLR
+        import sports
+        from datetime import date
+        end = date.fromisoformat(today) - timedelta(days=1)
+        for lg in GLR.LINE_SPORTS:
+            if sports.in_season(lg):
+                for i in range(7):
+                    steps.append(lambda lg=lg, d=(end - timedelta(days=i)).isoformat(): GLR.grade_day(lg, d))
+    except Exception:                                           # noqa: BLE001
+        pass
+    if first:
+        try:
+            import best_bets_data as BBD
+            api = BBD.get_odds_api_key()
+            if api:
+                import sports
+                for sp in [k for k in BBD.PROPS_MODEL_SPORTS if sports.get(k) and sports.in_season(k)]:
+                    def odds(sp=sp):
+                        main = BBD.fetch_generic_offers(sp, today, api)
+                        ids = tuple(sorted({o["event_id"] for o in main if o.get("event_id")}))
+                        BBD.fetch_pickem_extra_offers(sp, today, api, ids)
+                        BBD.load_slate_reads(sp, today, BBD.O.DEFAULT_BOOK)
+                    steps.append(odds)
+        except Exception:                                       # noqa: BLE001
+            pass
+    for step in steps:
+        try:
+            step()
+            n += 1
+        except Exception:                                       # noqa: BLE001
+            pass
     return n
 
 
