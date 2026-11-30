@@ -1,0 +1,33 @@
+"""Nov 30 (owner: started games stayed on Best prices until a reload): the table drops started games on its own."""
+from datetime import datetime, timedelta
+
+import pytz
+
+
+def _row(player, mins):
+    k = (datetime.now(pytz.utc) + timedelta(minutes=mins)).isoformat()
+    return {"player": player, "market": "Points", "market_key": "player_points", "side": "Over", "line": 20.5,
+            "price": 120, "book": "fanduel", "fair": 0.5, "fair_price": 100, "ev": 0.1, "n_books": 5, "stale": False,
+            "kickoff": k, "game": "A @ B", "key": player}
+
+
+def test_best_prices_shows_only_games_not_started(monkeypatch):
+    import best_bets_data as BBD
+    import ev_board as EV
+    import log_ui as LU
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(BBD, "get_odds_api_key", lambda: "k")
+    monkeypatch.setattr(BBD, "fetch_generic_offers", lambda *a, **k: [])
+    monkeypatch.setattr(BBD, "fetch_pickem_extra_offers", lambda *a, **k: [])
+    monkeypatch.setattr(BBD, "merge_offers", lambda a, b: a)
+    monkeypatch.setattr(BBD, "load_slate_reads", lambda *a, **k: {})
+    monkeypatch.setattr(EV, "find", lambda *a, **k: [_row("Soon Guy", 30), _row("Gone Guy", -5)])
+    monkeypatch.setattr(EV, "record_new", lambda *a, **k: None)
+    monkeypatch.setattr(EV, "load", lambda *a, **k: [])
+    monkeypatch.setattr(LU, "coach_grader", lambda day: None)
+    at = AppTest.from_file("views/66_Price_Edge.py", default_timeout=60)
+    at.session_state["sport"] = "NBA"
+    at.run()
+    assert not at.exception
+    players = list(at.dataframe[0].value["Player"])
+    assert players == ["Soon Guy"]
