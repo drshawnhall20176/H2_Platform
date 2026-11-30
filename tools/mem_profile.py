@@ -25,7 +25,7 @@ def main():
     files = [os.path.join(HERE, "Today.py"), os.path.join(HERE, "Home.py")]
     for f in sorted(glob.glob(os.path.join(HERE, "views", "*.py"))):
         lead = os.path.basename(f).split("_")[0]
-        if not OF.is_office_page(lead):
+        if os.environ.get("AUDIENCE", "public") == "owner" or not OF.is_office_page(lead):
             files.append(f)
     only = os.environ.get("PAGES")
     if only:
@@ -41,7 +41,7 @@ def main():
         t = time.time()
         try:
             at = AppTest.from_file(f, default_timeout=240)
-            at.secrets["AUDIENCE"] = "public"
+            at.secrets["AUDIENCE"] = os.environ.get("AUDIENCE", "public")
             at.session_state["sport"] = "NBA"
             at.run()
             ok = "exc" if at.exception else "ok"
@@ -55,7 +55,11 @@ def main():
         if trace:
             snap1 = tracemalloc.take_snapshot()
             mode = "traceback" if int(os.environ.get("FRAMES", "1")) > 1 else "lineno"
-            for st_ in snap1.compare_to(snap0, mode)[:(4 if mode == "traceback" else 15)]:
+            if now - (last_before if 'last_before' in dir() else 0) < 0:
+                pass
+            for st_ in snap1.compare_to(snap0, mode)[:(3 if mode == "traceback" else 6)]:
+                if abs(st_.size_diff) < 15e6:
+                    continue
                 if mode == "lineno":
                     fr = st_.traceback[0]
                     print(f"      {st_.size_diff / 1e6:8.1f} MB  {os.path.relpath(fr.filename, HERE)[:60]}:{fr.lineno}", flush=True)
