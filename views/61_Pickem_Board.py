@@ -48,10 +48,12 @@ c1, c2, c3 = _opts.columns([1.2, 1, 1])
 # Nov 25 (owner): site-wide "My pick'em app" (my_books.py) -- this board opens on it, and a change here changes it
 try:
     import my_books as _MB
-    _last = st.session_state.get("_pk_app_synced")
-    if _last is None and st.session_state.get("pk_app") in PK.APPS:
+    # Nov 30 (pro-desk test: the board opened on PrizePicks with DK Pick6 saved): Streamlit drops this page's
+    # selector when you leave the page, so on every return visit the saved app is put back
+    _cur, _last = st.session_state.get("pk_app"), st.session_state.get("_pk_app_synced")
+    if _last is None and _cur in PK.APPS:
         st.session_state["_pk_app_synced"] = _MB.app()           # a choice already made on this page stands
-    elif _last != _MB.app():                                    # first visit, or changed in the sidebar
+    elif _cur not in PK.APPS or _last != _MB.app():             # a return visit, or changed in the sidebar
         st.session_state["pk_app"] = _MB.app()
         st.session_state["_pk_app_synced"] = _MB.app()
 except Exception:                                               # noqa: BLE001

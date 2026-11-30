@@ -334,13 +334,49 @@ def grade(r: Dict) -> str:
     rate, basis = (float(bt), "backtest") if bt is not None else ((w / n, f"{w}–{n - w}") if n >= MIN_N else (None, ""))
     if rate is None:
         return "C · pass — no track record yet"
-    if rate >= 0.55:
+    need, bar = BREAK_EVEN, 0.55
+    if fixed_spread(r):
+        # Nov 30 (pro-desk test: NHL +1.5 leans graded B on a 69% record -- a +1.5 puck line costs about -200, so it
+        # needs ~67% just to break even): a puck line / run line is judged against its own price
+        need = fixed_spread_need(r)
+        if need is None:
+            return f"C · pass — no price to judge this puck line against ({basis} {rate:.0%})"
+        bar = need + 0.03
+        if rate >= bar:
+            return f"B · small stake — {basis} {rate:.0%}, its price needs {need:.0%}"
+        if rate >= need:
+            return f"C · pass — break-even ({basis} {rate:.0%}, its price needs {need:.0%})"
+        return f"D · pass — losing at its price ({basis} {rate:.0%}, needs {need:.0%})"
+    if rate >= bar:
         return f"B · small stake — {basis} {rate:.0%}"
-    if rate >= BREAK_EVEN:
+    if rate >= need:
         return f"C · pass — break-even ({basis} {rate:.0%})"
     if rate > 0.40:
         return f"D · pass — losing ({basis} {rate:.0%})"
     return f"F · pass — the other side won ({basis} {rate:.0%})"
+
+
+FIXED_SPREAD = ("NHL", "MLB")              # puck lines / run lines: always 1.5, priced far from -110
+
+
+def fixed_spread(r: Dict) -> bool:
+    lg = (r.get("_full") or {}).get("sport") or r.get("sport")
+    return r.get("bet_market") == "Spread" and lg in FIXED_SPREAD
+
+
+def fixed_spread_need(r: Dict) -> Optional[float]:
+    """The break-even of the row's own spread price (the side it picks), or None without one."""
+    side = r.get("bet_side")
+    if side not in ("home", "away"):
+        return None
+    try:
+        import intl_picks as IP
+        import props_engine as PE
+        price = IP.spread_price_for(r.get("_full") or {}, side)
+        d = PE.decimal(price) if price is not None else None
+        return 1 / d if d else None
+    except Exception:                                           # noqa: BLE001
+        return None
 
 
 def lean_use(r: Dict) -> str:

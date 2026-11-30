@@ -226,7 +226,7 @@ if _phone:
     st.caption(f"🎯 **{s['picks']}** player picks · ✅ {s['winning']} from winning pick types · 🏟️ {s['lines']} game "
                f"lines · 📅 {len(s['sports'])} sports")
 else:
-    C.kpi_row([{"icon": "🎯", "value": str(s["picks"]), "label": "Player picks today"},
+    C.kpi_row([{"icon": "🎯", "value": str(s["picks"]), "label": "Player picks" + (" today" if _when == "Today" else "")},
                {"icon": "✅", "value": str(s["winning"]), "label": "From pick types with a winning record"},
                {"icon": "🏟️", "value": str(s["lines"]), "label": "Playable game lines"},
                {"icon": "📅", "value": str(len(s["sports"])), "label": "Sports with a pick"}])

@@ -321,9 +321,16 @@ def today_rows(sport: str, day: str, win_rows: Sequence[Dict]) -> List[Dict]:
     return out
 
 
-def today_cards(rows: Sequence[Dict], n: int = 4) -> List[Dict]:
+def today_cards(rows: Sequence[Dict], n: int = 4, now=None) -> List[Dict]:
     """The sport's row on the Today page: 🃏 Bet first, then 🧪 Tracking, then spreads moving our way, then the
-    strongest Info-only reads -- one card per game, in the Today page's card shape."""
+    strongest Info-only reads -- one card per game, in the Today page's card shape. `now` (Nov 30, pro-desk test: soccer
+    cards from matches already under way): games that have started are left out of the cards."""
+    if now is not None:
+        import components as C
+        def _started(r):
+            k = C._kick_dt(r.get("_kick") or r.get("Time"))
+            return k is not None and k <= now
+        rows = [r for r in rows if not _started(r)]
     def rank(r):                                                # info-only: a line pick before a favorite's moneyline
         return (_RANK.get(r["Bet?"], 2 if r.get("_move") else 3), r.get("Pick type") == WINNER,
                 -(r.get("Chance") or 0))
