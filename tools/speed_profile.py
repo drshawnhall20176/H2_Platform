@@ -63,11 +63,13 @@ for _k, _v in _j.loads(os.environ.get("EXTRA_STATE") or "{}").items():
     at.session_state[_k] = _v
 if SHELL:
     at.switch_page(os.path.relpath(%(path)r, HERE))
+COLD = None
 if os.environ.get("WARM") == "1":
     try:
         at.run()
     except Exception:
         pass
+    COLD = time.time() - t0
     t0 = time.time()
 th.start()
 try:
@@ -76,10 +78,10 @@ try:
 except Exception as e:
     ok = "runner:" + type(e).__name__
 stop.set()
-print(f"PAGE {os.path.basename(%(path)r)} sport={%(sport)r} {time.time() - t0:.1f}s {ok}")
-for k, n in cum.most_common(22):
+print(f"PAGE {os.path.basename(%(path)r)} sport={%(sport)r} {time.time() - t0:.1f}s {ok}" + (f" (first visit {COLD:.1f}s)" if COLD is not None else ""))
+for k, n in cum.most_common(int(os.environ.get('TOP', '22'))):
     print(f"   {n * DT:7.1f}s in   {k}")
-for k, n in own.most_common(8):
+for k, n in own.most_common(int(os.environ.get('TOP_AT', '8'))):
     print(f"   {n * DT:7.1f}s at   {k}")
 if SETS:
     agg = {}
