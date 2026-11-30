@@ -26,8 +26,10 @@ def _shape(q: str) -> str:
     q = re.sub(r"\b\d+(\.\d+)?\b", "?", q)
     m = re.search(r"\b(SELECT|INSERT|UPDATE|DELETE|ALTER|CREATE|COPY|VACUUM|ANALYZE)\b", q, re.I)
     verb = m.group(1).upper() if m else "?"
-    tabs = sorted(set(re.findall(r"\b(?:FROM|INTO|UPDATE|TABLE|ON)\s+([a-z_][a-z0-9_]*)", q, re.I)))
-    return f"{verb} {','.join(tabs)[:80]}"
+    tabs = sorted(set(re.findall(r"\b(?:FROM|INTO|UPDATE|TABLE|ON)\s+([a-z_][a-z0-9_.]*)", q, re.I)))
+    cols = re.findall(r"\bWHERE\s+(.{0,70})", q, re.I | re.S)
+    where = re.sub(r"\s+", " ", re.sub(r"\$\d+|%s", "?", cols[0]))[:70] if cols else ""
+    return f"{verb} {','.join(tabs)[:60]} | {where}"
 
 
 def main() -> int:
@@ -51,6 +53,14 @@ def main() -> int:
             if age > 60 and (q or "").lstrip().upper().startswith("SELECT"):
                 cur.execute("SELECT pg_cancel_backend(%s)", (pid,))
                 print(f"  cancelled pid {pid} ({age}s): {cur.fetchone()[0]}")
+    try:
+        cur.execute("SELECT query, calls, round(total_exec_time)::bigint, round(mean_exec_time)::bigint, rows "
+                    "FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 15")
+        print("top queries by total time (shape, calls, total ms, mean ms, rows):")
+        for q, calls, tot, mean, nrows in cur.fetchall():
+            print(f"  {_shape(q):60s} calls={calls} total={tot} mean={mean} rows={nrows}")
+    except Exception as e:                                      # noqa: BLE001
+        print("pg_stat_statements:", type(e).__name__)
     cur.execute("SELECT relation::regclass::text, mode, granted, count(*) FROM pg_locks WHERE NOT granted "
                 "GROUP BY 1,2,3")
     print("waiting locks:", cur.fetchall())

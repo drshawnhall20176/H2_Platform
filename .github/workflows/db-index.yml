@@ -20,5 +20,5 @@ jobs:
       - name: Database health
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          CANCEL_STUCK: "1"
+          CANCEL_STUCK: "0"
         run: python -u tools/db_health.py
