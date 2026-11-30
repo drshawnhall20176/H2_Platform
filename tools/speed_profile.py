@@ -60,6 +60,12 @@ at.secrets["AUDIENCE"] = %(aud)r
 at.session_state["sport"] = %(sport)r
 if SHELL:
     at.switch_page(os.path.relpath(%(path)r, HERE))
+if os.environ.get("WARM") == "1":
+    try:
+        at.run()
+    except Exception:
+        pass
+    t0 = time.time()
 th.start()
 try:
     at.run()

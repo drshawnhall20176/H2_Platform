@@ -17,9 +17,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Database health
+      - name: Speed profile
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          CANCEL_STUCK: "0"
-        run: |
-          PYTHONPATH=. python -c "import model_store as MS, json; [print(k, json.dumps(MS.get_setting(k))) for a in ('public','owner') for k in ('memory:'+a, 'memory_detail:'+a)]"
+          PAGES: "56_Model_Record.py"
+          AUDIENCE: "public"
+          WARM: "1"
+        run: PYTHONPATH=. python tools/speed_profile.py
