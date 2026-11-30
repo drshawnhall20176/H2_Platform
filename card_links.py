@@ -30,24 +30,33 @@ def table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional[
             raise
 
 
+def resolve_tap(ev, was: Sequence):
+    """The item a table tap points at, from the rows that were on screen when it was made (None: no tap)."""
+    try:
+        rows = list(ev.selection.rows) if ev is not None else []
+    except AttributeError:
+        rows = list(((ev or {}).get("selection") or {}).get("rows") or [])
+    return was[rows[0]] if rows and 0 <= rows[0] < len(was) else None
+
+
 def _table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional[str] = None, **kwargs) -> None:
     import streamlit as st
-    flag = f"{key}__open"
+    flag, shown = f"{key}__open", f"{key}__shown"
 
     def _picked():
-        ev = st.session_state.get(key)
-        try:
-            rows = list(ev.selection.rows) if ev is not None else []
-        except AttributeError:
-            rows = list(((ev or {}).get("selection") or {}).get("rows") or [])
-        if rows:
-            st.session_state[flag] = rows[0]
+        # Nov 29 (owner, during games: a tap on Rudy Gobert opened Landry Shamet, then Wendell Carter Jr): the tap is
+        # resolved against the rows that were ON SCREEN when it was made (kept below at every render), not against this
+        # run's list -- which can differ once games start and drop off, or after the page reloads
+        it = resolve_tap(st.session_state.get(key), st.session_state.get(shown) or [])
+        if it is not None:
+            st.session_state[flag] = it
     st.dataframe(data, key=key, on_select=_picked, selection_mode="single-row", **kwargs)
+    st.session_state[shown] = list(items)                       # what this table shows right now, row for row
     st.caption(caption or "Tap a row to open its card.")
-    i = st.session_state.pop(flag, None)
-    if i is not None and 0 <= i < len(items):
+    it = st.session_state.pop(flag, None)
+    if it is not None:
         try:
-            open_fn(items[i])
+            open_fn(it)
         except Exception:                                       # noqa: BLE001 -- a card that can't open never breaks the page
             st.toast("That card couldn't open just now.")
 
