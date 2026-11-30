@@ -213,6 +213,29 @@ def record_fit(sport: str, market: str, fit: Dict, min_n_used: Optional[int] = N
     return _sqlite_insert(db_path, fields)
 
 
+def prefetch_latest(pairs) -> int:
+    """Nov 30 (Data Health's first visit: 4.8 s for 18 latest_fit lookups, one query each): the latest fit for many
+    (sport, market) pairs in ONE query, kept in the same memo latest_fit reads. Postgres only; returns how many pairs
+    were filled (missing ones are remembered as None). Never raises."""
+    pairs = list(dict.fromkeys((str(a), str(b)) for a, b in pairs or []))
+    if not USING_POSTGRES or not pairs:
+        return 0
+    try:
+        import time as _t
+        from psycopg2.extras import RealDictCursor
+        sports_ = sorted({a for a, _ in pairs})
+        with _pg_conn() as con, con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT DISTINCT ON (sport, market) * FROM calibration_fits WHERE sport = ANY(%s) "
+                        "ORDER BY sport, market, id DESC", (sports_,))
+            got = {(r["sport"], r["market"]): dict(r) for r in cur.fetchall()}
+        now = _t.time()
+        for k in pairs:
+            _MEMO[k] = (now, got.get(k))
+        return len(pairs)
+    except Exception:                                           # noqa: BLE001
+        return 0
+
+
 def latest_fit(sport: str, market: str, db_path: Optional[str] = None) -> Optional[Dict]:
     """The CURRENTLY ACTIVE correction for (sport, market) -- the most recent real fit ever
     recorded, or None if this market has never accumulated enough real evidence to fit one. This
