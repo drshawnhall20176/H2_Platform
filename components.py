@@ -728,8 +728,28 @@ def side_ok(row, pick: str) -> bool:
 
 
 # --------------------------------------------------------------------------- shared game filter (Nov 7)
+_KICK_MEMO: dict = {}                                           # Nov 30 (live profile: 0.5 s of Pick'em's 1.3 s)
+
+
 def _kick_dt(value):
     """A kickoff (ISO string / datetime / an Eastern clock time like "7:30 PM") as an Eastern datetime, or None."""
+    if isinstance(value, str) and value:                        # an ISO time: parsed once, then remembered
+        hit = _KICK_MEMO.get(value)
+        if hit is not None:
+            return hit
+        try:
+            import datetime as _d
+            import pytz as _tz
+            t = _d.datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if t.tzinfo is None:
+                t = t.replace(tzinfo=_d.timezone.utc)
+            out = t.astimezone(_tz.timezone("America/New_York"))
+            if len(_KICK_MEMO) > 20000:
+                _KICK_MEMO.clear()
+            _KICK_MEMO[value] = out
+            return out
+        except ValueError:
+            pass                                                # not ISO: the slower parse below
     import pandas as _pd
     try:
         if value is None or value == "":
