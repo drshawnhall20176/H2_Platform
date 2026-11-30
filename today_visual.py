@@ -152,6 +152,12 @@ def player_of(row: Dict) -> str:
 
 @_st.dialog("Player card", width="large")
 def _player_dialog(row: Dict, sport: str, siblings: Optional[List[Dict]] = None):
+    import live_profile as _LP                                  # Nov 30: owner + ?profile=1 shows where the card's
+    with _LP.section("player card"):                            # time went
+        _player_dialog_body(row, sport, siblings)
+
+
+def _player_dialog_body(row: Dict, sport: str, siblings: Optional[List[Dict]] = None):
     name = player_of(row)
     if name:
         on = _st.toggle("⭐ Favorite", value=name in favorites(), key=f"fav_{_norm(name).replace(' ', '_')}",
@@ -224,6 +230,12 @@ def all_props(sport: str, day: Optional[str] = None) -> List[Dict]:
 
 @_st.dialog("Game card", width="large")
 def _game_dialog(w: Dict, props: List[Dict]):
+    import live_profile as _LP                                  # Nov 30: owner + ?profile=1 (see _player_dialog)
+    with _LP.section("game card"):
+        _game_dialog_body(w, props)
+
+
+def _game_dialog_body(w: Dict, props: List[Dict]):
     import game_card as GC
     if w.get("sport") == "SOCCER":                              # Nov 25: soccer's own card (three results)
         GC.render_soccer(GC.build_soccer(w, props))

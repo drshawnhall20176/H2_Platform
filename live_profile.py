@@ -126,3 +126,30 @@ def end(s: Optional[Sampler]) -> None:
             st.markdown(rep)
     except Exception:                                           # noqa: BLE001
         pass
+
+
+import contextlib
+
+
+@contextlib.contextmanager
+def section(label: str):
+    """Nov 30 (owner: "how long it takes the cards to open"): profile one part of a run -- a player or game card --
+    and show it at the bottom of that part. Owner + ?profile=1 only; otherwise does nothing. Never raises."""
+    s = None
+    try:
+        if wanted():
+            s = Sampler().start()
+    except Exception:                                           # noqa: BLE001
+        s = None
+    try:
+        yield
+    finally:
+        if s is not None:
+            try:
+                s.stop()
+                import streamlit as st
+                with st.expander(f"🔬 Live profile of this {label} (only you see this)", expanded=False):
+                    st.markdown(s.report())
+            except Exception:                                   # noqa: BLE001
+                pass
+
