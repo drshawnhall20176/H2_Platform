@@ -58,6 +58,9 @@ SHELL = os.environ.get("SHELL_APP") == "1"
 at = AppTest.from_file(os.path.join(HERE, "streamlit_app.py") if SHELL else %(path)r, default_timeout=600)
 at.secrets["AUDIENCE"] = %(aud)r
 at.session_state["sport"] = %(sport)r
+import json as _j
+for _k, _v in _j.loads(os.environ.get("EXTRA_STATE") or "{}").items():
+    at.session_state[_k] = _v
 if SHELL:
     at.switch_page(os.path.relpath(%(path)r, HERE))
 if os.environ.get("WARM") == "1":

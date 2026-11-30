@@ -23,6 +23,7 @@ jobs:
           PAGES: "40_Analyst_Record.py"
           AUDIENCE: "public"
           WARM: "1"
+          EXTRA_STATE: '{"record_sport": "NBA"}'
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python tools/speed_profile.py
