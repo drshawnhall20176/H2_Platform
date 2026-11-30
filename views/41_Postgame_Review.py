@@ -110,6 +110,14 @@ def load_results_many(sport: str, wanted: tuple) -> dict:
 
 
 def graded_for(sport: str, dates: list) -> list:
+    """Nov 30 (owner-page audit: 1.3 s of every repeat visit re-read and re-graded the same saved snapshots): kept
+    10 minutes per sport and set of days."""
+    return [dict(r) for r in _graded_for(sport, tuple(dates or ()))]
+
+
+@st.cache_data(ttl=600, show_spinner=False, max_entries=16)
+def _graded_for(sport: str, dates: tuple) -> list:
+    dates = list(dates)
     snaps = MS.load_snapshots(sport, dates)
     by_day = {}
     for s in snaps:

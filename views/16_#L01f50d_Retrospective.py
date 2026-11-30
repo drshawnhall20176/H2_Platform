@@ -205,7 +205,8 @@ if _active.key == "MLB":
     _ranks = R.rank_within_market(graded)
     graded_with_rank = [dict(p, Rank=_ranks[p["PlayerId"]][0], OfTotal=_ranks[p["PlayerId"]][1])
                         if p.get("PlayerId") in _ranks else p for p in graded]
-    GH.record_graded_slate(date_str, "MLB", graded_with_rank)
+    if GH.should_record(date_str, "MLB", graded_with_rank):    # Nov 30: not the same rows again
+        GH.record_graded_slate(date_str, "MLB", graded_with_rank)
 else:
     # Nov 29 (site audit: the NFL view opened on Saturday, a day with no NFL games): open on the sport's latest slate
     # before today that has a saved board
@@ -235,7 +236,8 @@ else:
     _ranks = R.rank_within_market(graded)
     graded_with_rank = [dict(p, Rank=_ranks[p["PlayerId"]][0], OfTotal=_ranks[p["PlayerId"]][1])
                         if p.get("PlayerId") in _ranks else p for p in graded]
-    GH.record_graded_slate(date_str, _active.key, graded_with_rank)
+    if GH.should_record(date_str, _active.key, graded_with_rank):    # Nov 30: not the same rows again
+        GH.record_graded_slate(date_str, _active.key, graded_with_rank)
  
 if not summary["graded"]:
     st.info("No completed games with results for this date yet. Pick a date whose games are final.")
