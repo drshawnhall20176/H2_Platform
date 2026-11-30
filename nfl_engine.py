@@ -68,7 +68,10 @@ except ImportError:
     raise ImportError("Install nflreadpy: pip install nflreadpy")
 try:                                                          # also when another module imported nflreadpy first
     from nflreadpy.config import update_config as _nfl_update_config
-    _nfl_update_config(cache_mode="filesystem", cache_dir=_os.environ["NFLREADPY_CACHE_DIR"])
+    # Nov 30: a Path, not a string -- update_config stores the value as given, and the cache calls .mkdir() on it
+    # ('str' object has no attribute 'mkdir': every NFL stats download failed after #655)
+    from pathlib import Path as _Path
+    _nfl_update_config(cache_mode="filesystem", cache_dir=_Path(_os.environ["NFLREADPY_CACHE_DIR"]))
 except Exception:                                             # noqa: BLE001 -- an older nflreadpy: env vars only
     pass
 
