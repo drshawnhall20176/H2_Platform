@@ -41,6 +41,15 @@ _TS.install_phone()       # Nov 23 (owner): phones get cards instead of wide tab
 _TS.install_dollars()     # Nov 29 (audit): "$5 ... $31" never turns a line into a math formula
 from pathlib import Path
 
+
+def _sweep_boards(since: float) -> None:
+    """Nov 30 (memory): after a page runs, drop the page boards this visitor's run didn't use."""
+    try:
+        import streamlit_page_cache as _PSC
+        _PSC.sweep(since)
+    except Exception:                                           # noqa: BLE001
+        pass
+
 sports = _CG.safe_import("sports")   # Nov 20: survives a code reload landing mid-import
 
 _H2_MARK = Path(__file__).parent / "assets" / "h2_mark.png"
@@ -694,7 +703,10 @@ def run():
         if today_pg is not None and getattr(page, "title", None) == "Today":
             OF.leave(st.session_state)
             st.rerun()
+        import time as _psc_time
+        _psc_t0 = _psc_time.time()
         page.run()
+        _sweep_boards(_psc_t0)
         return
     # the Office's pages stay resolvable while it is unlocked, so leaving from one of them lands cleanly on Today
     hidden = dict(sections)
@@ -713,6 +725,7 @@ def run():
         sports.render_sport_selector(picker=True, multi=True, slot=_sport_slot, sport_goto="home")
         _today_sidebar()
         st.navigation({"🏠 START HERE": sections.get("🏠 START HERE", [])}).run()
+        _sweep_boards(float('inf'))                    # Nov 30: Today uses no board -- drop them all
         return
     nav = st.navigation(sections)
     sports.render_sport_selector(picker=True, multi=_SC.is_multi(getattr(nav, "url_path", "")), slot=_sport_slot)
@@ -726,9 +739,12 @@ def run():
                     st.switch_page(pg)
     sport_bar(getattr(nav, "url_path", None), page_of, keys, page_ok)
     _CG.watchdog()                                          # Nov 20: clear caches before memory runs out
+    import time as _psc_time
+    _psc_t0 = _psc_time.time()
     try:
         nav.run()
         st.session_state["_reload_retry"] = False
+        _sweep_boards(_psc_t0)                                  # Nov 30: only this page's board stays in the session
     except Exception as _exc:                                   # noqa: BLE001
         # Nov 20: a code reload caught this page mid-import -- run it once more instead of showing the crash
         if _CG.is_reload_race(_exc) and not st.session_state.get("_reload_retry"):
