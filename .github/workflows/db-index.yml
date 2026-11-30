@@ -20,7 +20,7 @@ jobs:
       - name: Speed profile
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PAGES: "56_Model_Record.py"
+          PAGES: "54_Live_Games.py,57_Today.py,61_Pickem_Board.py"
           AUDIENCE: "public"
           WARM: "1"
         run: PYTHONPATH=. python tools/speed_profile.py
