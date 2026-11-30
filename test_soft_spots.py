@@ -50,6 +50,11 @@ def test_page_renders_with_a_fake_slate(monkeypatch):
     monkeypatch.setattr(PD, "load_bundle", lambda sp, d, g, prev: {"allowed": {}, "props": {"pgames": []},
                                                                    "all_names": {9: "Defense Nine", "OFF": "Offense"}})
     monkeypatch.setattr(PM, "summarize", lambda allowed, sport, n=None: _summary())
+    # Nov 30: the page reads the shared league bundle (soft_spots.cached_league); conftest stubs load_league to an
+    # empty slate for every test, so this test hands it the same fake slate as above
+    monkeypatch.setattr(SS, "load_league", lambda sp, d: {
+        "games": PD.list_games(sp, d), "summary": PM.summarize({}, sp), "allowed": {}, "pgames": [],
+        "names": {9: "Defense Nine", "OFF": "Offense"}})
     monkeypatch.setattr(PM, "usage_depth", lambda pg, team, sport, last_n=10:
                         {"G": [{"name": "Star Guard", "avg_min": 34}]} if team == "OFF" else {})
     monkeypatch.setattr(TB, "load_all_props", lambda sp, d: [{"kind": "Prop", "player": "Star Guard", "market": "Points",

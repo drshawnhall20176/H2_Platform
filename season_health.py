@@ -181,6 +181,11 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
                 import calibration_corrections as CC
                 import sports as S
                 ds = []
+                try:                                            # Nov 30: one query for every pair below
+                    CC.prefetch_latest([(sp, mk) for sp in REVIEW_SPORTS
+                                        for mk in list(getattr(S.get(sp), "market_map", {}) or {})[:6]])
+                except Exception:                               # noqa: BLE001
+                    pass
                 for sp in REVIEW_SPORTS:
                     for mk in list(getattr(S.get(sp), "market_map", {}) or {})[:6]:
                         f = CC.latest_fit(sp, mk)

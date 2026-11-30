@@ -93,15 +93,14 @@ class _NoGames(Exception):
     kept "No NBA games on this date" up for 15 minutes on a 10-game night)."""
 
 
-@st.cache_data(ttl=10800, show_spinner="Reading the league's defenses…", max_entries=4)   # Nov 30: 15 min -> 3 h, as All picks' copy
 def _load(day: str):
-    games = PD.list_games("NBA", day)
+    """Nov 30: the league bundle every card and page shares (soft_spots.cached_league, 3 h; the cards' background
+    warm-up loads it ahead of time) -- this page used to build the same bundle in a cache of its own."""
+    lg = SS.cached_league("NBA", day)
+    games = lg.get("games") or []
     if not games:
         raise _NoGames(day)
-    b = PD.load_bundle("NBA", day, games[0], False)
-    pg = (b.get("props") or {}).get("pgames") or []
-    return games, {"summary": PM.summarize(b.get("allowed") or {}, "NBA"),
-                   "pgames": pg, "names": b.get("all_names") or {}}
+    return games, {"summary": lg.get("summary") or {}, "pgames": lg.get("pgames") or [], "names": lg.get("names") or {}}
 
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=4)
