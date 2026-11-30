@@ -98,6 +98,32 @@ def find_team_stat(stats_by_name: Dict[str, str], *candidates: str, side: str = 
 _RANGE_BROKEN = weakref.WeakSet()    # fetch callables whose range query has already failed once
 # Nov 29: still a 400 for every range (NBA, NHL and college basketball, seen in today's runs) -- don't even try it; each
 # new process paid one failed request and a logged traceback before falling back. True re-enables the attempt.
+# Nov 30 (members' site over its memory limit: Hot Hand Engine held 237 MB of raw ESPN game packages): an engine's
+# response cache keeps only a game package's boxscore and header -- every reader here uses only those -- and at most
+# RESPONSE_CACHE_CAP responses (oldest dropped first), so it can't grow day after day.
+RESPONSE_CACHE_CAP = 600
+
+
+def slim_response(data):
+    """A game package down to its boxscore and header; anything else unchanged."""
+    if isinstance(data, dict) and "gamepackageJSON" in data:
+        gp = data.get("gamepackageJSON") or {}
+        return {"gamepackageJSON": {"boxscore": gp.get("boxscore"), "header": gp.get("header")}}
+    return data
+
+
+def cache_put(cache: dict, key, value, cap: int = None):
+    """Store `value` (slimmed) in an engine's response cache, dropping the oldest entries past the cap."""
+    cap = RESPONSE_CACHE_CAP if cap is None else cap
+    value = slim_response(value)
+    cache[key] = value
+    while len(cache) > cap:
+        try:
+            cache.pop(next(iter(cache)))
+        except (StopIteration, KeyError, RuntimeError):
+            break
+    return value
+
 RANGE_QUERY = False
 _WINDOW_LOCK = threading.RLock()      # one thread assembles a window; the rest then hit fetch's cache
 _MONTH_LIMIT = 1000

@@ -55,10 +55,22 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+# Nov 30 (members' site over its memory limit; NFL Hot Hand added 1.5 GB): nflreadpy keeps every downloaded season in
+# RAM for a day by default. On disk instead -- its own supported mode -- so a page reads the file and lets it go.
+import os as _os
+import tempfile as _tempfile
+_os.environ.setdefault("NFLREADPY_CACHE", "filesystem")
+_os.environ.setdefault("NFLREADPY_CACHE_DIR", _os.path.join(_tempfile.gettempdir(), "nflreadpy"))
+
 try:
     import nflreadpy as nfl
 except ImportError:
     raise ImportError("Install nflreadpy: pip install nflreadpy")
+try:                                                          # also when another module imported nflreadpy first
+    from nflreadpy.config import update_config as _nfl_update_config
+    _nfl_update_config(cache_mode="filesystem", cache_dir=_os.environ["NFLREADPY_CACHE_DIR"])
+except Exception:                                             # noqa: BLE001 -- an older nflreadpy: env vars only
+    pass
 
 import config_nfl as CFG
 
@@ -318,11 +330,14 @@ def get_team_roster(team_abbr: str, season: int) -> List[Dict[str, Any]]:
     join cleanly with no separate id-mapping step. Empty gsis_id rows (confirmed real: some
     recently-signed/practice-squad players have none yet) are skipped, not guessed at."""
     try:
-        df = nfl.load_rosters([season]).to_pandas()
+        raw = nfl.load_rosters([season])
+        # Nov 30: one team's rows to pandas, not the whole league's -- this runs once per team on a slate
+        team_df = (raw.filter(raw["team"] == team_abbr).to_pandas() if hasattr(raw, "filter") and hasattr(raw, "columns")
+                   and not hasattr(raw, "iloc") else raw.to_pandas())
     except Exception:
         logger.exception("NFL load_rosters failed for season %s", season)
         return []
-    team_df = df[df["team"] == team_abbr]
+    team_df = team_df[team_df["team"] == team_abbr]
     if team_df.empty:
         _diag(f"get_team_roster({team_abbr}, {season}): 0 players found for this team")
         return []

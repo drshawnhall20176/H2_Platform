@@ -816,3 +816,10 @@ if __name__ == "__main__":
         except Exception as e:  # noqa: BLE001
             print(f"ERROR {t.__name__}: {type(e).__name__}: {e}")
     print(f"\n{passed}/{len(tests)} tests passed")
+
+
+def test_nflreadpy_keeps_downloads_on_disk_not_in_memory():
+    """Nov 30: the members' site went over its memory limit; nflreadpy's default keeps each season in RAM for a day."""
+    import nfl_engine  # noqa: F401
+    from nflreadpy.config import get_config
+    assert str(get_config().cache_mode).lower().endswith("filesystem")
