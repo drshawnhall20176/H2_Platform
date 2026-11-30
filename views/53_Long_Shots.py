@@ -28,30 +28,22 @@ if not sports.require_sport(["NBA", "NFL", "NHL", "NCAAF"], "Long Shots"):
 SPORT = _active.key if _active.key in LS.SPORTS else "NBA"
 ALTS = LS.SPORTS[SPORT]["alt"]                                  # this sport's alternate markets -> main markets
 START = {"NFL": "kickoff", "NCAAF": "kickoff", "NHL": "puck drop"}.get(SPORT, "tip-off")
-# The one market whose value lines have made money in testing (research/longshot_backtest.py)
-BEST = {"NBA": ("Assists",), "NFL": ("Rush Yards",), "NHL": ("Goals",),
-        "NCAAF": ("Rush Yards", "Receiving Yards")}[SPORT]
-WARN = {
-    "NBA": "**Watch list, not a bet list.** Tested on 10 NBA nights (Oct 30 – Nov 9, ~10,000 DraftKings alternate "
-           "lines): the lines this page calls value returned **−22%** bet at 11am prices and **−32%** at tip-off. The "
-           "model's long-shot chances are fair on average, but where it disagrees with the book the book is usually "
-           "right. **One exception so far: Assists** (+27% at 11am, +8% at tip-off over 549 bets) — promising, not "
-           "proven. Bet early, keep stakes to a few dollars.",
-    "NFL": "**Watch list, not a bet list.** Tested on 5 NFL game days (Nov 1 – Nov 9, ~3,000 DraftKings alternate "
-           "lines): the lines this page calls value returned **−19%** at 11am prices and **−21%** at kickoff, and "
-           "prices of +1200 or longer lost over 40%. **One exception so far: Rush Yards** (+32% at 11am, +36% at kickoff "
-           "over ~160 bets) — promising, not proven: mostly two Sundays. Keep stakes to a few dollars.",
-    "NHL": "**Watch list, not a bet list.** Tested on 11 NHL nights (Nov 3 – Nov 13, ~7,000 DraftKings alternate "
-           "lines): the lines this page calls value returned **−11%** at 11am prices and **−25%** at puck drop, and "
-           "prices of +1200 or longer lost over 40%. Shots on Goal and Points lost 24–38%. **Closest to an exception: "
-           "Goals** (+28% at 11am over 341 bets, but only 13 hits, and break-even at puck drop) — a lead, not an edge. "
-           "Bet early if at all, and keep stakes to a dollar or two.",
-    "NCAAF": "**Watch list, not a bet list — but the best test result on this page.** Tested on 9 college football "
-             "days (Oct 30 – Nov 13, ~2,400 DraftKings alternate lines): the lines this page calls value returned "
-             "**+27%** at 11am prices and **+14%** at kickoff, and the book moved its price toward the model on 62% of "
-             "them. **Rush Yards** (+37% at 11am, +26% at kickoff) and **Receiving Yards** (+31% / +24%) carried it; "
-             "**Pass Yards lost 27–33%** and Receptions went from +69% to −15% by kickoff. Most of the bets came from "
-             "two Saturdays, so this is promising, not proven. Bet early, keep stakes to a few dollars.",
+# The markets whose value lines have held up: Nov 30, the scan's own live record (long_shots_scan.TESTED) -- NBA
+# Assists (-17% over 542 rungs) and NHL Goals (-48%) lost on it, so they no longer carry "🃏 Bet"
+BEST = {"NBA": (), "NFL": ("Rush Yards",), "NHL": (), "NCAAF": ("Rush Yards",)}[SPORT]
+WARN = {   # Nov 30: the scan's own live record, Nov 1-29 (graded from box scores, one unit a rung at the price shown)
+    "NBA": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs the scan found returned **−35%** "
+           "(3,080 rungs). Assists, the best market in the early test, lost **−17%** live (542 rungs); the combo "
+           "markets (Pts+Reb, Pts+Ast, Pts+Reb+Ast) lost about half their stakes. No NBA market has held up, so "
+           "nothing here is marked a bet. Keep stakes to a dollar or two if you play them at all.",
+    "NFL": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs returned **−35%** (1,229 rungs) — "
+           "Pass Yards **−61%**, Receiving Yards −40%. **The one exception: Rush Yards, +21% over 219 rungs** — mostly "
+           "a few big hits (one at +2600), so promising, not proven. Keep stakes to a few dollars.",
+    "NHL": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs returned **−26%** (1,675 rungs); "
+           "Saves −55%, Goals −48%, Shots on Goal −25%. No NHL market has held up, so nothing here is marked a bet.",
+    "NCAAF": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs returned **−4%** (580 rungs) — "
+             "the closest to even on this page. **Rush Yards** about even (298 rungs), Receiving Yards −8% (264). "
+             "Promising, not proven; the season is down to the bowls. Keep stakes to a few dollars.",
 }[SPORT]
 
 
@@ -283,7 +275,8 @@ def _ticket_section():
                    f"{b['american']:+,d}, model {_LT.one_in(b['model_p'])}.")
     st.caption(("Set at the day's first scan" + (f" ({t.get('at', '')[11:16]} UTC)" if t.get("at") else "")
                 + " and kept for the record. " if fixed else "From the latest scan — it's kept once the scan job saves it. ")
-               + "The scan's chances run a little hot on long rungs, so read the model's odds as a ceiling. Most nights "
+               + "Tickets set before Nov 30 used chances that ran about twice the real hit rate — read their odds as a "
+                 "ceiling. Most nights "
                  "a ticket like this loses: small stakes.")
     with st.expander("📋 Copy for Discord"):
         st.code(_LT.discord_post(t, SPORT, outs), language=None)
@@ -444,8 +437,9 @@ if not rows:
     st.stop()
 mkts = sorted({r["Market"] for r in rows})
 only = st.multiselect("Markets", mkts, default=[m for m in mkts if m in BEST] or mkts, key=f"ls_markets_{SPORT}",
-                      help=f"{' and '.join(BEST)} {'is the only' if len(BEST) == 1 else 'are the'} {SPORT} "
-                           f"market{'s' if len(BEST) > 1 else ''} whose value lines have made money in testing so far.")
+                      help=(f"{' and '.join(BEST)} {'is the only' if len(BEST) == 1 else 'are the'} {SPORT} "
+                            f"market{'s' if len(BEST) > 1 else ''} whose value lines have held up on the live record."
+                            if BEST else f"No {SPORT} long-shot market has held up on the live record yet."))
 rows = [r for r in rows if r["Market"] in only] if only else rows
 value = [r for r in rows if r["EV per $1"] > 0]
 show = value or rows[:15]
