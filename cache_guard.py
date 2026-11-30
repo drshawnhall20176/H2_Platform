@@ -135,6 +135,11 @@ def clear_module_caches() -> int:
         if isinstance(c, dict):
             n += len(c)
             c.clear()
+    ds = sys.modules.get("day_store")                           # Nov 30: Model Record's parsed sections
+    dm = getattr(ds, "_MEMO", None) if ds else None
+    if isinstance(dm, dict):
+        n += len(dm)
+        dm.clear()
     glr = sys.modules.get("game_line_recap")                    # Nov 30: the recap's day grades
     gm = getattr(glr, "_GRADE_MEMO", None) if glr else None
     if isinstance(gm, dict):
