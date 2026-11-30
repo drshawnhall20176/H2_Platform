@@ -17,9 +17,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Card profile
+      - name: Memory
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
-          PYTHONPATH=. python tools/card_profile.py
+          PYTHONPATH=. python -c "import model_store as MS, json; [print(k, json.dumps(MS.get_setting(k))[:300]) for a in ('public','owner') for k in ('memory:'+a,)]"
