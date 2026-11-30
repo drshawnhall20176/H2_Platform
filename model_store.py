@@ -411,7 +411,7 @@ def load_daily_review(sport: str, morning: str, db_path: Optional[str] = None) -
     if db_path is None and not available():
         return None
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             cur.execute(f"SELECT report FROM daily_reviews WHERE sport={ph} AND morning={ph}", [sport, morning])
             row = cur.fetchone()
@@ -429,7 +429,7 @@ def daily_review_mornings(sport: str, db_path: Optional[str] = None) -> List[str
     if db_path is None and not available():
         return []
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             cur.execute(f"SELECT morning FROM daily_reviews WHERE sport={ph} ORDER BY morning DESC", [sport])
             return [r["morning"] if isinstance(r, (dict, sqlite3.Row)) else r[0] for r in cur.fetchall()]

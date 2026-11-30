@@ -150,6 +150,12 @@ def clear_module_caches() -> int:
     if isinstance(memo, dict):
         n += len(memo)
         memo.clear()
+    for mod, attr in (("pick_records", "_TAG_MEMO"), ("model_record", "_LH_MEMO")):   # Nov 30: morning-review reads
+        m = sys.modules.get(mod)
+        c = getattr(m, attr, None) if m else None
+        if isinstance(c, dict):
+            n += len(c)
+            c.clear()
     bbd = sys.modules.get("best_bets_data")                     # Nov 30: the odds feed's kept copies
     odds = getattr(bbd, "_ODDS", None) if bbd else None
     if isinstance(odds, dict):
