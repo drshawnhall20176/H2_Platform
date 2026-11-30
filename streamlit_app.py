@@ -246,6 +246,11 @@ def run():
     finally:
         _LP.end(_lp)
         getattr(_CG, "after_run", lambda: None)()
+        try:                                                    # Nov 30: the cards' one-time work, in the background
+            import card_warm as _CW
+            _CW.kick()
+        except Exception:                                       # noqa: BLE001
+            pass
 
 
 def _run():
