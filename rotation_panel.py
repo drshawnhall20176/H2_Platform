@@ -38,7 +38,9 @@ def rotation(pgames: Iterable[Dict], team, last_n: int = LAST_N) -> List[Dict]:
         if m <= 0:
             continue
         r = per.setdefault(p.get("pid"), {"name": p.get("name"), "pid": p.get("pid"), "mins": 0.0, "starts": 0,
-                                           "games": 0, "of": len(keep)})
+                                           "games": 0, "of": len(keep), "pos": ""})
+        if not r["pos"] and p.get("pos") and str(p.get("pos")).upper() not in ("NONE", "NAN"):
+            r["pos"] = str(p["pos"]).upper()                   # Nov 30 (owner): his position beside his name
         r["mins"] += m
         r["games"] += 1
         r["starts"] += 1 if p.get("starter") else 0
@@ -84,7 +86,7 @@ def team_html(team: str, rot: List[Dict], proj: Optional[Dict[str, float]] = Non
             parts.append(
                 f'<div style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin:1px 0;color:{HB.INK};'
                 f'{"opacity:.55;text-decoration:line-through;" if st == "out" else ""}">'
-                f'<div style="width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{tag.strip() + " " if tag else ""}{r["name"]}'
+                f'<div style="width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{tag.strip() + " " if tag else ""}{r["name"]}{pos_tag(r)}'
                 f'</div><div style="flex:1;background:{HB.EDGE};border-radius:4px;height:8px;">'
                 f'<div style="width:{w}%;background:{col};height:8px;border-radius:4px;"></div></div>'
                 f'<div style="width:58px;text-align:right;">{right}</div></div>')
@@ -108,6 +110,11 @@ def bar_html(r: Dict, top: float, proj: Optional[Dict[str, float]] = None, inj: 
 
 def tag(name: str, inj: Optional[Dict[str, str]] = None) -> str:
     return {"out": "🚑 ", "questionable": "⚠️ "}.get((inj or {}).get(_norm(name)) or "", "")
+
+
+def pos_tag(r: Dict) -> str:
+    """" (G)" -- his position after his name in the rotation; "" when the box scores don't give one."""
+    return f" ({r['pos']})" if r.get("pos") else ""
 
 
 def top_minutes(*rots: List[Dict]) -> float:
