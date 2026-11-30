@@ -14,7 +14,8 @@ from typing import Callable, Dict, Iterable, List, Optional
 
 import pick_records as PR
 
-STATUS = {"new": "Small sample", "ok": "Holding up", "losing": "Losing", "fade": "Losing badly"}
+STATUS = {"new": "Small sample", "ok": "Holding up", "even": "About break-even", "losing": "Losing",
+          "fade": "Losing badly"}
 LINE_MARKETS = ("Spread", "Total", "Moneyline")
 LINE_LEAGUES = ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL")      # the Game Labs; a league with no graded leans adds no rows
 BREAK_EVEN_110 = 0.524

@@ -5,8 +5,11 @@ def test_verdicts():
     assert PR.verdict(5, 10) == "new"
     assert PR.verdict(38, 97) == "fade"
     assert PR.verdict(59, 138) == "losing"
-    assert PR.verdict(199, 382) == "ok"
-    assert PR.verdict(47, 100, line_market=True) == "losing" and PR.verdict(48, 100, line_market=True) == "ok"
+    # Nov 30: "ok" (Winning record) means beating -110's 52.4%; at least half but short of that is "even"
+    assert PR.verdict(199, 382) == "even" and PR.verdict(210, 382) == "ok"
+    assert PR.verdict(47, 100, line_market=True) == "losing" and PR.verdict(48, 100, line_market=True) == "even"
+    assert PR.verdict(53, 100, line_market=True) == "ok"
+    assert PR.verdict(341, 667) == "even"                       # the NBA 🎟️ record Today called "winning" on Nov 30
 
 
 def test_game_lab_line_is_the_home_margin_and_stored_result_wins():

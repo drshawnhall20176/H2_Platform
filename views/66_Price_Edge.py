@@ -31,7 +31,7 @@ if not api:
     st.stop()
 date_str = datetime.now(ET).strftime("%Y-%m-%d")
 
-c1, c2, c3, c4 = st.columns([1, 1, 1, 1])
+c1, c2, c3, c4, c5 = st.columns([1, 1, 1, 1, 1])
 min_ev = c1.select_slider("Smallest edge", options=[0.01, 0.02, 0.03, 0.05, 0.08], value=0.02,
                           format_func=lambda v: f"{v:.0%} per $1", key="pe_min_ev")
 mine_only = c2.toggle("Only my sportsbook", value=False, key="pe_mine",
@@ -40,6 +40,10 @@ with_ex = c4.toggle("Exchanges as a price", value=False, key="pe_ex",
                     help="Novig and ProphetX: their quotes always count toward the fair price. On, their own prices can "
                          "be the edge too — an exchange takes almost no margin, so one side often beats the books' fair "
                          "price by a few percent. Only useful if you have an account there.")
+with_off = c5.toggle("Include offshore books", value=False, key="pe_off",
+                     help="Bovada, BetOnline, MyBookie, LowVig and BetUS. Off by default: their prop lines move slowly, "
+                          "so most of their \"edges\" are a stale number — on this board's own record they lost "
+                          "money while the licensed books' rows didn't. Their prices still count toward the fair price.")
 hide_stale = c3.toggle("Hide likely-stale prices", value=True, key="pe_stale",
                        help=f"An edge of {EV.STALE_EV:.0%}+ usually means one book hasn't moved its line yet — real "
                             "for a minute, then gone, and often voided. Off shows them, flagged.")
@@ -66,7 +70,7 @@ if mine_only:
     except Exception:                                           # noqa: BLE001
         books = None
 rows = EV.find(offers, SK, names, min_ev=min_ev, books=books,
-               exclude=() if with_ex else EV.EXCHANGES)        # Nov 29: sportsbook prices only, by default
+               exclude=(() if with_ex else EV.EXCHANGES) + (() if with_off else EV.OFFSHORE))   # Nov 29/30 defaults
 now = datetime.now(pytz.utc)
 
 
@@ -83,13 +87,6 @@ def _last_saved():
     return {}                                                   # sport -> time of the last save, shared by visitors
 
 
-try:                                                            # the board's own record: keep what it showed
-    _ls = _last_saved()                                         # Nov 29: at most every 5 minutes (was every visit)
-    if now.timestamp() - _ls.get(SK, 0) > 300:
-        EV.record_new(date_str, rows, now.isoformat())
-        _ls[SK] = now.timestamp()
-except Exception:                                               # noqa: BLE001
-    pass
 if hide_stale:
     rows = [r for r in rows if not r["stale"]]
 
@@ -127,6 +124,28 @@ def _model(r):
     return p if r["side"] == "Over" else 1 - p
 
 
+# the board's own record: keep what the DEFAULT board shows (Nov 30: it kept whatever this visitor's toggles showed --
+# one book only, a 1% edge -- so the record mixed boards), with the model's chance so agree / disagree can be graded
+try:
+    _ls = _last_saved()                                         # Nov 29: at most every 5 minutes (was every visit)
+    if now.timestamp() - _ls.get(SK, 0) > 300:
+        _keep = [r for r in EV.find(offers, SK, names, exclude=EV.EXCHANGES + EV.OFFSHORE) if not _started(r)]
+        EV.record_new(date_str, [dict(r, model=_model(r)) for r in _keep], now.isoformat())
+        _ls[SK] = now.timestamp()
+except Exception:                                               # noqa: BLE001
+    pass
+
+
+def _check(r) -> str:
+    """Nov 30 (pro-desk audit): a stale price, or the model reading the bet clearly worse than the market."""
+    out = []
+    if r["stale"]:
+        out.append("⚠ Price may be stale")
+    if EV.model_disagrees(_model(r), r["fair"]):
+        out.append("⚠️ Model disagrees")
+    return " · ".join(out)
+
+
 def _kick(r) -> str:
     try:
         return C.kickoff_label(datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")).astimezone(ET))
@@ -135,12 +154,14 @@ def _kick(r) -> str:
 
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=2)
-def _record(since):
-    return EV.record(EV.load(since))                            # Nov 29: read once per 10 minutes, not every visit
+def _record(since, off):
+    # Nov 29: read once per 10 minutes, not every visit. Nov 30: the record of the board as shown (offshore rows only
+    # with the offshore toggle on)
+    return EV.record(r for r in EV.load(since) if off or r.get("book") not in EV.OFFSHORE)
 
 
 try:
-    rec = _record((datetime.now(ET).date() - timedelta(days=30)).isoformat())
+    rec = _record((datetime.now(ET).date() - timedelta(days=30)).isoformat(), with_off)
     _rec = (f"{rec['w']}–{rec['l']}, {rec['units']:+.1f} units ({rec['roi']:+.1%} a bet)" if rec["n"]
             else "no graded rows yet — the first grades come with tomorrow morning's review")
 except Exception:                                               # noqa: BLE001
@@ -198,7 +219,7 @@ def _board():
         "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
         "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
         "Books": r["n_books"], "Model": _model(r),
-        "Check": "⚠ Price may be stale" if r["stale"] else ""} for r in live])
+        "Check": _check(r)} for r in live])
     items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in live]
     CL.table(df, "pe_tbl", items, _open_row, hide_index=True, width="stretch",
              caption="Tap a row to open the player card. The card shows this row's exact bet and grade at the top; its "
@@ -215,5 +236,7 @@ def _board():
 _board()
 st.caption(f"Fair chance = the no-vig chance from the other books at the same line (at least {EV.MIN_BOOKS}), the "
            "exchanges (Novig, ProphetX) counted double and FanDuel 1.5x. Edge = fair chance × the price's payout − 1. "
+           f"**⚠️ Model disagrees**: the model's own chance is {EV.DISAGREE:.0%}+ below the fair chance — two reads "
+           "pulling apart, so size down or pass. "
            "These are price edges, not predictions: they win by being paid more than the market says the bet is "
            "worth, over many bets. Lines move fast — check the price before you bet.")

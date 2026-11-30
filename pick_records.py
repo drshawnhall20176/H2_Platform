@@ -20,7 +20,11 @@ MIN_N = 20
 DAYS = 30
 
 
+WIN_BAR = 0.524        # Nov 30 (pro-desk test): "winning" means beating a -110 price, not hitting half
+
+
 def verdict(w: int, n: int, line_market: bool = False) -> str:
+    """new / fade / losing / even (Nov 30: hits at least half but short of what -110 needs -- not "winning") / ok."""
     if n < MIN_N:
         return "new"
     r = w / n
@@ -28,6 +32,8 @@ def verdict(w: int, n: int, line_market: bool = False) -> str:
         return "fade"
     if r < (0.476 if line_market else 0.50):
         return "losing"
+    if r < WIN_BAR:
+        return "even"
     return "ok"
 
 
@@ -44,7 +50,8 @@ def label(w: int, n: int, line_market: bool = False) -> str:
     if not n:
         return "no record yet"
     v = verdict(w, n, line_market)
-    tail = {"fade": f" · the other side won {n - w}–{w}", "losing": " · losing", "new": " · small sample"}.get(v, "")
+    tail = {"fade": f" · the other side won {n - w}–{w}", "losing": " · losing", "new": " · small sample",
+            "even": " · about break-even"}.get(v, "")
     return f"{w}–{n - w} ({w / n:.0%} ±{margin(w, n):.0%}){tail}"
 
 
@@ -269,7 +276,7 @@ def band_table(league: str, recs: Optional[Dict], market: str = "Spread") -> lis
         w, n = (recs or {}).get((market, i), (0, 0))
         out.append({"Gap size": f"{word}: {band_label(i, market, league)}", "Record": f"{w}–{n - w}" if n else "—",
                     "Hit rate": round(w / n, 3) if n else None, "Graded": n,
-                    "Read": {"new": "Too few to judge", "ok": "Holding up", "losing": "Losing",
+                    "Read": {"new": "Too few to judge", "ok": "Holding up", "losing": "Losing", "even": "About break-even",
                              "fade": "Losing badly"}[verdict(w, n, True)] if n else "No games yet"})
     return out
 

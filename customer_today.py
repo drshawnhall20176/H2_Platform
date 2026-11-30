@@ -17,7 +17,7 @@ from typing import Callable, Dict, List, Optional
 import pick_records as PR
 import props_engine as PE
 
-WINNING, NEW = "✅ Winning record", "🆕 Too new to judge"
+WINNING, NEW, EVEN = "✅ Winning record", "🆕 Too new to judge", "➖ Break-even record"
 PROPS_SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB", "WNBA", "MLB")
 TOP_N = 40
 DISCLAIMER = ("Analysis, not betting advice. These are likelihoods, not certainties, and a past record does not "
@@ -39,9 +39,51 @@ def clears_break_even(r: Dict) -> bool:
     return need is None or float(ch) >= need
 
 
+PICKEM_EDGES = 4
+
+
+def pickem_edges(legs, floor: float, now=None, parse_time=None, n: int = PICKEM_EDGES) -> List[Dict]:
+    """Nov 30 (pro-desk decision 3: the sportsbook board is thin on many nights while the pick'em board has dozens of
+    lines clearing break-even): the strongest pick'em lines for Today. Same rules as the Pick'em board's strongest
+    entry (pickem.best_entry) -- checked against the sportsbooks, not far from the books' line, not blocked, clearing both the entry's break-even and its own price, one per game -- and never a started game."""
+    out, games = [], set()
+    for x in sorted(legs or [], key=lambda x: -((x.get("chance") or 0) - (x.get("needed") or 0.0))):
+        ch = x.get("chance")
+        if ch is None or x.get("basis") != "books" or x.get("far") or x.get("blocked"):
+            continue
+        if ch < max(floor, x.get("needed") or 0.0) or x.get("game") in games:
+            continue
+        if now is not None and parse_time is not None and x.get("kickoff"):
+            try:
+                k = parse_time(x["kickoff"])
+                if k is not None and k <= now:
+                    continue
+            except Exception:                                   # noqa: BLE001
+                pass
+        out.append(x)
+        games.add(x.get("game"))
+        if len(out) == n:
+            break
+    return out
+
+
+PICKEM_MIN_N = 100
+
+
+def pickem_proven(rec: Optional[Dict], floor: float, min_n: int = PICKEM_MIN_N) -> bool:
+    """Nov 30 (deep audit: the board's lines that cleared break-even hit 51.1% of 2,560 against a 53.2% average chance --
+    under the ~55% a 3-pick entry needs): Today leads with pick'em lines only once lines like them have actually hit at
+    the entry's break-even over the last 30 days."""
+    try:
+        n, h = int((rec or {}).get("cleared_n") or 0), int((rec or {}).get("cleared_hits") or 0)
+    except (TypeError, ValueError):
+        return False
+    return n >= min_n and h / n >= floor
+
+
 def standing(verdict: Optional[str]) -> Optional[str]:
     """The customer's label for a pick type's record; None = not shown (losing)."""
-    return WINNING if verdict == "ok" else NEW if verdict in ("new", None) else None
+    return WINNING if verdict == "ok" else NEW if verdict in ("new", None) else EVEN if verdict == "even" else None
 
 
 def _price(v) -> str:
@@ -90,7 +132,7 @@ def prop_picks(rows: List[Dict], include_new: bool = False, sports: Optional[Lis
     keep = []
     for r in rows:
         st = standing(r.get("verdict"))
-        if st is None or (st == NEW and not include_new):
+        if st is None or (st in (NEW, EVEN) and not include_new):
             continue
         keep.append((r, st))
     keep.sort(key=lambda x: (x[1] != WINNING, 0 if x[0].get("lock") else 1, -(x[0].get("chance") or 0)))

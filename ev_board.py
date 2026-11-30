@@ -28,6 +28,11 @@ MIN_EV = 0.02            # 2% per $1
 STALE_EV = 0.15
 SHARP_WEIGHT = {"novig": 2.0, "prophetx": 2.0, "pinnacle": 3.0, "fanduel": 1.5}
 EXCHANGES = ("novig", "prophetx")
+# Nov 30 (pro-desk audit: 28 of the board's 51 graded rows were Bovada prices, 10-18 at -22% a bet, while the licensed
+# books' rows were 11-12): the offshore books' props run on their own slow-moving lines -- their "edges" are mostly a
+# stale number, not a mispriced one. Off the board by default (they still count toward the fair price).
+OFFSHORE = ("bovada", "betonlineag", "mybookieag", "lowvig", "betus")
+DISAGREE = 0.02          # the model's chance this far or more below the fair chance: flagged on the row
 KIND = "ev_signal"
 VER = 2                  # Nov 29: v2 = broken exchange quotes left out; rows kept before that are not in the record
 
@@ -131,6 +136,14 @@ def find(offers: Iterable[Dict], sport: str, market_names: Optional[Dict[str, st
                     **best, "fair_price": american(best["fair"]), "stale": best["ev"] >= STALE_EV})
     out.sort(key=lambda r: -r["ev"])
     return out
+
+
+def model_disagrees(model: Optional[float], fair: Optional[float], gap: float = DISAGREE) -> bool:
+    """True when the model reads the bet clearly worse than the market's fair chance."""
+    try:
+        return model is not None and fair is not None and float(model) <= float(fair) - gap
+    except (TypeError, ValueError):
+        return False
 
 
 def american(p: Optional[float]) -> Optional[int]:

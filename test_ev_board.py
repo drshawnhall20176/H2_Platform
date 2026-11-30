@@ -78,3 +78,15 @@ def test_excluded_exchange_still_shapes_the_fair_price():
            "pickem": {"novig": {"over": {"price": 127}, "under": {"price": -144}}}}
     rows = EV.find([off], "NBA", exclude=EV.EXCHANGES, min_ev=0.0)
     assert rows and all(r["book"] != "novig" for r in rows)
+
+
+def test_offshore_and_model_disagree_nov30():
+    import ev_board as EV
+    assert "bovada" in EV.OFFSHORE and "draftkings" not in EV.OFFSHORE
+    assert EV.model_disagrees(0.47, 0.50) and not EV.model_disagrees(0.49, 0.50)
+    assert not EV.model_disagrees(None, 0.5) and not EV.model_disagrees(0.3, None)
+    off = {"player": "X", "market": "player_points", "point": 20.5, "home_team": "H", "away_team": "A",
+           "over": {"bovada": 130, "draftkings": -110, "fanduel": -110, "betmgm": -110, "caesars": -110},
+           "under": {"bovada": -160, "draftkings": -110, "fanduel": -110, "betmgm": -110, "caesars": -110}}
+    assert any(r["book"] == "bovada" for r in EV.find([off], "NBA"))
+    assert not any(r["book"] == "bovada" for r in EV.find([off], "NBA", exclude=EV.EXCHANGES + EV.OFFSHORE))
