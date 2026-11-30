@@ -159,16 +159,18 @@ def _pg_ensure_schema(con) -> None:
 
 @contextmanager
 def _pg_conn():
-    import psycopg2
-    dsn = _DATABASE_URL or ""
-    kwargs = {} if "sslmode" in dsn else {"sslmode": "require"}
-    con = psycopg2.connect(dsn, **kwargs)
+    """Nov 30 (live profile: the Analyst Desk spent ~4.5 s here): the Bet Log's pooled connection, not a new one per
+    query -- every new connection is a TLS handshake and a login (several round trips) on the cloud database."""
+    import betlog as B
+    con = B._pg_checkout()
+    ok = False
     try:
         _pg_ensure_schema(con)
         yield con
         con.commit()
+        ok = True
     finally:
-        con.close()
+        B._pg_checkin(con, ok)
 
 
 PG_RETRIES = 3                # a query that loses a deadlock/serialization race is simply tried again

@@ -151,10 +151,10 @@ def has_games(key: str, day: str):
         if key in sports.LAB_SPORTS:
             import lab_schedule as LS
             import model_store as MS
-            from datetime import timedelta as _td
             d = _dt.strptime(day, "%Y-%m-%d").date()
-            lo, hi = (d - _td(days=1)).isoformat(), (d + _td(days=2)).isoformat()   # UTC kickoffs around the ET day
-            return bool(LS.rows(key, LS.load(key, lambda lg: MS.load_game_picks(lg, since=lo, until=hi)), d))
+            # Nov 30 (live profile): one query for all the sport's leagues, that day only (was one per league)
+            got = MS.game_picks_by_sport(LS.leagues_for(key), day=day)
+            return bool(LS.rows(key, {lg: v for lg, v in got.items() if isinstance(v, list)}, d))
         if key == "UFC":                                        # Nov 25: fight days only (the free events list)
             import ufc_engine as UE
             k = odds_key()

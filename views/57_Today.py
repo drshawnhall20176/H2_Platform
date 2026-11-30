@@ -251,9 +251,12 @@ def _live_board(lg, day_s):
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def _live_picks(lg):
+def _live_picks(lg, day_s=None):
     try:
         import model_store as _MS
+        if day_s:                                               # Nov 30: today's games only, not every game ever
+            lo, hi = _MS.day_window(day_s)
+            return _MS.load_game_picks(lg, since=lo, until=hi)
         return _MS.load_game_picks(lg)
     except Exception:                                           # noqa: BLE001
         return []
@@ -287,7 +290,7 @@ def _live_now(leagues, day_s):
         pre = None
         if g["league"] not in ("NFL", "NCAAF"):                 # football reads start from the books' line (Live page)
             try:
-                pre = _LG.pregame_for(g, _live_picks(g["league"]))
+                pre = _LG.pregame_for(g, _live_picks(g["league"], day_s))
             except Exception:                                   # noqa: BLE001
                 pre = None
         items.append(_LN.item(g, pre, counts.get(str(g.get("id")), 0)))
