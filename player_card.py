@@ -16,7 +16,7 @@ Recent games come from the play's own reads (slate_props: "_values", newest firs
 """
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import h2_brand as HB
 
@@ -121,7 +121,8 @@ def form_gap(p: Dict, blowout: Optional[str] = None, n: int = 7) -> Optional[str
 
 
 def bar_chart(rows: List[Dict], line: Optional[float], projection: Optional[float], label: str,
-              proj_label: str = "Projection"):
+              proj_label: str = "Projection", longshot: Optional[Tuple[float, str]] = None):
+    """Nov 30 (owner): `longshot` = (rung, label) for the long shot picked on the card -- a third dotted line."""
     import altair as alt
     import pandas as pd
     df = pd.DataFrame(rows)
@@ -150,7 +151,22 @@ def bar_chart(rows: List[Dict], line: Optional[float], projection: Optional[floa
         layers.append(alt.Chart(pj).mark_rule(color=HB.BLUE_SOFT, strokeDash=[2, 3], strokeWidth=1.5).encode(y="y:Q"))
         layers.append(alt.Chart(pj).mark_text(align="left", dx=-18, dy=-8, color=HB.BLUE_SOFT, fontSize=11.5).encode(
             y="y:Q", x=alt.datum(order[0], type="nominal"), text="t:N"))
+    if longshot is not None and longshot[0] is not None:
+        ls = pd.DataFrame({"y": [float(longshot[0])], "t": [longshot[1]]})
+        layers.append(alt.Chart(ls).mark_rule(color=HB.TEAL, strokeDash=[1, 4], strokeWidth=2.5, strokeCap="round")
+                      .encode(y="y:Q"))
+        layers.append(alt.Chart(ls).mark_text(align="right", dx=18, dy=-8, color=HB.TEAL, fontWeight="bold",
+                                              fontSize=12).encode(y="y:Q", x=alt.datum(order[-1], type="nominal"),
+                                                                  text="t:N"))
     return alt.layer(*layers).properties(height=260)
+
+
+def longshot_rung(r: Optional[Dict]) -> Optional[float]:
+    """"10+ Assists" -> 10.0; None for a yes/no long shot (a double-double, an anytime TD) or no pick."""
+    try:
+        return float(str((r or {}).get("Bet") or "").split("+", 1)[0])
+    except (TypeError, ValueError):
+        return None
 
 
 SLOT_NAME = {"G": "guards", "F": "forwards", "C": "centers", "PG": "point guards", "SG": "shooting guards",
@@ -330,18 +346,18 @@ def opponent(game, team) -> Optional[str]:
     return None
 
 
-def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> None:
+def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> Optional[Dict]:
     """💎 his value long shots tonight (the long-shot scan: +400 or longer, worth more than the price at the honest
-    chance), every market, most probable first."""
+    chance), every market, most probable first. Returns the one picked on the card (Nov 30: the chart draws it)."""
     import streamlit as st
     if rows is None:
         import today_visual as TV
         rows = TV.long_shots_for(sport, p.get("Player") or p.get("player"))
     if not rows:
-        return
+        return None
     rows = [r for r in rows[:6] if r.get("Price") is not None]
     if not rows:
-        return
+        return None
     # Nov 29 (owner): each long shot is a chip you can tap, with My Coach's grade; tapping one switches "His props
     # tonight" above to that market (when he has a prop in it on tonight's board)
     try:
@@ -383,6 +399,7 @@ def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> N
                "says. Most long shots lose — small stakes. The letter is My Coach's grade; ✅ tested = a market whose "
                "long shots have made money in testing. Tap one to switch his prop above.")
     log_long_shots(rows[:6], p, sport)
+    return rows[i] if i is not None and 0 <= i < len(rows) else None
 
 
 def log_long_shots(rows: List[Dict], p: Dict, sport: str) -> None:
@@ -518,11 +535,12 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
     note = injury_note(p, sport)
     if note:
         (st.error if note.startswith("🚑") else st.warning)(note)
+    ls_pick = None
     if extras:                                                  # Nov 25 (owner): his long shots, right under the header
         try:
-            long_shot_strip(p, sport)
+            ls_pick = long_shot_strip(p, sport)
         except Exception:                                       # noqa: BLE001
-            pass
+            ls_pick = None
     C.kpi_row(kpis or [
         {"icon": "📐", "value": "—" if p.get("Projection") is None else f"{float(p['Projection']):g}",
          "label": "Projection"},
@@ -541,7 +559,16 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
         st.caption(f"No lean: the projection is within a hair of the line, so the {side} shown is a coin flip — the "
                    "tiles and bars still count his games against the line for that side.")
     rows = bars(vals, line, side, window)                     # Nov 25: the card's L5 / L10 / L20 filter
-    ch = bar_chart(rows, line, p.get("Projection"), p.get("Market") or "Value")
+    # Nov 30 (owner): the long shot picked above gets its own dotted line -- when it's in the market the bars show
+    ls_line = None
+    if ls_pick and str(ls_pick.get("Market") or "") == str(p.get("Market") or ""):
+        _rung = longshot_rung(ls_pick)
+        if _rung is not None:
+            try:
+                ls_line = (_rung, f"💎 {ls_pick.get('Bet')} {float(ls_pick['Price']):+.0f}")
+            except (TypeError, ValueError, KeyError):
+                ls_line = (_rung, f"💎 {ls_pick.get('Bet')}")
+    ch = bar_chart(rows, line, p.get("Projection"), p.get("Market") or "Value", longshot=ls_line)
     if ch is not None:
         st.altair_chart(ch, width="stretch", key=f"pc_{p.get('PlayerId')}_{p.get('Market')}")
         if line is None:
@@ -549,8 +576,10 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
                        "projection.")
         else:
             st.caption(f"His last {len(rows)} games against tonight's line — **blue** cleared it for the {side}, "
-                       f"**slate** didn't. **Gold dashed** = the line; **light-blue dotted** = the model's projection. "
-                       f"All {len(vals)} recent games: {hit_text(vals, line, side)}.")
+                       f"**slate** didn't. **Gold dashed** = the line; **light-blue dotted** = the model's projection"
+                       + (f"; **teal dotted** = the long shot you picked ({ls_line[1].replace('💎 ', '')}, "
+                          f"{hit_text(vals, ls_line[0] - 0.5, 'Over')} of his recent games got there)" if ls_line else "")
+                       + f". All {len(vals)} recent games: {hit_text(vals, line, side)}.")
     else:
         st.caption("His game-by-game bars appear after the board's next hourly rebuild (they're attached as the board "
                    "is built).")
