@@ -592,6 +592,10 @@ def render_extras(g: Dict, w: Dict, day: str, key: str, soft_spots: bool = True)
             FW.render_card(lg, day, g.get("away") or "", g.get("home") or "")
         except Exception:                                       # noqa: BLE001
             pass
+    try:                                                        # Dec 1 (owner: industry item 3)
+        _rest(w.get("sport") or lg, g.get("away") or "", g.get("home") or "", day)
+    except Exception:                                           # noqa: BLE001
+        pass
     try:
         _injuries(w.get("sport") or lg, g.get("away") or "", g.get("home") or "", day, key)
     except Exception:                                           # noqa: BLE001
@@ -750,6 +754,32 @@ def _officials(sport: str, away: str, home: str, day: str) -> None:
     st.markdown(head)
     st.caption("How each official's games have run this season against the league average — context for a total, "
                "worth a few points at most.")
+
+
+def _rest(sport: str, away: str, home: str, day: str) -> None:
+    """Dec 1 (owner: industry item 3): rest, back-to-backs and road trips for each side (rest_travel.py), with the
+    season's measured effect where one stands out."""
+    import streamlit as st
+    import rest_travel as RT
+    if sport not in RT.SPORTS or not away or not home:
+        return
+
+    @st.cache_data(ttl=3600, show_spinner=False, max_entries=4)
+    def _res(sp):
+        import model_store as MS
+        return MS.load_results(sp) or []
+    from datetime import date as _date
+    d = _date.fromisoformat(str(day)[:10])
+    res = _res(sport)
+    lines = []
+    for team, home_t in ((away, False), (home, True)):
+        ch = RT.chips(RT.context(res, team, d, home_t), sport, home_t)
+        if ch:
+            lines.append(f"**{team}:** " + " · ".join(ch))
+    if lines:
+        st.markdown("**Rest & travel**  \n" + "  \n".join(lines))
+        st.caption("Days since each team's last game this season. A 📉 line is what that spot did against the model's "
+                   "own projection this season — shown only where it stood clear of the noise.")
 
 
 def _injuries(sport: str, away: str, home: str, day: str, key: str = "gc") -> None:

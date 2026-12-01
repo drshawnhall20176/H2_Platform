@@ -46,4 +46,18 @@ def test_page_renders(monkeypatch):
     monkeypatch.setattr(PL, "started", lambda day, r, now=None: False)
     at = AppTest.from_file("views/68_Pocket_Plays.py", default_timeout=60).run()
     assert not at.exception, at.exception
-    assert any("Irving" in str(d.value.get("Pick", "")) for d in at.dataframe) or at.dataframe
+    assert any("Irving" in str(list(d.value.get("Pick", []))) for d in at.dataframe)
+
+
+
+def test_unproven_go_to_the_watch_list_dec1(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    import long_shots_scan as LSS
+    import pick_ledger as PL
+    saved = {"at": "2026-11-30T23:52:00", "rows": [_r("Rollins", "Threes Made", 2700, 0.057, 0.59, 2.1, 1.5)]}
+    monkeypatch.setattr(LSS, "load", lambda sp, d, get=None, live=None: saved if sp == "NBA" else None)
+    monkeypatch.setattr(PL, "started", lambda day, r, now=None: False)
+    at = AppTest.from_file("views/68_Pocket_Plays.py", default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert any("No pocket plays right now" in i.value for i in at.info)
+    assert any(e.label.startswith("👀 Watch list — 1 value long shot") for e in at.expander)

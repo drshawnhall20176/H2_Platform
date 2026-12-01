@@ -238,3 +238,105 @@ def record(rows: Iterable[Dict]) -> Dict:
         else:
             units -= 1
     return {"n": n, "w": w, "l": n - w, "units": units, "roi": units / n if n else None}
+
+
+# --------------------------------------------------------------------------- Dec 1 (owner: industry items 1-2)
+SHARP = ("novig", "prophetx", "pinnacle", "fanduel")
+SHARP_GAP = 0.03          # the sharp books' no-vig chance this far from the retail books' consensus
+
+
+def sharp_vs_retail(offers: Iterable[Dict], sport: str, market_names: Optional[Dict[str, str]] = None,
+                    gap: float = SHARP_GAP, min_retail: int = 3) -> List[Dict]:
+    """Where the sharp books (the exchanges, Pinnacle, FanDuel) price a line differently from the retail books: the
+    side the sharp number leans to, and by how much. Sharp-money books move first; a retail book still on the old
+    number is usually the one that moves next. Biggest gap first."""
+    names = market_names or {}
+    out = []
+    for off in offers or []:
+        tw = two_way(off)
+        sharp = {b: v for b, v in tw.items() if b in SHARP}
+        retail = {b: v for b, v in tw.items() if b not in SHARP and b not in OFFSHORE}
+        if not sharp or len(retail) < min_retail:
+            continue
+        sp, rp = fair_over(sharp), fair_over(retail)
+        if not sp or not rp:
+            continue
+        d = sp[0] - rp[0]
+        if abs(d) < gap:
+            continue
+        side = "Over" if d > 0 else "Under"
+        lean = sp[0] if d > 0 else 1 - sp[0]
+        r_side = rp[0] if d > 0 else 1 - rp[0]
+        prices = {b: (o if side == "Over" else u) for b, (o, u) in retail.items()}
+        best_b = max(prices, key=lambda b: _dec(prices[b]) or 0)
+        mk = off.get("market")
+        out.append({"sport": sport, "player": off.get("player"), "market_key": mk, "market": names.get(mk, mk),
+                    "line": off.get("point"), "side": side, "sharp": lean, "retail": r_side, "gap": abs(d),
+                    "sharp_books": sorted(sharp), "n_retail": len(retail), "best_book": best_b,
+                    "best_price": float(prices[best_b]), "ev_at_best": lean * (_dec(prices[best_b]) or 0) - 1,
+                    "game": f"{off.get('away_team')} @ {off.get('home_team')}" if off.get("home_team") else None,
+                    "kickoff": off.get("commence_time")})
+    out.sort(key=lambda r: -r["gap"])
+    return out
+
+
+def arbs(offers: Iterable[Dict], exclude: Sequence[str] = OFFSHORE) -> List[Dict]:
+    """Same line, two books: the best Over plus the best Under pay more than they cost (the two implied chances add
+    to under 100%) -- a locked profit if both stand. {"..., "over_book", "over", "under_book", "under", "margin"}"""
+    out = []
+    for off in offers or []:
+        over = {b: p for b, p in (off.get("over") or {}).items() if b not in exclude and _imp(p)}
+        under = {b: p for b, p in (off.get("under") or {}).items() if b not in exclude and _imp(p)}
+        if not over or not under:
+            continue
+        bo = min(over, key=lambda b: _imp(over[b]))
+        bu = min(under, key=lambda b: _imp(under[b]))
+        if bo == bu:
+            continue
+        tot = _imp(over[bo]) + _imp(under[bu])
+        if tot < 1 and tot > 0.9:                               # past 10% is a broken quote, not an arb
+            out.append({"player": off.get("player"), "market_key": off.get("market"), "line": off.get("point"),
+                        "over_book": bo, "over": float(over[bo]), "under_book": bu, "under": float(under[bu]),
+                        "margin": 1 / tot - 1, "kickoff": off.get("commence_time"),
+                        "game": f"{off.get('away_team')} @ {off.get('home_team')}" if off.get("home_team") else None})
+    out.sort(key=lambda r: -r["margin"])
+    return out
+
+
+MIDDLE_MAX_COST = 0.06     # the two bets may cost at most this much (per $1 risked on each) when the middle misses
+
+
+def middles(offers: Iterable[Dict], exclude: Sequence[str] = OFFSHORE) -> List[Dict]:
+    """Two lines on one player and market at different books: Over the lower line at one book and Under the higher
+    line at another wins BOTH when the result lands between them. Kept when missing the middle costs little."""
+    groups: Dict[tuple, List[Dict]] = {}
+    for off in offers or []:
+        try:
+            float(off.get("point"))
+        except (TypeError, ValueError):
+            continue
+        groups.setdefault((off.get("player"), off.get("market"), off.get("event_id")), []).append(off)
+    out = []
+    for (pl, mk, _e), offs in groups.items():
+        offs = sorted(offs, key=lambda o: float(o["point"]))
+        for i, lo in enumerate(offs):
+            for hi in offs[i + 1:]:
+                ov = {b: p for b, p in (lo.get("over") or {}).items() if b not in exclude and _dec(p)}
+                un = {b: p for b, p in (hi.get("under") or {}).items() if b not in exclude and _dec(p)}
+                if not ov or not un:
+                    continue
+                bo = max(ov, key=lambda b: _dec(ov[b]))
+                bu = max(un, key=lambda b: _dec(un[b]))
+                if bo == bu:
+                    continue
+                do, du = _dec(ov[bo]), _dec(un[bu])
+                miss = min(do, du) - 2                          # $1 each, one wins and one loses: the worse case
+                if miss < -MIDDLE_MAX_COST:
+                    continue
+                out.append({"player": pl, "market_key": mk, "low": float(lo["point"]), "high": float(hi["point"]),
+                            "over_book": bo, "over": float(ov[bo]), "under_book": bu, "under": float(un[bu]),
+                            "window": float(hi["point"]) - float(lo["point"]), "miss_cost": -miss,
+                            "hit_both": do + du - 2, "kickoff": lo.get("commence_time"),
+                            "game": f"{lo.get('away_team')} @ {lo.get('home_team')}" if lo.get("home_team") else None})
+    out.sort(key=lambda r: (-r["window"], r["miss_cost"]))
+    return out
