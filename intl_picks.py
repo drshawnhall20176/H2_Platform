@@ -24,6 +24,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
+import game_calibration as _GC
 import intl_hoops as I
 import tennis_calibration as TC
 import tennis_model as T
@@ -540,9 +541,13 @@ def hoops_build(league: str, r: Optional[Dict], events: Sequence[Dict], now: dat
         mk = market(ev, home, away)
         if not proj or mk["home_spread"] is None:
             continue
+        raw_m, raw_t = proj["margin"], proj["total"]
+        # Dec 1: margin size and total level corrected from the league's own results (game_calibration.py); the win
+        # chance stays on the raw margin -- its own calibration (k) was fitted on it
+        proj = dict(proj, **dict(zip(("margin", "total"), _GC.apply(league, raw_m, raw_t))))
         line_margin = -mk["home_spread"]
         edge = proj["margin"] - line_margin
-        p_raw = I.win_prob(proj["margin"], league=league)
+        p_raw = I.win_prob(raw_m, league=league)
         p = TC.shrink(p_raw, k) if k != 1.0 else p_raw
         ml_edge = None if mk["fair_home"] is None else p - mk["fair_home"]
         tot_edge = None if mk["total"] is None else proj["total"] - mk["total"]
@@ -553,6 +558,7 @@ def hoops_build(league: str, r: Optional[Dict], events: Sequence[Dict], now: dat
                     "cover_est": None if not ce else ce["chance"], "cover_n": None if not ce else ce["n"],
                     "use": tag["use"], "lock": tag["lock"],
                     "away": away, "model_margin": round(proj["margin"], 1), "model_total": round(proj["total"], 1),
+                    "model_margin_raw": round(raw_m, 2), "model_total_raw": round(raw_t, 2),
                     "line": line_margin, "home_spread": mk["home_spread"], "edge": round(edge, 2),
                     "line_total": mk["total"], "total_edge": None if tot_edge is None else round(tot_edge, 1),
                     "model_p": round(p, 3), "model_p_raw": round(p_raw, 3), "fair_home": mk["fair_home"],
@@ -587,8 +593,10 @@ def hoops_schedule_build(league: str, r: Optional[Dict], upcoming: Sequence[Dict
         proj = I.project(r, g["home"], g["away"], g.get("neutral", False), loose=True)
         if not proj:
             continue
+        cm, ct = _GC.apply(league, proj["margin"], proj["total"])          # Dec 1: game_calibration.py
         out.append({"sport": league, "game_id": str(g["id"]), "kickoff": ko.isoformat(), "home": g["home"], "away": g["away"],
-                    "model_margin": round(proj["margin"], 1), "model_total": round(proj["total"], 1),
+                    "model_margin": round(cm, 1), "model_total": round(ct, 1),
+                    "model_margin_raw": round(proj["margin"], 2), "model_total_raw": round(proj["total"], 2),
                     "model_p": round(TC.shrink(I.win_prob(proj["margin"], league=league), k) if k != 1.0
                                      else I.win_prob(proj["margin"], league=league), 3),
                     "model_p_raw": round(I.win_prob(proj["margin"], league=league), 3), "line": None, "edge": None,

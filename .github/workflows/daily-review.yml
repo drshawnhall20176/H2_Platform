@@ -68,6 +68,12 @@ jobs:
         run: |
           if [ -n "$MORNING" ]; then python daily_review.py --date "$MORNING"; else python daily_review.py; fi
 
+      # Dec 1: the game models' margin size and total level, refit from their own graded games (game_calibration.py)
+      - name: Game model margin / total calibration
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python game_calibration.py fit || true
       # Nov 20: refit the game-line Money Score on every graded game (money_score.py) -- the fit today's games use
       - name: Money Score refit
         if: always()
