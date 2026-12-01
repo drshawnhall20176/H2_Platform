@@ -29,6 +29,12 @@ MIN_PRICE = 400
 TOP_N = 4
 EVERY_H = 3.0
 KEY = "longshots:{sport}:{date}"
+# Dec 1 (owner: he found his side tickets "navigating through the long shot suggestions in the player cards" -- the full
+# alt ladders, not only the +400 list): every priced rung the finder sees, per game, for the long-shot finder
+# (pocket_sgp.py). A separate key: the scan's own rows and their record don't change.
+LADDER_KEY = "lsladder:{sport}:{date}"
+LADDER_MIN_PRICE = -250                  # shorter than this adds almost nothing to a ticket
+LADDER_MIN_EV = -0.12                    # fair-ish or better at the honest chance
 ALT_ARCHIVE = ["long_shots_alt"]
 # Nov 14: NBA Assists, NFL Rush Yards, NCAAF Rush / Receiving Yards were positive in testing. Nov 30 (deep audit, the
 # scan's own saved rungs Nov 1-29): NFL Rush Yards +21% (219 rungs), NCAAF Rush Yards -0.3% (298), NCAAF Receiving
@@ -109,7 +115,8 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
     import sports
     now = now or datetime.now(timezone.utc)
     sp = sports.get(sport)
-    _, meta = sp.engine.build_slate(day)
+    slate_rows, meta = sp.engine.build_slate(day)
+    team_by = {PE.norm_name(str(r.get("Player") or "")): r.get("Team") for r in slate_rows or []}   # Dec 1: finder
     def _today(m):                                              # NFL's slate is the week: keep today's games
         d = sports.game_dt(m.get("game_date"))
         return d.strftime("%Y-%m-%d") == day if d else str(m.get("game_date") or day)[:10] == day
@@ -120,7 +127,7 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
     reads = BBD.slate_reads_for(sport, day, meta, offers, book) or {}
     evs = O.fetch_events_all(api_key, sport=sp.odds_sport_key)
     alts = list(LS.SPORTS[sport]["alt"])
-    found, games = [], 0
+    found, games, ladder = [], 0, []
     for g in meta:
         ev = PL.match_event(evs, g["home_name"], g["away_name"])
         if not ev:
@@ -151,8 +158,11 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
         found += [_slim(r, sport, g["label"], t) for r in rows
                   if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV before record", r.get("EV per $1")) or 0) > 0
                   and r.get("Market") not in SKIP.get(sport, ())]
+        ladder += [dict(_slim(r, sport, g["label"], t), _n=r.get("_n"),
+                        Team=r.get("Team") or team_by.get(PE.norm_name(str(r.get("Player") or "")))) for r in rows
+                   if (r.get("Price") or -9999) >= LADDER_MIN_PRICE and (r.get("EV per $1") or -1) >= LADDER_MIN_EV]
     found.sort(key=lambda r: -(r.get("Honest chance") or 0))
-    res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games}
+    res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games, "ladder": ladder}
     return recheck(res, sport) or res                                       # Nov 18: tonight's injury report too
 
 
@@ -383,6 +393,7 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
             continue
         try:
             res = scan(sp, day, api)
+            ladder = res.pop("ladder", None) or []
             fresh = list(res.get("rows") or [])               # Nov 28: games not started yet (the ticket's pool)
             # Nov 19: a late rescan skips the games that have started -- keep their rows as they were (the 11:25 PM
             # scan on Nov 18 saved an empty list over the day's long shots)
@@ -401,6 +412,11 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
                                   res.get("at") or "")
             except Exception:                                   # noqa: BLE001
                 pass
+            try:                                                # Dec 1: the full ladders + the long-shot finder
+                import pocket_sgp as PS
+                out[sp + " finder"] = PS.save_ladder_and_board(sp, day, ladder, res.get("at") or "")
+            except Exception as exc:                            # noqa: BLE001
+                out[sp + " finder"] = {"error": f"{type(exc).__name__}: {exc}"}
             out[sp] = {"games": res["games"], "value_rungs": len(res["rows"]),
                        "top": [f"{r['Player']} {r['Bet']} {int(r['Price']):+d} ({r['Honest chance']:.0%})" for r in res["top"]]}
         except Exception as exc:                                # noqa: BLE001 -- one sport never stops the other
@@ -410,6 +426,11 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
         out["TICKETS"] = LT.grade_recent(datetime.strptime(day, "%Y-%m-%d").date())
     except Exception as exc:                                    # noqa: BLE001
         out["TICKETS"] = {"error": f"{type(exc).__name__}: {exc}"}
+    try:                                                        # Dec 1: grade the long-shot finder's boards
+        import pocket_sgp as PS
+        out["FINDER"] = PS.grade_recent(datetime.strptime(day, "%Y-%m-%d").date())
+    except Exception as exc:                                    # noqa: BLE001
+        out["FINDER"] = {"error": f"{type(exc).__name__}: {exc}"}
     try:                                                        # Nov 14: soccer anytime goalscorers (lab_long_shots)
         import lab_long_shots as LLS
         out["SOCCER"] = LLS.run_scorers(day, force=force)

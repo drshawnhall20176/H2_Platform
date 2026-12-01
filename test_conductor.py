@@ -301,7 +301,7 @@ def test_data_moat_exports_from_ledgers():
 
 
 # ---------------------------------------------------------------- pages render (no store: empty states)
-@pytest.mark.parametrize("page", ["79_Owners_Card", "70_Morning_Orders", "71_Experiment_Log", "72_H2_Line", "73_Capper_League",
+@pytest.mark.parametrize("page", ["80_Long_Shot_Finder", "79_Owners_Card", "70_Morning_Orders", "71_Experiment_Log", "72_H2_Line", "73_Capper_League",
                                   "74_Risk_Desk", "75_Book_Accounts", "76_Data_Moat", "77_Business",
                                   "78_Responsible_Gaming"])
 def test_conductor_pages_render(page):

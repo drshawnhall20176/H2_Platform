@@ -242,6 +242,10 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "🟢 = on tonight's card or a proven market (full stake). 🟡 = a market still proving itself (half stake). "
            "📝 = a rule still on paper. ⛔ = its market is paused or losing. Each row says why in one line.",
            "Place the 🟢 rows at your book, untick what you skipped, and press Log. The Test list has the full numbers."),
+    "80": ("Side bets the bot finds in every player's alt ladder: singles and same-game parlays.",
+           "Singles are rungs worth more than their price at the honest chance. Each parlay is built on one or two value "
+           "long shots plus the likeliest legs of the same game, and says what price your book must pay to be worth it.",
+           "Pocket stakes only ($2-$5). Log what you play; the record shows singles, parlays and parlays one leg short."),
     "71": ("Every change to the model and its rules, dated.",
            "Pick a change to see the shown picks' record in the 30 days before and after it.",
            "Log your own changes by hand too, so every result has a reason next to it."),

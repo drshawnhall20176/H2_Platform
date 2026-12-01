@@ -137,6 +137,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: timeout 900 python orders.py auto || true
+      # Dec 1: grade the long-shot finder's boards (singles, same-game parlays) -- also graded by each long-shot scan
+      - name: Long-shot finder grading (pocket_sgp.py, Dec 1)
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: timeout 600 python pocket_sgp.py grade || true
       - name: Data checks (data_checks.py, Nov 21)
         if: always()
         env:
