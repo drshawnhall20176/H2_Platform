@@ -55,11 +55,16 @@ with tab_p:
     for k, t in enumerate(b["parlays"]):
         with st.container(border=True):
             st.markdown(f"**{t.get('time') or ''} · {t.get('game')}** · {len(t['legs'])} legs")
-            st.dataframe(pd.DataFrame([{"": "🎯 Anchor" if x["role"] == "anchor" else "🧱 Support",
-                                        "Leg": x.get("pick"), "Team": x.get("Team") or "",
-                                        "Price": f"{float(x['Price']):+.0f}",
-                                        "Honest chance": f"{float(x['Honest chance']):.0%}"} for x in t["legs"]]),
-                         hide_index=True, width="stretch")
+            import card_links as CL
+            CL.table(pd.DataFrame([{"": "🎯 Anchor" if x["role"] == "anchor" else "🧱 Support",
+                                    "Leg": x.get("pick"), "Team": x.get("Team") or "",
+                                    "Price": f"{float(x['Price']):+.0f}",
+                                    "Honest chance": f"{float(x['Honest chance']):.0%}"} for x in t["legs"]]),
+                     key=f"lsf_legs_{k}", items=[dict(x, sport=x.get("sport") or sp) for x in t["legs"]],
+                     open_fn=lambda it: CL.open_player_named(it["sport"])(it),
+                     caption="Tap a leg to open the player's card.", hide_index=True, width="stretch")
+            if st.button("🃏 Game card", key=f"lsf_gc_{k}"):
+                CL.open_any({"_card": "game", "game": t.get("game"), "sport": t.get("sport") or sp})
             one_in = PS._lt().one_in(t["model_p"])
             st.markdown(f"Legs multiplied: **{t['american']:+d}** · the model: {one_in} · worth it if your book's "
                         f"same-game price is **{t['fair_american']:+d} or more**")
@@ -94,6 +99,10 @@ with tab_s:
                             disabled=[c for c in df.columns if c != "Log"])
         s1, s2 = st.columns([1, 2])
         stake = s1.number_input("Stake per single $", min_value=0.5, value=5.0, step=0.5, key="lsf_ss")
+        import card_links as CL                                 # Dec 1 (owner): every player and game, one tap
+        CL.card_picker(CL.card_entries([dict(r, sport=r.get("sport") or sp) for r in b["singles"]]),
+                       key="lsf_cards", open_fn=CL.open_any, fmt=lambda e: e["_label"],
+                       label="🃏 Open a player or game card", placeholder="Choose a player or a game")
         pick = [b["singles"][i] for i in range(len(b["singles"])) if bool(ed.iloc[i]["Log"])]
         st.caption("Honest chance = the model's chance after the tail correction and the long shots' own record. ✅ "
                    "Tested = a market whose long shots have made money in testing.")
