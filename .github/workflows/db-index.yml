@@ -25,15 +25,18 @@ jobs:
           PYTHONPATH=. python - <<'PY'
           import todays_best as TB
           day = '2026-12-01'
+          def imp(a):
+              a = float(a); return 100/(a+100) if a > 0 else -a/(-a+100)
           for sp in ('NBA','NHL'):
-              rows = []
+              rows, bad = [], 0
               for r in TB.load_reads(sp, day):
-                  try: raw = float(r.get('raw_chance')); mk = float(r.get('p_market'))
-                  except Exception: continue
-                  rows.append((min(raw, mk), raw, mk, r))
+                  if r.get('price') is None or r.get('earned') is None or r.get('raw_chance') is None: continue
+                  e = float(r['earned']); raw = float(r['raw_chance'])
+                  if e < 0.5 and e > raw + 0.0201 and e > float(r.get('p_market') or 0) + 0.0201: bad += 1
+                  rows.append((e - imp(r['price']), r))
               rows.sort(key=lambda t: -t[0])
-              print('==', sp, len(rows))
-              for m, raw, mk, r in rows[:45]:
-                  print(f"{m:.3f} {r.get('player')} | {r.get('market')} {r.get('side')} {r.get('line')} @ {r.get('price')} {r.get('book')} | raw {raw:.3f} mkt {mk:.3f} earned {r.get('earned')} | {r.get('game')} {r.get('time')} L10 {r.get('l10')}")
+              print('==', sp, 'reads', len(rows), 'long shots still inflated', bad)
+              for g, r in rows[:8]:
+                  print(f"{g:+.3f} {r.get('player')} | {r.get('market')} {r.get('side')} {r.get('line')} @ {r.get('price')} | raw {r.get('raw_chance')} earned {float(r['earned']):.3f} mkt {r.get('p_market')}")
           PY
 
