@@ -798,7 +798,7 @@ def _who_gains(sport: str, away: str, home: str, rep, key: str) -> None:
     outs = [e for t in (away, home) for e in IC.for_team(sport, t, rep) if e["status"] == "out"]
     if not outs:
         return
-    if not st.toggle("📈 Who gains when they sit", key=f"{key}_gains", value=False,
+    if not st.toggle("📈 Who gains when they sit (and lines that haven't caught up)", key=f"{key}_gains", value=False,
                      help="Each teammate's minutes, shots and points per game this season with and without the player "
                           "who is out. The first look takes a few seconds."):
         return
@@ -813,11 +813,36 @@ def _who_gains(sport: str, away: str, home: str, rep, key: str) -> None:
         except Exception:                                       # noqa: BLE001
             rows = []
         gains = WB.gainers(rows, n=4)
+        try:                                                    # Nov 30 (capper item 5): lines that lag the news
+            for a in WB.role_alerts(rows, _points_lines(sport, _day_of(key)), e["name"]):
+                st.warning(a["text"])
+        except Exception:                                       # noqa: BLE001
+            pass
         if gains:
             st.markdown(f"**Without {e['name']}:** " + " · ".join(f"{g['player']} {g['what']}" for g in gains))
         else:
             st.caption(f"Without {e['name']}: not enough games without him this season to say "
                        f"({WB.MIN_WITHOUT}+ needed).")
+
+
+def _day_of(key: str) -> str:
+    import props_engine as PE
+    return PE._et_today()
+
+
+def _points_lines(sport: str, day: str) -> Dict[str, float]:
+    """{player: tonight's main Points line} from the saved board (cached 10 minutes)."""
+    import streamlit as st
+
+    @st.cache_data(ttl=600, show_spinner=False, max_entries=8)
+    def _load(sp, d):
+        import todays_best as TB
+        out = {}
+        for r in TB.load_all_props(sp, d) or []:
+            if r.get("market") == "Points" and r.get("line") is not None and r.get("player"):
+                out.setdefault(r["player"], float(r["line"]))
+        return out
+    return _load(sport, day)
 
 
 def _nhl(away: str, home: str, day: str) -> None:
