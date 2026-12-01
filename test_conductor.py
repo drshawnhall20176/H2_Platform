@@ -62,6 +62,69 @@ def test_bet_orders_carry_a_stake():
     assert b[0]["stake"].endswith("u") and "Core" in b[0]["why"] and "pocket" in b[1]["why"]
 
 
+# ---------------------------------------------------------------- the auto-conductor (Dec 1)
+def test_auto_conductor_calls_each_order_with_a_reason():
+    import market_guide as MG
+    import orders as OR
+    import shutoff as SO
+    st = Store()
+    orders = [
+        {"id": "pause|NBA|Rebounds", "kind": "pause", "sport": "NBA", "market": "Rebounds", "status": MG.PASS, "n": 40,
+         "roi": -0.3, "beat": 5, "moved": 30, "why": "⛔"},
+        {"id": "pause|NHL|Shots", "kind": "pause", "sport": "NHL", "market": "Shots", "status": MG.PASS, "n": 40,
+         "roi": -0.15, "beat": 20, "moved": 30, "why": "⛔"},                     # losing but beating the close: hold
+        {"id": "resume|NFL|Rush", "kind": "resume", "sport": "NFL", "market": "Rush", "status": MG.WATCH, "n": 20,
+         "roi": -0.05, "why": "x"},                                                # still losing: stay paused
+        {"id": "publish|NBA|Assists", "kind": "publish", "sport": "NBA", "market": "Assists", "status": MG.PLAY,
+         "n": 60, "roi": 0.08, "beat": 40, "moved": 60},
+        {"id": "test|NHL|Points", "kind": "test", "sport": "NHL", "market": "Points", "status": MG.WATCH, "n": 20,
+         "need": 30, "roi": 0.0},
+    ] + [{"id": f"bet|core|NBA|P{i}", "kind": "bet", "lane": "core", "sport": "NBA", "pick": f"P{i}", "price": -120,
+          "earned": 0.62, "needed": 0.545, "stake": "1 u"} for i in range(4)] \
+      + [{"id": f"bet|pocket|NFL|L{i}", "kind": "bet", "lane": "pocket", "sport": "NFL", "pick": f"L{i}", "price": 600,
+          "chance": 0.16, "stake": "$5 / 0.1 u"} for i in range(4)]
+    got = {g["order"]["id"]: g for g in OR.auto_decide("2026-12-01", orders, "🧪 Building a record",
+                                                         get=st.get_, save=st.save_)}
+    assert len(got) == len(orders) and all(g["note"] and g["rule"] for g in got.values())
+    assert got["pause|NBA|Rebounds"]["decision"] == "approve" and "NBA|Rebounds" in st[SO.OWNER_KEY]
+    assert got["pause|NHL|Shots"]["decision"] == "override" and "NHL|Shots" not in st[SO.OWNER_KEY]
+    assert got["resume|NFL|Rush"]["decision"] == "skip"
+    assert got["publish|NBA|Assists"]["decision"] == "approve" and got["test|NHL|Points"]["decision"] == "approve"
+    assert [got[f"bet|core|NBA|P{i}"]["decision"] for i in range(4)] == ["approve"] * 3 + ["skip"]
+    assert [got[f"bet|pocket|NFL|L{i}"]["decision"] for i in range(4)] == ["approve"] * 3 + ["skip"]
+    saved = OR.load("2026-12-01", get=st.get_)
+    assert all(v["by"] == "auto" for v in saved.values())
+    # a second pass decides nothing new; a losing Core lane sits out
+    assert OR.auto_decide("2026-12-01", orders, get=st.get_, save=st.save_) == []
+    d, note, _ = OR.conductor_call(orders[5], "⛔ Losing record", {})
+    assert d == "skip" and "losing" in note
+    # he changes the auto pause: the market comes back today
+    OR.decide("2026-12-01", orders[0], "override", "I want it", get=st.get_, save=st.save_, by="you")
+    assert "NBA|Rebounds" not in st[SO.OWNER_KEY]
+    assert OR.load("2026-12-01", get=st.get_)["pause|NBA|Rebounds"]["by"] == "you"
+    lines = OR.summary_lines("2026-12-01", get=st.get_)
+    assert lines[0].startswith("Auto-conductor: ON") and any("Tonight's card" in ln for ln in lines)
+
+
+def test_auto_switch():
+    import orders as OR
+    st = Store()
+    assert OR.auto_on(get=st.get_)                                # on by default
+    OR.set_auto(False, save=st.save_)
+    assert not OR.auto_on(get=st.get_)
+
+
+def test_taking_back_an_auto_resume_restores_the_pause():
+    import orders as OR
+    import shutoff as SO
+    st = Store({SO.OWNER_KEY: {"NBA|Blocks": {"since": "2026-11-20"}}})
+    r = {"id": "resume|NBA|Blocks", "kind": "resume", "sport": "NBA", "market": "Blocks"}
+    OR.decide("2026-12-01", r, "approve", get=st.get_, save=st.save_, by="auto")
+    assert "NBA|Blocks" not in st[SO.OWNER_KEY]
+    OR.decide("2026-12-01", r, "skip", get=st.get_, save=st.save_)
+    assert "NBA|Blocks" in st[SO.OWNER_KEY]
+
+
 # ---------------------------------------------------------------- Experiment log
 def test_experiment_entries_and_impact():
     import experiments as EX

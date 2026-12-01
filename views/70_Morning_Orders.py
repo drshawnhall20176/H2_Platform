@@ -24,53 +24,54 @@ _day = datetime.now(ET).date().isoformat()
 _now = datetime.now(timezone.utc)
 
 
-@st.cache_data(ttl=3600, show_spinner="Reading the boards' records…")
-def _guide(d):
-    return MG.guide(date.fromisoformat(d), is_off=lambda sp, mk: SO.is_off(sp, mk, "money", manual=False))
+@st.cache_data(ttl=600, show_spinner="Reading the boards' records…")
+def _build(d):
+    return OR.build(d)
 
 
-@st.cache_data(ttl=600, show_spinner=False)
-def _bets(d):
-    import lanes as LA
-    import long_shots_scan as LSS
-    import pick_ledger as PL
-    import pocket as PK
-    import todays_best as TB
-    rows = []
-    for sp in ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB"):
-        try:
-            rows += TB.load_all_props(sp, d)
-        except Exception:                                       # noqa: BLE001
-            pass
-    now = datetime.now(timezone.utc)
-    core = LA.core_picks(rows, started=lambda r: PL.started(d, r, now))
-    saved = {}
-    for sp in LSS.SPORTS:
-        try:
-            saved[sp] = LSS.load(sp, d)
-        except Exception:                                       # noqa: BLE001
-            saved[sp] = None
-    pocket = [r for r in PK.plays(saved, started=lambda r: PL.started(d, {"time": r.get("time")}, now))
-              if r["tier"] == PK.PROVEN]
-    return core, pocket
+# Dec 1 (owner: automate it, with the reasons, until he's used to deciding himself): the auto-conductor
+auto = OR.auto_on()
+c_a, c_b = st.columns([3, 2])
+new_auto = c_b.toggle("🤖 Auto-conductor", value=auto, key="ord_auto",
+                      help="On: the platform makes every call below each morning and tells you why. You can change "
+                           "any of them. Off: every order waits for you.")
+if new_auto != auto:
+    OR.set_auto(new_auto)
+    st.rerun()
+c_a.caption("🤖 **On** — the platform decides each order the way a conductor would and writes down why. Read the "
+            "reasons, change anything you disagree with, and switch it off when you're ready to make the calls "
+            "yourself." if auto else "✋ **Off** — every order waits for your decision.")
 
-
-guide = _guide(_day)
-paused = SO.owner_paused()
-mkt = OR.market_orders(guide, paused, auto_off=lambda sp, mk: SO.is_off(sp, mk, "money", manual=False))
-core, pocket = _bets(_day)
-bets = OR.bet_orders(core, pocket)
+allo, lane = _build(_day)
+if auto and allo:
+    try:
+        OR.auto_decide(_day, allo, lane)
+    except Exception:                                           # noqa: BLE001 -- the store is down: orders stay open
+        pass
 done = OR.load(_day)
 
 order_rank = {"pause": 0, "resume": 1, "publish": 2, "bet": 3, "test": 4}
-allo = sorted(mkt + bets, key=lambda o: (order_rank[o["kind"]], o.get("sport") or "", o.get("market") or ""))
+paused = SO.owner_paused()
+allo = sorted(allo, key=lambda o: (order_rank[o["kind"]], o.get("sport") or "", o.get("market") or ""))
 open_ = [o for o in allo if o["id"] not in done]
 C.kpi_row([{"icon": "⏸", "value": str(sum(o["kind"] == "pause" for o in allo)), "label": "Pause"},
            {"icon": "📣", "value": str(sum(o["kind"] in ("publish", "resume") for o in allo)), "label": "Publish / resume"},
-           {"icon": "💵", "value": str(len(bets)), "label": "Bets"},
+           {"icon": "💵", "value": str(sum(o["kind"] == "bet" for o in allo)), "label": "Bets"},
            {"icon": "✅", "value": f"{len(allo) - len(open_)}/{len(allo)}", "label": "Decided today"}])
 
 DEC = {"approve": "✅ Approve", "override": "✋ Override", "skip": "⏭ Skip"}
+# what a conductor watches in each kind of call -- shown while the auto-conductor is on, so the reasons teach the rule
+LESSON = {
+    "pause": "🎼 **How a conductor calls a pause:** 30+ picks losing 10% or more a pick is pulled — unless the line keeps "
+             "moving our way (55%+ of the time), which points to bad luck rather than a bad read.",
+    "resume": "🎼 **How a conductor calls a comeback:** a paused market returns when it earns ✅ Play or climbs back "
+              "to break-even — not just because old losses aged out.",
+    "publish": "🎼 **What keeps a market on stage:** a winning return *and* the close beaten 55%+ of the time, over 50+ "
+               "picks.",
+    "bet": "🎼 **How tonight's card is set:** Core picks only when the model's chance clears the price by 3+ points (up "
+           "to 3 a night, staking-guide units); up to 3 proven pocket plays at $5. No Core bets while the lane is losing.",
+    "test": "🎼 **Why most markets just keep testing:** under 50 picks, a record is mostly noise. Wait for the sample.",
+}
 
 
 def _order_box(o, i):
@@ -85,16 +86,24 @@ def _order_box(o, i):
         st.caption(o.get("why") or "")
         if o["id"] in done:
             d = done[o["id"]]
-            st.caption(f"Decided: {DEC.get(d['decision'], d['decision'])} at {d['at'][11:16]} UTC"
-                       + (f" — {d['note']}" if d.get("note") else ""))
-            return
+            if d.get("by") == "auto":
+                st.markdown(f"🤖 **{DEC.get(d['decision'], d['decision'])}** — {d.get('note') or ''}")
+                if d.get("rule"):
+                    st.caption(f"📏 The rule: {d['rule']} · decided {d['at'][11:16]} UTC")
+                change = st.checkbox("Change this call", key=f"ord_chg_{i}")
+                if not change:
+                    return
+            else:
+                st.caption(f"Decided by you: {DEC.get(d['decision'], d['decision'])} at {d['at'][11:16]} UTC"
+                           + (f" — {d['note']}" if d.get("note") else ""))
+                return
         c1, c2 = st.columns([3, 2])
         note = c1.text_input("Note (optional)", key=f"ord_note_{i}", label_visibility="collapsed",
                              placeholder="Note (optional) — why")
         choice = c2.segmented_control("Decision", list(DEC), format_func=DEC.get, key=f"ord_dec_{i}",
                                       label_visibility="collapsed")
         if choice and st.button("Save decision", key=f"ord_save_{i}", type="primary"):
-            if OR.decide(_day, o, choice, note):
+            if OR.decide(_day, o, choice, note, by="you"):
                 st.cache_data.clear()
                 st.rerun()
             st.error("Couldn't save (database not reachable).")
@@ -108,6 +117,8 @@ for kind, title in (("pause", "⏸ Pause"), ("resume", "▶️ Resume"), ("publi
     if not grp:
         continue
     with st.expander(f"{title} — {len(grp)}", expanded=kind in ("pause", "resume", "bet")):
+        if auto:
+            st.caption(LESSON[kind])
         for o in grp:
             _order_box(o, allo.index(o))
 
@@ -123,6 +134,7 @@ with st.expander("🗂 Decision history"):
     else:
         st.dataframe(pd.DataFrame([{"Day": x.get("day"), "Order": OR.KINDS.get(x.get("kind"), x.get("kind")),
                                     "Sport": x.get("sport"), "Market / pick": x.get("pick") or x.get("market"),
-                                    "Decision": DEC.get(x.get("decision"), x.get("decision")), "Note": x.get("note"),
+                                    "Decision": DEC.get(x.get("decision"), x.get("decision")),
+                                    "By": "🤖 auto" if x.get("by") == "auto" else "you", "Why": x.get("note"),
                                     "At (UTC)": str(x.get("at") or "")[:16].replace("T", " ")} for x in h[:200]]),
                      hide_index=True, width="stretch")

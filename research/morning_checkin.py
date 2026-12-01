@@ -40,4 +40,16 @@ for sp in PP.SPORTS:
             print(f"💰 props on today's {sp} board so far: {n}")
     except Exception:
         pass
+# Dec 1 (owner): what the auto-conductor decided on Morning orders this morning, with its reasons (read-only here --
+# the decisions are made by the morning job, orders.py auto)
+try:
+    import orders as OR
+    print("🎼 Conductor (Owner Office → Morning orders):")
+    lines = OR.summary_lines(today.isoformat())
+    if len(lines) == 1 and OR.auto_on():
+        lines.append("  nothing decided yet this morning — the morning job decides by about 10:30 AM ET")
+    for ln in lines:
+        print("    " + ln)
+except Exception as e:
+    print("conductor: unavailable", type(e).__name__)
 print("=== CHECKIN END ===")
