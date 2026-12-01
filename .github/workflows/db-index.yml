@@ -17,8 +17,22 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Live check -- tap a row on the members' NBA Hot Hand page
+      - name: Player lookup (model reads only)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          pip install -q playwright==1.48.0 && python -m playwright install --with-deps chromium >/dev/null 2>&1
-          timeout 420 python tools/live_check.py || true
+          git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
+          PYTHONPATH=. python - <<'PY'
+          import todays_best as TB
+          day = '2026-12-01'
+          reads = [r for r in TB.load_reads('NBA', day) if 'adebayo' in str(r.get('player') or '').lower()]
+          keys = ('market','line','side','projection','chance','earned','price','book','pick','game','time','values')
+          for r in reads:
+              if r.get('market') in ('Blocks','Assists'):
+                  print({k: r.get(k) for k in keys})
+          allp = [r for r in TB.load_all_props('NBA', day) if 'adebayo' in str(r.get('player') or '').lower()]
+          for r in allp:
+              if r.get('market') in ('Blocks','Assists'):
+                  print('BOARD', {k: r.get(k) for k in ('market','line','side','chance','earned','price','book','use','tag','projection')})
+          PY
 
