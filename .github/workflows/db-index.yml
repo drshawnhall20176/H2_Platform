@@ -17,29 +17,32 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Tonight's board picks (model only)
+      - name: Tonight's reads (model only)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
-          import todays_best as TB, game_previews as GP
+          import todays_best as TB, game_previews as GP, pick_records as PR
           day = '2026-12-01'
-          for sp in ('NBA','NHL','NCAAMB'):
-              rows = TB.load_all_props(sp, day) or []
-              print('==', sp, len(rows))
+          for sp in ('NBA','NHL'):
+              rows = TB.load_reads(sp, day) or []
+              print('==', sp, len(rows), 'priced', sum(1 for r in rows if r.get('price') is not None))
               good = []
               for r in rows:
                   e = r.get('earned') if r.get('earned') is not None else r.get('chance')
                   pr = r.get('price')
-                  if e is None or pr is None: continue
+                  if e is None or pr is None or r.get('time') in (None, ''): continue
                   be = GP.break_even(pr)
-                  if be is None: continue
-                  good.append((e - be, r))
+                  if be is None or e < be + 0.03: continue
+                  v = r.get('values') or []
+                  ln = r.get('line'); side = r.get('side')
+                  hit = None
+                  if v and ln is not None and side in ('Over','Under'):
+                      hit = sum((x > ln) if side == 'Over' else (x < ln) for x in v[:10]) / len(v[:10])
+                  good.append((e - be, hit, r))
               good.sort(key=lambda x: -x[0])
-              for gap, r in good[:12]:
-                  print('  %+.3f' % gap, {k: r.get(k) for k in ('pick','price','book','chance','earned','use','tag','time','game','values') if r.get(k) is not None})
-          reads = [r for r in TB.load_reads('NHL', day) if 'hellebuyck' in str(r.get('player') or '').lower()]
-          for r in reads[:3]: print('HB', r.get('market'), r.get('line'), r.get('game'), r.get('team'))
+              for gap, hit, r in good[:15]:
+                  print('  %+.3f L10hit %s' % (gap, None if hit is None else round(hit,2)), r.get('pick'), r.get('price'), r.get('book'), 'earned', round(float(r.get('earned') or 0),3), 'model', round(float(r.get('chance') or 0),3), 'proj', r.get('projection'), r.get('time'))
           PY
 
