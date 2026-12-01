@@ -130,3 +130,13 @@ def test_game_story_missing_or_unreachable_is_none():
         raise OSError("down")
     assert NW.game_story("NHL", "Toronto Maple Leafs", "Boston Bruins", "2026-11-26", get=boom) is None
     assert NW.game_story("EPL", "Chelsea", "Nottingham Forest", "2026-11-26", get=boom) is None   # no ESPN path
+
+
+def test_college_nickname_is_not_a_match_dec1():
+    from datetime import datetime, timezone
+    import news as N
+    it = {"headline": "Kentucky visits No. 2 Virginia following Lewis' 21-point game", "teams": ["Kentucky Wildcats",
+          "Virginia Cavaliers"], "published": datetime.now(timezone.utc)}
+    assert not N._team_hit(it, "Arizona Wildcats", "NCAAMB")
+    assert N._team_hit(it, "Kentucky Wildcats", "NCAAMB")
+    assert N._team_hit(dict(it, teams=["Boston Celtics"], headline="x"), "Boston Celtics", "NBA")

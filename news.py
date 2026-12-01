@@ -111,11 +111,11 @@ def _team_hit(it: Dict, team: str, sport: str = "") -> bool:
         if sport in COLLEGE:
             return f" {_norm(team)} " in " " + _norm(it["headline"]) + " "
         return _named_in_headline(it, team)
+    if sport in COLLEGE:                                        # Dec 1: "Wildcats" is Arizona AND Kentucky -- full
+        return any(_norm(t) == _norm(team) for t in it["teams"])   # names only (a Kentucky story on Arizona's card)
     for t in it["teams"]:
         if want & IC._team_keys(t) or _norm(t) == _norm(team):
             return True
-    if sport in COLLEGE:
-        return False
     head = " " + _norm(it["headline"]) + " "
     nick = _norm(team).split(" ")[-1] if _norm(team) else ""
     return bool(nick) and len(nick) > 3 and f" {nick} " in head
