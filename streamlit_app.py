@@ -465,7 +465,7 @@ def _run():
                          "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script", "Pocket Plays",
                          "Morning Orders", "Experiment Log", "H2 Line", "Capper League", "Risk Desk", "Book Accounts",
                          "Data Moat", "Business", "Responsible Gaming", "Owner's Card",
-                         "Long-shot Finder"}
+                         "Long-shot Finder", "Options for you"}
     # Nov 14: Tennis Lab, International Hoops and Long Shots opened to the public build (owner rule: public = owner
     # minus the Bet Log and owner data) -- their log boxes and credit-spending loads stay owner-only
 
@@ -554,7 +554,8 @@ def _run():
         "77": ("Business", "📊", "business"),
         "78": ("Responsible Gaming", "🤝", "responsible_gaming"),
         "79": ("Owner's Card", "📋", "owners_card"),
-        "80": ("Long-shot Finder", "🎰", "long_shot_finder"),  # Dec 1 (owner): side-bet singles + same-game parlays           # Dec 1 (owner): every suggested pick + the conductor's call
+        "80": ("Long-shot Finder", "🎰", "long_shot_finder"),
+        "81": ("Options for you", "📥", "options_for_you"),   # Dec 1 (owner): the executive assistant's inbox
         "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
@@ -593,7 +594,7 @@ def _run():
     for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63", "67"):
         SECTION_OF[k] = "🔬 DEEP RESEARCH"
     for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65", "68", "69",
-              "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80"):
+              "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81"):
         SECTION_OF[k] = "🔍 SELF-GRADING & PROOF"
     for k in ("20", "21", "22"):
         SECTION_OF[k] = "📣 OPS & CONTENT"
