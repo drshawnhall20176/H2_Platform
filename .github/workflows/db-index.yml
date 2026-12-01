@@ -28,7 +28,7 @@ jobs:
           for sp, who, mk in (('NHL','brent burns','Goals'),('NHL','charlie mcavoy','Goals'),('NBA','joel embiid','Blocks'),('NBA','immanuel quickley','Steals')):
               for r in TB.load_reads(sp, day):
                   if who in str(r.get('player') or '').lower() and r.get('market') == mk:
-                      print(sp, who, mk, {k: v for k, v in r.items() if k not in ('values','mins','_game_log')})
+                      print(sp, who, mk, 'raw', r.get('raw_chance'), 'earned', round(float(r.get('earned') or 0),3), 'market', r.get('p_market'), 'use', r.get('use'))
                       print('   values', (r.get('values') or [])[:10])
           snaps = MS.load_snapshots('NHL', [day]) if hasattr(MS, 'load_snapshots') else []
           n = 0
