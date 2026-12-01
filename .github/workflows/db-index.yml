@@ -17,40 +17,29 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Tonight's slate scan (model picks only)
+      - name: Tonight's board picks (model only)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
-          import datetime, pick_ledger as PL, lanes as LA
+          import todays_best as TB, game_previews as GP
           day = '2026-12-01'
-          K = ('pick','market','money_market','line','money_line','price','book','chance','earned','edge','time','game','tag','use')
-          for kind, sps in (('money',('NBA','NHL','NCAAMB')),('strong',('ALL',)),('games',('NBA','NHL','NCAAMB')),('cand',('NCAAMB','NBA','NHL')),('hot',('ALL',))):
-              for sp in sps:
-                  rows = PL.rows(kind, sp, day)
-                  if rows: print('==', kind, sp, len(rows))
-                  for r in rows[:25]:
-                      print('  ', {k: r.get(k) for k in K if r.get(k) is not None})
-          # records since the ledger began
-          start = datetime.date(2026,11,21); end = datetime.date(2026,11,30)
-          for kind, sps in (('money',('NBA','NHL','NCAAMB','NFL','NCAAF')),('games',('NBA','NHL','NCAAMB')),('cand',('NCAAMB',)),('strong',('ALL',)),('hot',('ALL',))):
-              acc = {}
-              d = start
-              while d <= end:
-                  for sp in sps:
-                      r = PL.record(kind, sp, d.isoformat())
-                      for f in ('hits','misses','units','priced','clv_beat','clv_lost'):
-                          acc[f] = acc.get(f,0) + ((r or {}).get(f) or 0)
-                  d += datetime.timedelta(days=1)
-              print('RECORD', kind, acc)
-          import pocket_sgp as PS
-          for sp in ('NBA','NHL'):
-              lad = PS.ladder(sp, day)
-              b = PS.board(lad) if lad else {'singles':[], 'parlays':[]}
-              for r in b['singles'][:6]:
-                  print('SINGLE', sp, r.get('pick'), r.get('Price'), round(float(r.get('Honest chance') or 0),3), round(float(r.get('EV per $1') or 0),2), 'tested' if r.get('tested') else '', r.get('time'))
-              for t in b['parlays'][:3]:
-                  print('PARLAY', sp, t.get('game'), t.get('american'), t.get('fair_american'), round(t.get('model_p') or 0,4), [x.get('pick') for x in t['legs']])
+          for sp in ('NBA','NHL','NCAAMB'):
+              rows = TB.load_all_props(sp, day) or []
+              print('==', sp, len(rows))
+              good = []
+              for r in rows:
+                  e = r.get('earned') if r.get('earned') is not None else r.get('chance')
+                  pr = r.get('price')
+                  if e is None or pr is None: continue
+                  be = GP.break_even(pr)
+                  if be is None: continue
+                  good.append((e - be, r))
+              good.sort(key=lambda x: -x[0])
+              for gap, r in good[:12]:
+                  print('  %+.3f' % gap, {k: r.get(k) for k in ('pick','price','book','chance','earned','use','tag','time','game','values') if r.get(k) is not None})
+          reads = [r for r in TB.load_reads('NHL', day) if 'hellebuyck' in str(r.get('player') or '').lower()]
+          for r in reads[:3]: print('HB', r.get('market'), r.get('line'), r.get('game'), r.get('team'))
           PY
 
