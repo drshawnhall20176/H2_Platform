@@ -17,22 +17,40 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Player lookup (model reads only)
+      - name: Tonight's slate scan (model picks only)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
-          import todays_best as TB
+          import datetime, pick_ledger as PL, lanes as LA
           day = '2026-12-01'
-          reads = [r for r in TB.load_reads('NBA', day) if 'adebayo' in str(r.get('player') or '').lower()]
-          keys = ('market','line','side','projection','chance','earned','price','book','pick','game','time','values')
-          for r in reads:
-              if r.get('market') in ('Blocks','Assists'):
-                  print({k: r.get(k) for k in keys})
-          allp = [r for r in TB.load_all_props('NBA', day) if 'adebayo' in str(r.get('player') or '').lower()]
-          for r in allp:
-              if r.get('market') in ('Blocks','Assists'):
-                  print('BOARD', {k: r.get(k) for k in ('market','line','side','chance','earned','price','book','use','tag','projection')})
+          K = ('pick','market','money_market','line','money_line','price','book','chance','earned','edge','time','game','tag','use')
+          for kind, sps in (('money',('NBA','NHL','NCAAMB')),('strong',('ALL',)),('games',('NBA','NHL','NCAAMB')),('cand',('NCAAMB','NBA','NHL')),('hot',('ALL',))):
+              for sp in sps:
+                  rows = PL.rows(kind, sp, day)
+                  if rows: print('==', kind, sp, len(rows))
+                  for r in rows[:25]:
+                      print('  ', {k: r.get(k) for k in K if r.get(k) is not None})
+          # records since the ledger began
+          start = datetime.date(2026,11,21); end = datetime.date(2026,11,30)
+          for kind, sps in (('money',('NBA','NHL','NCAAMB','NFL','NCAAF')),('games',('NBA','NHL','NCAAMB')),('cand',('NCAAMB',)),('strong',('ALL',)),('hot',('ALL',))):
+              acc = {}
+              d = start
+              while d <= end:
+                  for sp in sps:
+                      r = PL.record(kind, sp, d.isoformat())
+                      for f in ('hits','misses','units','priced','clv_beat','clv_lost'):
+                          acc[f] = acc.get(f,0) + ((r or {}).get(f) or 0)
+                  d += datetime.timedelta(days=1)
+              print('RECORD', kind, acc)
+          import pocket_sgp as PS
+          for sp in ('NBA','NHL'):
+              lad = PS.ladder(sp, day)
+              b = PS.board(lad) if lad else {'singles':[], 'parlays':[]}
+              for r in b['singles'][:6]:
+                  print('SINGLE', sp, r.get('pick'), r.get('Price'), round(float(r.get('Honest chance') or 0),3), round(float(r.get('EV per $1') or 0),2), 'tested' if r.get('tested') else '', r.get('time'))
+              for t in b['parlays'][:3]:
+                  print('PARLAY', sp, t.get('game'), t.get('american'), t.get('fair_american'), round(t.get('model_p') or 0,4), [x.get('pick') for x in t['legs']])
           PY
 
