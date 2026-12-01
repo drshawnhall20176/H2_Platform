@@ -2,7 +2,8 @@
 import os, sys, statistics as stt
 from datetime import date
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, HERE); os.chdir(HERE)
-import model_store as MS, rest_travel as RT
+import model_store as MS
+sys.path.insert(0, os.path.join(HERE, "tools")); import rest_travel as RT
 for sp in ("NBA", "NHL", "NCAAMB"):
     picks = [p for p in (MS.load_game_picks(sp) or []) if p.get("final_home") is not None and p.get("model_margin") is not None]
     res = MS.load_results(sp) or []
