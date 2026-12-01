@@ -283,10 +283,11 @@ def earned(sport: str, market: str, side: str, p_model_side, p_market_side=None,
     # 55-80% chances -- and pull toward 50%. Extrapolated to a long shot they doubled it (Burns goals: model 12%,
     # books 13%, earned said 26%). Below 50% the earned chance may not rise more than LOW_SLACK above the higher of
     # the model's (blended, as shown -- the pure model runs high on long shots) and the books' chances.
-    if e < 0.5:
-        ms = float(p_shown_side) if p_shown_side is not None else (pmod if side == "Over" else 1 - pmod)
-        ks = None if p_market_side is None else float(p_market_side)     # already the side's own chance
-        e = min(e, max(ms, ks if ks is not None else ms) + LOW_SLACK)
+    ms = float(p_shown_side) if p_shown_side is not None else (pmod if side == "Over" else 1 - pmod)
+    ks = None if p_market_side is None else float(p_market_side)         # already the side's own chance
+    top = max(ms, ks if ks is not None else ms)
+    if e < 0.5 or top < 0.5:        # the pull can't carry an underdog past 50% either (Towns assists: 44% -> 51%)
+        e = min(e, top + LOW_SLACK)
     return e
 
 

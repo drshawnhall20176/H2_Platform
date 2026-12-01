@@ -77,3 +77,11 @@ def test_the_cap_uses_the_shown_chance_not_the_pure_model():
     p = {"Market": "Points", "Side": "Over", "ModelRaw": 0.23, "ModelProb": 0.143, "MarketProb": 0.1367,
          "RealPrice": 600}
     assert PM._play_earned("NBA", p, w_by=w) <= 0.143 + PM.LOW_SLACK + 1e-9
+
+
+def test_the_pull_cannot_carry_an_underdog_past_half():
+    # Dec 1: Towns assists -- shown 44%, books 44%, earned said 51%
+    w = dict(W, _post={"priced": [0.0, 1.0, 0.45]})
+    p = {"Market": "Points", "Side": "Over", "ModelRaw": 0.55, "ModelProb": 0.443, "MarketProb": 0.4366,
+         "RealPrice": 117}
+    assert PM._play_earned("NBA", p, w_by=w) <= 0.443 + PM.LOW_SLACK + 1e-9
