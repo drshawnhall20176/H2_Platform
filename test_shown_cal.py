@@ -37,3 +37,13 @@ def test_play_earned_uses_stage(monkeypatch):
     monkeypatch.setattr(SC, "load", lambda get=None: {"priced": {SC.band(0.60): [100, 60.0, 50]}})
     assert abs(PMS.play_earned("NBA", {}) - (0.60 - 10 / 160)) < 1e-9
     assert PMS.play_earned("NBA", {}, shown=False) == 0.60
+
+
+def test_low_chances_are_not_inflated():
+    """Dec 1: Brent Burns to score, 12% raw, showed 24% -- the <45% band's flat shift doubled it."""
+    t = {"priced": {SC.band(0.40): [100, 40.0, 52]}}             # shown picks near 40% hit 52%: +0.075 after shrink
+    assert SC.apply(0.121, False, table=t) == 0.121              # far from what the band was fitted on: unchanged
+    near = SC.apply(0.42, False, table=t)
+    assert abs(near - (0.42 + SC.MAX_UP)) < 1e-9                  # near it: raised, capped at MAX_UP
+    down = {"priced": {SC.band(0.57): [100, 57.0, 40]}}
+    assert SC.apply(0.57, False, table=down) < 0.57 - SC.MAX_UP  # lowering stays uncapped

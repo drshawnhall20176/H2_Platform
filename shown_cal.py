@@ -53,8 +53,17 @@ def fit(rows: Iterable[Dict]) -> Dict[str, Dict[str, List[float]]]:
     return out
 
 
+NEAR = 0.08          # Dec 1: only chances within this of what the band's picks averaged get its correction
+MAX_UP = 0.05        # Dec 1: and never raised by more than this (lowering an over-confident chance stays uncapped)
+
+
 def apply(p: Optional[float], pickem: bool = False, table: Optional[Dict] = None) -> Optional[float]:
-    """The chance moved by its band's record: p + (wins - sum of chances) / (n + SHRINK)."""
+    """The chance moved by its band's record: p + (wins - sum of chances) / (n + SHRINK) -- only near the chances the
+    band was fitted on, and raised by at most MAX_UP.
+
+    Dec 1 (owner: "is that a problem that can wait until tomorrow?"): the lowest band (<45%) was fitted on shown picks
+    around 40% and its flat shift was added to every chance under 45% -- a 12% long shot became 24% (Brent Burns to
+    score, Dec 1), a fake edge on members' cards and the long-shot lists."""
     if p is None:
         return None
     t = (table if table is not None else load()).get(group(pickem)) or {}
@@ -62,7 +71,10 @@ def apply(p: Optional[float], pickem: bool = False, table: Optional[Dict] = None
     if not b or not b[0]:
         return p
     n, s, w = b
-    return max(0.02, min(0.98, float(p) + (w - s) / (n + SHRINK)))
+    if abs(float(p) - s / n) > NEAR:
+        return p
+    move = min(MAX_UP, (w - s) / (n + SHRINK))
+    return max(0.02, min(0.98, float(p) + move))
 
 
 def load(get=None) -> Dict:
