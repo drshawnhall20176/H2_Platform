@@ -201,6 +201,42 @@ if extra and OC.BET in show:
                  hide_index=True, width="stretch")
     st.caption("Pocket plays and Core picks not on the boards' list — log them from Pocket Plays or the player card.")
 
+# Dec 1 (owner): the long-shot finder's side bets, one glance -- they're logged on their own page
+try:
+    import pocket_sgp as PS
+    import pick_ledger as _PL
+    from datetime import timezone as _tz
+
+    @st.cache_data(ttl=600, show_spinner=False, max_entries=2)
+    def _side(d):
+        rows = []
+        for _sp in PS.SPORTS:
+            rows += [r for r in PS.ladder(_sp, d)
+                     if not _PL.started(d, {"time": r.get("time")}, datetime.now(_tz.utc))]
+        by = {}
+        for r in rows:
+            by.setdefault(r.get("sport"), []).append(r)
+        out = {"singles": [], "parlays": []}
+        for _rows in by.values():
+            bb = PS.board(_rows)
+            out["singles"] += bb["singles"]
+            out["parlays"] += bb["parlays"]
+        out["singles"].sort(key=lambda r: -(r.get("EV per $1") or 0))
+        out["parlays"].sort(key=lambda t: -(t.get("ev") or 0))
+        return out
+    _sb = _side(day)
+    if _sb["singles"] or _sb["parlays"]:
+        st.markdown(f"**🎰 Side bets tonight** — {len(_sb['singles'])} long-shot singles · {len(_sb['parlays'])} "
+                    "same-game parlays (pocket stakes; full list and logging on **Long-shot finder**)")
+        for _t in _sb["parlays"][:2]:
+            st.caption(f"🎟️ {_t.get('time') or ''} · {_t.get('game')}: "
+                       + " + ".join(str(x.get('pick')) for x in _t["legs"])
+                       + f" — legs multiplied {_t['american']:+d}; worth it at {_t['fair_american']:+d}+")
+        for _r in _sb["singles"][:3]:
+            st.caption(f"🎯 {_r.get('pick')} {float(_r['Price']):+.0f} · honest {float(_r['Honest chance']):.0%}")
+except Exception:                                               # noqa: BLE001 -- the card never depends on it
+    pass
+
 with st.expander("🔎 Want to look closer?"):
     st.caption("Everything a member sees is still yours: the sport desks, game and player cards, and Best Bets in the "
                "sidebar. For the full numbers behind this card — live book prices, line moves, the coach's grade — open "
