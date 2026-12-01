@@ -395,6 +395,12 @@ def earned_short(play: Optional[Dict]) -> Optional[Dict]:
     e = _f(play.get("_earned") if play.get("_earned") is not None else play.get("earned"))
     price = play.get("RealPrice") if play.get("RealPrice") is not None else play.get("price")
     need = break_even(price)
+    if need is None and price is None and e is not None:        # Dec 1 (owner): no book price yet = a pick'em line --
+        try:                                                    # judged at the pick'em break-even, as the card's
+            import props_money as PMS                           # verdict does, never waved through as a 🃏 Bet
+            need = PMS.PICKEM_NEED
+        except Exception:                                       # noqa: BLE001
+            need = None
     if e is None or need is None or e > need:
         return None
     return {"earned": e, "needed": need, "price": _f(price)}

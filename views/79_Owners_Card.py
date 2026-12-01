@@ -244,9 +244,16 @@ with st.expander("🔎 Want to look closer?"):
     if rows:
         import card_links as CL
         labels = [f"{r.get('time') or ''} · {r['sport']} · {r['pick']}" for r in rows]
-        i = st.selectbox("Open a pick's player or game card", range(len(rows)), index=None,
-                         format_func=lambda k: labels[k], key="oc_open", placeholder="Choose a pick")
-        if i is not None:
+        # Dec 1 (owner: "there is no way to clear the open player selection"): the card opens once, when a pick is
+        # chosen -- not again on every click elsewhere on the page -- and the box clears itself after
+        def _oc_chosen():
+            st.session_state["_oc_open_now"] = st.session_state.get("oc_open")
+            st.session_state["oc_open"] = None
+
+        st.selectbox("Open a pick's player or game card", range(len(rows)), index=None,
+                     format_func=lambda k: labels[k], key="oc_open", placeholder="Choose a pick", on_change=_oc_chosen)
+        i = st.session_state.pop("_oc_open_now", None)
+        if i is not None and i < len(rows):
             r = rows[i]
             try:
                 if r.get("open_as") == "game":
