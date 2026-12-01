@@ -243,6 +243,23 @@ def _sqlite_index(db_path, sport, since=None) -> List[Dict]:
         return [dict(r) for r in con.execute(q + " ORDER BY id ASC", params).fetchall()]
 
 
+def stats(db_path: Optional[str] = None) -> List[Dict]:
+    """Dec 1 (owner: the data moat): [{"group": sport, "rows", "first", "last"}] of the saved line snapshots."""
+    q = "SELECT sport, COUNT(*), MIN(captured_at), MAX(captured_at) FROM line_snapshots GROUP BY sport"
+    try:
+        if USING_POSTGRES and db_path is None:
+            with _pg_conn() as con, con.cursor() as cur:
+                cur.execute(q)
+                got = cur.fetchall()
+        else:
+            with _sqlite_conn(db_path or DB_PATH) as con:
+                got = con.execute(q).fetchall()
+        return [{"group": r[0], "rows": int(r[1] or 0), "first": str(r[2] or "")[:10], "last": str(r[3] or "")[:10]}
+                for r in got]
+    except Exception:                                           # noqa: BLE001
+        return []
+
+
 # ---- public API — identical signatures, dispatches to the active backend ---
 def record_snapshot(sport: str, player: str, market: str, side: str, line: Optional[float],
                     price: Optional[int], book: str, game: Optional[str] = None,

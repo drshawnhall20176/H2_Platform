@@ -129,7 +129,7 @@ _DISCORD_HOSTS = ("https://discord.com/api/webhooks/", "https://discordapp.com/a
                   "https://ptb.discord.com/api/webhooks/", "https://canary.discord.com/api/webhooks/")
 BRAND = "H2 Sports Media"
 DISCLAIMER = ("Analysis from the model's own numbers, not a guarantee of any result. 21+. "
-              "Problem gambling? Call 1-800-GAMBLER.")
+              "Problem gambling? Call 1-800-MY-RESET.")
 
 
 def fingerprint_line(rows: List[Dict]) -> str:

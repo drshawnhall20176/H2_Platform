@@ -21,7 +21,7 @@ WINNING, NEW, EVEN = "✅ Winning record", "🆕 Too new to judge", "➖ Break-e
 PROPS_SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB", "WNBA", "MLB")
 TOP_N = 40
 DISCLAIMER = ("Analysis, not betting advice. These are likelihoods, not certainties, and a past record does not "
-              "guarantee future results. 21+ where legal. If gambling stops being fun, call 1-800-GAMBLER.")
+              "guarantee future results. 21+ where legal. If gambling stops being fun, call 1-800-MY-RESET.")
 
 
 def clears_break_even(r: Dict) -> bool:

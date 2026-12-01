@@ -457,11 +457,14 @@ def _run():
     # all three variants (MLB, WNBA/NBA/NCAAMB, NFL) with one entry, since they share the title.
     # Nov 10: Matchup Lab and Position Matchups opened to the Discord/public build (owner's call); their odds
     # lookups stay behind a button, so opening them spends no Odds API credits.
+    # Dec 1 (owner: "direct the orchestra"): + the Office's conductor tools (Morning Orders ... Responsible Gaming)
     owner_only_titles = {"Bet Log", "Media Room", "Podcast Studio", "Edge Board",
                          "Track Record", "Data Health",
                          "Suggested Parlays", "Speculative Basket", "Graded Picks",
                          "Model Dashboard", "First Innings Totals", "Player Lines", "Slip Lab",
-                         "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script", "Pocket Plays"}
+                         "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script", "Pocket Plays",
+                         "Morning Orders", "Experiment Log", "H2 Line", "Capper League", "Risk Desk", "Book Accounts",
+                         "Data Moat", "Business", "Responsible Gaming"}
     # Nov 14: Tennis Lab, International Hoops and Long Shots opened to the public build (owner rule: public = owner
     # minus the Bet Log and owner data) -- their log boxes and credit-spending loads stay owner-only
 
@@ -539,6 +542,16 @@ def _run():
         "68": ("Pocket Plays", "👝", "pocket_plays"),    # Nov 30 (owner): small-stake long shots, Office only
         "66": ("Price Edge", "💲", "price_edge"),        # every price that beats the market's fair price (Nov 29)
         "69": ("Market Guide", "🧭", "market_guide"),    # Dec 1 (owner): play / watch / pass by sport and market
+        # Dec 1 (owner: "direct the orchestra"): the Office's conductor tools
+        "70": ("Morning Orders", "🎼", "morning_orders"),
+        "71": ("Experiment Log", "🧪", "experiment_log"),
+        "72": ("H2 Line", "📐", "h2_line"),
+        "73": ("Capper League", "🏆", "capper_league"),
+        "74": ("Risk Desk", "🛡️", "risk_desk"),
+        "75": ("Book Accounts", "🏦", "book_accounts"),
+        "76": ("Data Moat", "🏰", "data_moat"),
+        "77": ("Business", "📊", "business"),
+        "78": ("Responsible Gaming", "🤝", "responsible_gaming"),
         "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
@@ -576,7 +589,8 @@ def _run():
         SECTION_OF[k] = "🛰️ LIVE SIGNALS"
     for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63", "67"):
         SECTION_OF[k] = "🔬 DEEP RESEARCH"
-    for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65", "68", "69"):
+    for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65", "68", "69",
+              "70", "71", "72", "73", "74", "75", "76", "77", "78"):
         SECTION_OF[k] = "🔍 SELF-GRADING & PROOF"
     for k in ("20", "21", "22"):
         SECTION_OF[k] = "📣 OPS & CONTENT"
@@ -698,7 +712,9 @@ def _run():
                 for _pg in _pgs:
                     if getattr(_pg, "url_path", None) == _goto and getattr(_cnav, "url_path", None) != _goto:
                         st.switch_page(_pg)
+        _page_extras(audience, getattr(_cnav, "url_path", None))
         _cnav.run()
+        _rg_footer(audience)
         return
     # Nov 17 (owner): on the Today entry page no sport is chosen yet, so the sidebar shows only START HERE and the
     # model's 30-day record -- not "Sport: ..." and the sport's pages, which would contradict the page. The page the
@@ -765,8 +781,10 @@ def _run():
     _CG.watchdog()                                          # Nov 20: clear caches before memory runs out
     import time as _psc_time
     _psc_t0 = _psc_time.time()
+    _page_extras(audience, getattr(nav, "url_path", None))
     try:
         nav.run()
+        _rg_footer(audience)
         st.session_state["_reload_retry"] = False
         _sweep_boards(_psc_t0)                                  # Nov 30: only this page's board stays in the session
     except Exception as _exc:                                   # noqa: BLE001
@@ -778,6 +796,41 @@ def _run():
             st.rerun()
         raise
 
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _rg_settings():
+    import rg as _RG
+    return _RG.settings()
+
+
+def _page_extras(audience, slug) -> None:
+    """Dec 1 (owner): count the page view (usage.py: counts only) and, on his switch, the responsible-gaming line in
+    the members' sidebar."""
+    try:
+        import uuid as _uuid
+        import usage as _US
+        sid = st.session_state.setdefault("_usage_sid", _uuid.uuid4().hex)
+        _US.hit(audience, slug, sid)
+    except Exception:                                           # noqa: BLE001 -- counting never costs a page
+        pass
+    try:
+        s = _rg_settings()
+        if s.get("footer_on"):
+            import rg as _RG
+            st.sidebar.caption("🤝 " + _RG.line(s))
+    except Exception:                                           # noqa: BLE001
+        pass
+
+
+def _rg_footer(audience) -> None:
+    try:
+        s = _rg_settings()
+        if s.get("footer_on"):
+            import rg as _RG
+            st.caption("🤝 " + _RG.line(s))
+    except Exception:                                           # noqa: BLE001
+        pass
 
 def sport_bar(url_path, page_of: dict, keys, page_ok) -> None:
     """Nov 19 (owner: "command center does not give the option to select a sport"): a sport picker at the top of every

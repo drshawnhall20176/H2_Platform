@@ -111,7 +111,7 @@ def test_the_csv_is_the_whole_record_whatever_filter_is_picked(db):
 def test_the_method_page_names_the_brand_and_states_the_limits_and_the_helpline(db):
     seed(db)
     joined = texts(run())
-    for needle in ("H2 Sports Media", "not a profit claim", "never rewrites it", "void, not a loss", "1-800-GAMBLER",
+    for needle in ("H2 Sports Media", "not a profit claim", "never rewrites it", "void, not a loss", "1-800-MY-RESET",
                    "two different *kinds* of evidence", "capped (4 for 4 shows as 75%)"):
         assert needle in joined, needle
 

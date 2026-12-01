@@ -63,12 +63,24 @@ with st.spinner("Comparing every book's prices…"):
         st.stop()
 names = {v: k for k, v in (_active.market_map or {}).items()}
 books = None
+_usable = None
+try:                                                            # Dec 1 (owner: Book accounts): route to books he can bet
+    if st.secrets.get("AUDIENCE", "owner") == "owner":
+        import book_accounts as _BA
+        _acc = _BA.load()
+        if _acc and st.toggle("Only books I can bet", value=False, key="pe_usable",
+                              help="From Book accounts: books that haven't limited you and have money in them."):
+            _usable = _BA.usable(_acc)
+except Exception:                                               # noqa: BLE001
+    _usable = None
 if mine_only:
     try:
         import my_books as MB
         books = [MB.book()]
     except Exception:                                           # noqa: BLE001
         books = None
+if _usable is not None:
+    books = [b for b in (books or _usable) if b in _usable] or ["-none-"]
 rows = EV.find(offers, SK, names, min_ev=min_ev, books=books,
                exclude=(() if with_ex else EV.EXCHANGES) + (() if with_off else EV.OFFSHORE))   # Nov 29/30 defaults
 now = datetime.now(pytz.utc)

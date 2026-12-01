@@ -109,6 +109,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python pick_ledger.py grade || true
+      # Dec 1 (owner: H2's own number): did the market move toward the model's number after it was first seen
+      - name: H2 number vs the close
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python h2_line.py grade || true
       # Nov 22: Hot Tickets' first scheduled run never started (GitHub starts new schedules late). The morning review
       # runs every hour, so it's the backup poster: from 8:30 AM ET, posts today's tickets if nothing has gone out
       # (posted once a day -- hot-tickets.yml and this see each other), and yesterday's recap right after grading.

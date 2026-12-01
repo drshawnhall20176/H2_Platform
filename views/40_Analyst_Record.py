@@ -287,4 +287,4 @@ with tab_method:
         "opponent matchup come from data the model's percentage doesn't use.\n\n"
         "**What this record is not:** it is not a profit claim and not a guarantee of any result. Small samples swing "
         "widely, and an angle is only judged after 30 graded calls.\n\n"
-        "21+. Problem gambling? Call 1-800-GAMBLER.")
+        "21+. Problem gambling? Call 1-800-MY-RESET.")

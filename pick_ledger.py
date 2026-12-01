@@ -30,7 +30,9 @@ PER_SPORT = 5                            # Nov 21: no one sport fills the list (
 KEEP = ("sport", "kind", "pick", "player", "pid", "market", "side", "line", "price", "book", "chance", "money", "lock",
         "game", "time", "pickem_only", "edge", "use", "stake", "raw_chance", "earned", "earned_pre", "earned_edge", "rule_v", "kind",
         # game lines
-        "league", "game_id", "money_market", "money_side", "money_line", "money_score", "kickoff")
+        "league", "game_id", "money_market", "money_side", "money_line", "money_score", "kickoff",
+        # Dec 1 (owner): H2's own number (h2_line.py) and the capper league (league.py)
+        "projection", "capper")
 
 
 # --------------------------------------------------------------------------- storage
@@ -546,7 +548,7 @@ def game_close(r: Dict, full: Dict) -> Optional[Dict]:
     return close_mark("spread", None, r.get("money_line"), r.get("price"), it.get("bet_line"), it.get("price"))
 
 
-def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand"), sports_=None, get=None,
+def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league"), sports_=None, get=None,
               save=None) -> Dict[str, str]:
     """Grades every ledger of `day` and stores the results. {ledger key: "w-l (ungraded u)"}."""
     out: Dict[str, str] = {}
@@ -556,6 +558,12 @@ def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand"), sport
     targets += [("money", s) for s in sp_list] * ("money" in kinds)
     targets += [("games", s) for s in sp_list] * ("games" in kinds)
     targets += [("cand", s) for s in sp_list] * ("cand" in kinds)    # Nov 23: candidate rules (candidate_rules.py)
+    if "league" in kinds:                                       # Dec 1: the capper league (league.py)
+        try:
+            import league as _LG
+            targets += [("league", _LG.slug(c)) for c in _LG.cappers(get)]
+        except Exception:                                       # noqa: BLE001
+            pass
     for kind, sp in targets:
         key = KEY.format(kind=kind, sport=sp, day=day)
         cur = _get(key, get)
@@ -635,8 +643,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         today = date.fromisoformat(PE._et_today())
         days = [argv[1]] if len(argv) > 1 else [(today - timedelta(days=k)).isoformat() for k in (1, 2, 3)]
         for d in days:
-            for k, v in grade_day(d).items():
-                print(f"{k}: {v}")
+            got = grade_day(d)
+            for k, v in got.items():
+                if ":league:" not in k:                         # Dec 1: cappers' names stay out of the public logs
+                    print(f"{k}: {v}")
+            n = sum(":league:" in k for k in got)
+            if n:
+                print(f"{d}: {n} capper ledger(s) graded")
         return 0
     print("usage: python pick_ledger.py grade [YYYY-MM-DD]")
     return 2

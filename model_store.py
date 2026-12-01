@@ -1005,6 +1005,39 @@ def odds_usage(since_day: str, db_path: Optional[str] = None) -> List[Dict]:
         return []
 
 
+STAT_TABLES = {"prop_snapshots": ("sport", "slate_date"), "game_picks": ("sport", "kickoff"),
+               "results_archive": ("sport", "date"), "odds_archive": ("sport", "slate_date"),
+               "daily_reviews": ("sport", "morning"), "slate_snapshots": ("sport", "date")}
+
+
+def table_stats(table: str, db_path: Optional[str] = None) -> List[Dict]:
+    """Dec 1 (owner: the data moat): [{"group", "rows", "first", "last"}] per sport for one of STAT_TABLES."""
+    if table not in STAT_TABLES or (db_path is None and not available()):
+        return []
+    grp, day = STAT_TABLES[table]
+    try:
+        with _conn(db_path, read=True) as (con, ph):
+            cur = con.cursor()
+            cur.execute(f"SELECT {grp}, COUNT(*), MIN({day}), MAX({day}) FROM {table} GROUP BY {grp}")
+            return [{"group": r[0], "rows": int(r[1] or 0), "first": str(r[2] or "")[:10], "last": str(r[3] or "")[:10]}
+                    for r in cur.fetchall()]
+    except Exception:                                           # noqa: BLE001
+        return []
+
+
+def settings_count(prefix: str, db_path: Optional[str] = None) -> int:
+    """How many saved settings start with `prefix` (the ledgers: "LEDGER:")."""
+    if db_path is None and not available():
+        return 0
+    try:
+        with _conn(db_path, read=True) as (con, ph):
+            cur = con.cursor()
+            cur.execute(f"SELECT COUNT(*) FROM app_settings WHERE key LIKE {ph}", [prefix + "%"])
+            return int(cur.fetchone()[0] or 0)
+    except Exception:                                           # noqa: BLE001
+        return 0
+
+
 def odds_remaining(db_path: Optional[str] = None) -> Optional[Dict]:
     """The newest balance any job saw: {"remaining", "ts"}, or None."""
     if db_path is None and not available():

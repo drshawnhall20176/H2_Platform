@@ -247,7 +247,7 @@ def test_the_ask_facts_carry_each_plays_why_this_side_and_the_prompt_uses_it():
 
 # ------------------------------------------------- brand, fingerprint, published card (Build 234)
 def test_posts_carry_the_brand_the_fingerprint_and_the_responsible_gambling_line():
-    assert AT.BRAND == "H2 Sports Media" and "1-800-GAMBLER" in AT.DISCLAIMER and "21+" in AT.DISCLAIMER
+    assert AT.BRAND == "H2 Sports Media" and "1-800-MY-RESET" in AT.DISCLAIMER and "21+" in AT.DISCLAIMER
     t = AT.discord_picks_text([call(1)], sport_label="NBA", date_str="d", book_label="DK", extra_line="Record fingerprint (3 locked calls to date): ab12")
     assert t.endswith("Record fingerprint (3 locked calls to date): ab12\n" + AT.DISCLAIMER)
     r = AT.discord_recap_text([_g("Hit One", 1)], sport_label="NBA", date_str="d", extra_line="FP line")
