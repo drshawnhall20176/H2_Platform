@@ -241,7 +241,7 @@ def score(sport: str, market: str, side: str, p_model_side, p_market_side, price
 
 
 def earned(sport: str, market: str, side: str, p_model_side, p_market_side=None, w_by=None, post=None,
-           day: Optional[str] = None) -> Optional[float]:
+           day: Optional[str] = None, p_shown_side=None) -> Optional[float]:
     """Nov 21 (owner: "I need ... the proven edge A+"): the chance a pick has EARNED -- the model's chance corrected to
     its track record. With a sportsbook price: the books' no-vig chance plus the share of the model's disagreement its
     record has earned (the Money Score fit). Without one (pick'em lines): the model's chance pulled toward 50% by its
@@ -282,9 +282,9 @@ def earned(sport: str, market: str, side: str, p_model_side, p_market_side=None,
     # Dec 1 (owner: a defect that changes what members decide can't wait): both fits were learned on shown picks --
     # 55-80% chances -- and pull toward 50%. Extrapolated to a long shot they doubled it (Burns goals: model 12%,
     # books 13%, earned said 26%). Below 50% the earned chance may not rise more than LOW_SLACK above the higher of
-    # the model's and the books' chances.
+    # the model's (blended, as shown -- the pure model runs high on long shots) and the books' chances.
     if e < 0.5:
-        ms = pmod if side == "Over" else 1 - pmod
+        ms = float(p_shown_side) if p_shown_side is not None else (pmod if side == "Over" else 1 - pmod)
         ks = None if p_market_side is None else float(p_market_side)     # already the side's own chance
         e = min(e, max(ms, ks if ks is not None else ms) + LOW_SLACK)
     return e
@@ -321,7 +321,7 @@ def _play_earned(sport: str, p: Dict, w_by=None) -> Optional[float]:
         except Exception:                                       # noqa: BLE001
             mkt = None
     return earned(sport, p.get("Market"), p.get("Side"), p.get("ModelRaw") if p.get("ModelRaw") is not None
-                  else p.get("ModelProb"), mkt, w_by)
+                  else p.get("ModelProb"), mkt, w_by, p_shown_side=p.get("ModelProb"))
 
 
 def needed(price, pickem: bool = False) -> Optional[float]:

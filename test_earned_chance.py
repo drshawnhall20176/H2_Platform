@@ -69,3 +69,11 @@ def test_a_long_shot_is_not_pulled_up_toward_half():
     assert u <= 0.1276 + PM.LOW_SLACK + 1e-9
     hi = PM.earned("NBA", "Points", "Over", 0.70, 0.60, w_by=w, day="2026-11-22")       # favorites: unchanged
     assert hi > 0.5
+
+
+def test_the_cap_uses_the_shown_chance_not_the_pure_model():
+    # Dec 1: Mueller goals -- pure model 23%, shown 14%, books 14%: earned said 25%
+    w = dict(W, _post={"priced": [0.0, 1.0, 0.45]})
+    p = {"Market": "Points", "Side": "Over", "ModelRaw": 0.23, "ModelProb": 0.143, "MarketProb": 0.1367,
+         "RealPrice": 600}
+    assert PM._play_earned("NBA", p, w_by=w) <= 0.143 + PM.LOW_SLACK + 1e-9
