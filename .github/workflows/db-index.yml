@@ -17,17 +17,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Check tonight's games carry the correction
+      - name: KOTC post preview
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
-          import model_store as MS
-          for lg in ('NCAAMB', 'NBA', 'NHL'):
-              recs = [r for r in MS.load_game_picks(lg, since='2026-12-01', until='2026-12-02') if r.get('final_home') is None]
-              cor = [r for r in recs if r.get('model_margin_raw') is not None]
-              d = [abs(float(r['model_margin']) - float(r['model_margin_raw'])) for r in cor]
-              print(lg, 'upcoming', len(recs), 'corrected', len(cor), 'avg margin change', round(sum(d) / len(d), 2) if d else None)
+          import model_store as MS, kotc as K
+          s = MS.get_setting(K.SNAP_KEY.format(day='2026-12-01'), None) or {}
+          print('rows', len(s.get('rows') or []), 'with ids', sum(1 for r in s.get('rows') or [] if r.get('pid')))
+          print('=== POST ===')
+          print(K.post_text('Tue Dec 1', s))
+          print('=== END ===')
           PY
 
