@@ -114,14 +114,24 @@ def call(r: Dict, guide: Dict[Tuple[str, str], Dict], paused: Dict[str, str],
 
 
 def build(rows: Sequence[Dict], guide_rows: Iterable[Dict], decisions: Dict[str, Dict],
-          owner_paused: Dict[str, Dict]) -> List[Dict]:
+          owner_paused: Dict[str, Dict], half: Optional[Dict[str, Dict]] = None) -> List[Dict]:
     """The Test-list rows with "call", "units" and "why" added, in their start-time order."""
     guide = {(g.get("sport"), g.get("market")): g for g in guide_rows or []}
     paused = paused_today(decisions, owner_paused)
     on_card = card_bets(decisions)
+    if half is None:                                            # Dec 1: markets he kept at half stakes (Options)
+        try:
+            import options as _OP
+            half = _OP.half_markets()
+        except Exception:                                       # noqa: BLE001
+            half = {}
     out = []
     for r in rows or []:
-        out.append(dict(r, **call(r, guide, paused, on_card)))
+        c = call(r, guide, paused, on_card)
+        h = half.get(f"{r.get('sport')}|{market_of(r)}")
+        if h and c["units"]:
+            c = dict(c, units=c["units"] / 2, why=c["why"] + f" Half stakes: your call since {h['since']}.")
+        out.append(dict(r, **c))
     return out
 
 

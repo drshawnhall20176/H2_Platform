@@ -122,3 +122,28 @@ def test_options_page_renders_and_is_office_only():
     assert not at.exception, at.exception
     assert OF.is_office_page("81") and "81" in OF.FIRST_IN_SECTION
     assert '"Options for you"}' in open("streamlit_app.py").read()
+
+
+def test_half_stakes_is_a_standing_choice_the_card_applies():
+    import market_guide as MG
+    import options as OP
+    import owner_card as OC
+    st = Store()
+    g = [{"sport": "NCAAMB", "market": "Spread", "status": MG.WATCH, "n": 164, "w": 80, "l": 84,
+          "roi": MG.PASS_ROI + 0.03, "moved": 100, "beat": 49}]
+    o = OP.judgment_options(g, {}, {})[0]
+    half = next(c for c in o["choices"] if c["key"] == "half")
+    OP.answer("2026-12-01", o, half, get=st.get_, save=st.save_)
+    assert OP.half_markets(st.get_) == {"NCAAMB|Spread": {"since": "2026-12-01"}}
+    again = OP.judgment_options(g, {}, {}, OP.half_markets(st.get_))[0]
+    assert again["default"] == "half" and "half stakes since 2026-12-01" in again["why"]
+    test = next(c for c in o["choices"] if c["key"] == "test")
+    OP.answer("2026-12-02", o, test, get=st.get_, save=st.save_)
+    assert OP.half_markets(st.get_) == {}
+    # the card halves that market's stake
+    row = {"sport": "NCAAMB", "pick": "X -3.5", "kind": "bet", "market": "Spread", "edge": 0.05}
+    import focus_list as FL
+    row["kind"] = FL.BET
+    full = OC.build([row], g, {}, {}, half={})[0]
+    halved = OC.build([row], g, {}, {}, half={f"NCAAMB|{OC.market_of(row)}": {"since": "2026-12-01"}})[0]
+    assert halved["units"] == full["units"] / 2 and "Half stakes" in halved["why"]

@@ -27,6 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 KEY = "options:{day}"
+HALF_KEY = "options:half"      # Dec 1: "sport|market" -> {"since"}: markets he kept at half stakes (Owner's card halves)
 STALE_DAYS = 7
 LIMIT_BEAT = 0.60
 LIMIT_N = 20
@@ -270,7 +271,8 @@ def poll_text(rows: Sequence[Dict], day: str, n: int = 5) -> str:
 
 
 # --------------------------------------------------------------------------- 5 judgment
-def judgment_options(guide: Sequence[Dict], decisions: Dict[str, Dict], paused: Dict[str, Dict]) -> List[Dict]:
+def judgment_options(guide: Sequence[Dict], decisions: Dict[str, Dict], paused: Dict[str, Dict],
+                     half: Optional[Dict[str, Dict]] = None) -> List[Dict]:
     import market_guide as MG
     out = []
     for g in guide or []:
@@ -296,7 +298,9 @@ def judgment_options(guide: Sequence[Dict], decisions: Dict[str, Dict], paused: 
                     "choices": [{"key": "pause", "label": "Pause it now", "sport": sp, "market": mk},
                                 {"key": "test", "label": "Keep testing (the conductor's call)"},
                                 {"key": "half", "label": "Keep it, half stakes only"}],
-                    "default": "test"})
+                    "default": "half" if k in (half or {}) else "test"})
+        if k in (half or {}):
+            out[-1]["why"] += f" You've kept it at half stakes since {half[k]['since']}."
     return out
 
 
@@ -320,6 +324,14 @@ def answer(day: str, opt: Dict, choice: Dict, get=None, save=None, now: Optional
     cur[opt["id"]] = {"choice": choice.get("key"), "label": choice.get("label"),
                       "at": (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")}
     ok = bool(save(KEY.format(day=day), cur))
+    if opt.get("section") == "judgment" and choice.get("key") in ("half", "test", "pause"):
+        h = dict(get(HALF_KEY, None) or {})                     # Dec 1: half stakes is a standing choice
+        mk = opt["id"].split("|", 1)[1]
+        if choice["key"] == "half":
+            h[mk] = {"since": (h.get(mk) or {}).get("since") or day}
+        else:
+            h.pop(mk, None)
+        ok = bool(save(HALF_KEY, h)) and ok
     if opt.get("section") == "judgment" and choice.get("key") == "pause":
         import shutoff as SO
         p = dict(get(SO.OWNER_KEY, None) or {})
@@ -327,6 +339,16 @@ def answer(day: str, opt: Dict, choice: Dict, get=None, save=None, now: Optional
         ok = bool(save(SO.OWNER_KEY, p)) and ok
         SO._CACHE.pop("owner", None)
     return ok
+
+
+def half_markets(get=None) -> Dict[str, Dict]:
+    try:
+        if get is None:
+            import model_store as MS
+            get = MS.get_setting
+        return dict(get(HALF_KEY, None) or {})
+    except Exception:                                           # noqa: BLE001
+        return {}
 
 
 def counts(opts: Sequence[Dict], answers: Dict[str, Dict]) -> Dict[str, int]:
@@ -363,7 +385,7 @@ def checkin_lines(day: str, get=None) -> List[str]:
         out.append("🎰 Side bets: none yet — the long-shot scan prices the ladders through the day")
     try:
         g = MG.guide(_date.fromisoformat(day), is_off=lambda sp, mk: SO.is_off(sp, mk, "money", manual=False))
-        j = judgment_options(g, OR.load(day, get=get), SO.owner_paused(get))
+        j = judgment_options(g, OR.load(day, get=get), SO.owner_paused(get), half_markets(get))
         if j:
             out.append(f"🤔 Your call: {len(j)} — " + "; ".join(o["title"] for o in j[:3]))
     except Exception:                                           # noqa: BLE001

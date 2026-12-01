@@ -117,7 +117,7 @@ except Exception:                                               # noqa: BLE001
 try:
     import orders as OR
     import shutoff as SO
-    judg = OP.judgment_options(_guide(day), OR.load(day), SO.owner_paused())
+    judg = OP.judgment_options(_guide(day), OR.load(day), SO.owner_paused(), OP.half_markets())
 except Exception:                                               # noqa: BLE001
     judg = []
 
