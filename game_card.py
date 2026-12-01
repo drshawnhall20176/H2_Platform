@@ -625,6 +625,10 @@ def render_extras(g: Dict, w: Dict, day: str, key: str, soft_spots: bool = True)
             _rotations(g.get("away") or "", g.get("home") or "", day, key=key)
         except Exception:                                       # noqa: BLE001
             pass
+        try:                                                    # Dec 1 (owner: capper item 4 on the card)
+            _sgp_tool(g.get("away") or "", g.get("home") or "", day, key)
+        except Exception:                                       # noqa: BLE001
+            pass
     _log_boxes(g, w, day, key)
 
 
@@ -853,6 +857,67 @@ def _who_gains(sport: str, away: str, home: str, rep, key: str) -> None:
         else:
             st.caption(f"Without {e['name']}: not enough games without him this season to say "
                        f"({WB.MIN_WITHOUT}+ needed).")
+
+
+def _sgp_tool(away: str, home: str, day: str, key: str) -> None:
+    """Dec 1 (owner): price two of tonight's legs in this game together -- teammates' legs from how their games moved
+    together this season (sgp.py); opponents as independent. On demand: the first look reads both teams' box scores."""
+    import streamlit as st
+    import sgp as S
+    import today_visual as TV
+    import todays_best as TB
+    import who_benefits as WB
+
+    @st.cache_data(ttl=600, show_spinner=False, max_entries=8)
+    def _props(d):
+        return TB.load_all_props("NBA", d)
+
+    rows = [r for r in _props(day) or [] if r.get("player") and r.get("chance") is not None and r.get("line") is not None
+            and TV.same_game(r.get("game"), home, away)]
+    if len(rows) < 2:
+        return
+    with st.expander("🔗 Same-game pair pricer", expanded=False):
+        st.caption("Pick two of tonight's legs in this game. Teammates' legs are priced from how their games moved "
+                   "together this season; legs on opposite teams are priced as independent. Compare the fair price "
+                   "with the book's same-game price.")
+        labels = {f"{r['pick']} · {float(r['chance']):.0%}": r for r in rows}
+        opts = list(labels)
+        c1, c2 = st.columns(2)
+        la = c1.selectbox("Leg 1", opts, index=0, key=f"{key}_sgp_a")
+        lb = c2.selectbox("Leg 2", opts, index=1, key=f"{key}_sgp_b")
+        price = st.text_input("Book's price for the pair (optional, e.g. +260)", key=f"{key}_sgp_px")
+        if la == lb:
+            st.info("Pick two different legs.")
+            return
+        if not st.toggle("Price this pair", key=f"{key}_sgp_go", value=False,
+                         help="The first look reads both teams' box scores this season (a few seconds)."):
+            return
+
+        @st.cache_data(ttl=6 * 3600, show_spinner="Reading this season's box scores…", max_entries=16)
+        def _boxes(abbr):
+            return WB.team_boxes("NBA", abbr)
+
+        by_team = {}
+        for t in (away, home):
+            ab = S.abbr(t)
+            if ab:
+                try:
+                    by_team[ab] = _boxes(ab)
+                except Exception:                               # noqa: BLE001
+                    by_team[ab] = []
+        try:
+            px = float(str(price).replace("+", "").strip()) if str(price).strip() else None
+        except ValueError:
+            px = None
+            st.caption("Couldn't read that price — use the American format, like +260 or -120.")
+        r = S.price_pair(labels[la], labels[lb], by_team, px)
+        if r is None:
+            st.caption("No earned chance for one of these legs.")
+            return
+        st.markdown("  \n".join(S.summary(r)))
+        st.caption("The legs' chances are their earned chances on tonight's board. A book's same-game price already "
+                   "bakes in its own guess at how the legs move together — an edge here means our measure of that "
+                   "differs from theirs.")
 
 
 def _day_of(key: str) -> str:
