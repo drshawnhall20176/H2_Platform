@@ -31,3 +31,29 @@ def test_best_prices_shows_only_games_not_started(monkeypatch):
     assert not at.exception
     players = list(at.dataframe[0].value["Player"])
     assert players == ["Soon Guy"]
+
+
+def test_market_tools_tabs_render_dec1(monkeypatch):
+    import best_bets_data as BBD
+    import ev_board as EV
+    import log_ui as LU
+    from streamlit.testing.v1 import AppTest
+    k = (datetime.now(pytz.utc) + timedelta(minutes=60)).isoformat()
+    offers = [{"player": "Arb Guy", "market": "player_points", "point": 10.5, "commence_time": k, "event_id": "e",
+               "home_team": "B", "away_team": "A", "over": {"draftkings": 110, "betmgm": -120},
+               "under": {"draftkings": -130, "betmgm": 105}}]
+    monkeypatch.setattr(BBD, "get_odds_api_key", lambda: "k")
+    monkeypatch.setattr(BBD, "fetch_generic_offers", lambda *a, **k: offers)
+    monkeypatch.setattr(BBD, "fetch_pickem_extra_offers", lambda *a, **k: [])
+    monkeypatch.setattr(BBD, "merge_offers", lambda a, b: a)
+    monkeypatch.setattr(BBD, "load_slate_reads", lambda *a, **k: {})
+    monkeypatch.setattr(EV, "find", lambda *a, **k: [_row("Soon Guy", 30)])
+    monkeypatch.setattr(EV, "record_new", lambda *a, **k: None)
+    monkeypatch.setattr(EV, "load", lambda *a, **k: [])
+    monkeypatch.setattr(LU, "coach_grader", lambda day: None)
+    at = AppTest.from_file("views/66_Price_Edge.py", default_timeout=60)
+    at.session_state["sport"] = "NBA"
+    at.run()
+    assert not at.exception
+    assert [t.label for t in at.tabs] == ["🧠 Sharp vs retail", "🔀 Arbs & middles"]
+    assert any("Arb Guy" in list(d.value.get("Player", [])) for d in at.dataframe)

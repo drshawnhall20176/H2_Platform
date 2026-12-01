@@ -168,6 +168,63 @@ except Exception:                                               # noqa: BLE001
     _rec = "not available"
 st.caption(f"📒 This board's last 30 days, one unit a row at the price it first showed: **{_rec}**")
 
+# Dec 1 (owner: industry items 1-2): where the sharp books disagree with retail, and two-book arbs / middles
+def _market_tools():
+    _live = [o for o in offers if not _started({"kickoff": o.get("commence_time")})]
+    _bk = BBD.O.book_label
+    t1, t2 = st.tabs(["🧠 Sharp vs retail", "🔀 Arbs & middles"])
+    with t1:
+        sv = EV.sharp_vs_retail(_live, SK, names)
+        if not sv:
+            st.caption(f"No line where the sharp books sit {EV.SHARP_GAP:.0%}+ away from the retail books right now.")
+        else:
+            st.dataframe(pd.DataFrame([{
+                "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}",
+                "Sharp chance": r["sharp"], "Retail chance": r["retail"], "Gap": r["gap"],
+                "Sharp books": ", ".join(_bk(b) for b in r["sharp_books"]),
+                "Best retail price": f"{r['best_price']:+.0f} at {_bk(r['best_book'])}",
+                "Edge there": r["ev_at_best"], "Game": r["game"]} for r in sv[:25]]),
+                hide_index=True, width="stretch", column_config={
+                    "Sharp chance": st.column_config.NumberColumn(format="percent"),
+                    "Retail chance": st.column_config.NumberColumn(format="percent"),
+                    "Gap": st.column_config.NumberColumn(format="percent"),
+                    "Edge there": st.column_config.NumberColumn(format="percent")})
+        st.caption("Sharp books = the exchanges (Novig, ProphetX), Pinnacle and FanDuel — where professional money moves "
+                   "the number first. A retail book still on the old number is usually the next to move. Edge there = "
+                   "the sharp chance at the best retail price.")
+    with t2:
+        ex = EV.OFFSHORE + EV.EXCHANGES
+        ab, md = EV.arbs(_live, exclude=ex), EV.middles(_live, exclude=ex)
+        if ab:
+            st.markdown("**Arbitrage** — the two sides at two books pay more than they cost")
+            st.dataframe(pd.DataFrame([{
+                "Player": r["player"], "Market": names.get(r["market_key"], r["market_key"]), "Line": r["line"],
+                "Over": f"{r['over']:+.0f} at {_bk(r['over_book'])}",
+                "Under": f"{r['under']:+.0f} at {_bk(r['under_book'])}", "Locked": r["margin"],
+                "Game": r["game"]} for r in ab[:20]]), hide_index=True, width="stretch",
+                column_config={"Locked": st.column_config.NumberColumn(format="percent")})
+        if md:
+            st.markdown("**Middles** — Over the low line at one book, Under the high line at another: both win if it "
+                        "lands between")
+            st.dataframe(pd.DataFrame([{
+                "Player": r["player"], "Market": names.get(r["market_key"], r["market_key"]),
+                "Over": f"{r['low']:g} {r['over']:+.0f} at {_bk(r['over_book'])}",
+                "Under": f"{r['high']:g} {r['under']:+.0f} at {_bk(r['under_book'])}", "Window": r["window"],
+                "Costs if it misses": -r["miss_cost"], "Pays if it hits": r["hit_both"],
+                "Game": r["game"]} for r in md[:20]]), hide_index=True, width="stretch",
+                column_config={"Costs if it misses": st.column_config.NumberColumn(format="percent"),
+                               "Pays if it hits": st.column_config.NumberColumn(format="percent")})
+        if not ab and not md:
+            st.caption("No arbitrage or cheap middle across the licensed books right now — they come and go in minutes.")
+        st.caption("Licensed sportsbooks only. Both prices must still be there when you bet — place the harder side "
+                   "first; books limit accounts that arb often. Per $1 on each side.")
+
+
+try:
+    _market_tools()
+except Exception:                                               # noqa: BLE001 -- never costs the page
+    pass
+
 if not rows:
     st.info("No price beats the market's fair price by that much right now. Edges come and go as books move — "
             "check back, or lower the smallest edge.")
