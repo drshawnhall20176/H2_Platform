@@ -106,7 +106,7 @@ def load_board(sport_key: str, date_str: str):
         log = r.get("_game_log") or []
         mins = [g.get("min") for g in log[:5] if g.get("min") is not None]
         info[(r.get("Player"), r.get("Team"))] = {
-            "min": sum(mins) / len(mins) if mins else None,
+            "min": sum(mins) / len(mins) if mins else None, "pid": r.get("_pid"),
             "pra": [(g.get("pts") or 0) + (g.get("reb") or 0) + (g.get("ast") or 0) for g in log[:10]]}
     return board, len(meta), team_abbrs, info
 
@@ -225,6 +225,10 @@ if _active.key == "NBA":
         pass
     _k = KOTC.build(board, player_info, _blow, _out_names,
                     model_proj=KOTC.model_pra(MV.cached_reads(_active.key, date_str)))
+    try:                                                        # Dec 1 (owner): kept for the Discord post + grading
+        KOTC.save_snapshot(date_str, _k, player_info)
+    except Exception:                                           # noqa: BLE001
+        pass
     with st.expander("👑 King of the Court — tonight's top Pts+Reb+Ast chances", expanded=True):
         if not _k:
             st.caption("Not enough player data for tonight yet.")

@@ -164,3 +164,150 @@ def field_chance(rows: Sequence[Dict], top: int = FIELD_TOP) -> Optional[float]:
     if not rows:
         return None
     return max(0.0, 1.0 - sum(r.get("King chance") or 0.0 for r in rows[:top]))
+
+
+# --------------------------------------------------------------------------- Dec 1: the Discord post and its receipt
+# Owner: "strictly for the Discord ... I would like to pull the marketing thread to drive engagement." Every time the
+# table is computed (Hot Hand Engine, NBA) its top SNAP_N rows are kept (at most every SNAP_EVERY_S); Options for you
+# turns them into a ready-to-post message on King of the Court days; the morning job grades the night from the box
+# scores so the next post carries a receipt. For the room, not a betting signal: the favorite is usually under 10%.
+SNAP_KEY = "kotc:{day}"
+SNAP_N = 25
+SNAP_EVERY_S = 1800
+SLEEPER_MIN_CHANCE = 0.015
+
+
+def save_snapshot(day: str, rows: Sequence[Dict], player_info: Optional[Dict] = None, get=None, save=None,
+                  now: Optional[float] = None) -> bool:
+    import time as _t
+    if not rows:
+        return False
+    if get is None or save is None:
+        import model_store as MS
+        get, save = get or MS.get_setting, save or MS.save_setting
+    now = _t.time() if now is None else now
+    cur = dict(get(SNAP_KEY.format(day=day), None) or {})
+    if cur.get("graded") or (cur.get("ts") and now - float(cur["ts"]) < SNAP_EVERY_S):
+        return False
+    info = player_info or {}
+    keep = [{"Player": r.get("Player"), "Team": r.get("Team"), "Opp": r.get("Opp"), "Game": r.get("Game"),
+             "chance": round(float(r.get("King chance") or 0), 4), "adj": r.get("Adj PRA"),
+             "ceiling": r.get("Ceiling (90th)"), "pid": (info.get((r.get("Player"), r.get("Team"))) or {}).get("pid")}
+            for r in list(rows)[:SNAP_N]]
+    return bool(save(SNAP_KEY.format(day=day), dict(cur, ts=now, rows=keep, field=field_chance(rows))))
+
+
+def picks(snap: Dict) -> Dict:
+    """{"top": the 3 most probable, "sleeper": outside the top FIELD_TOP, at least SLEEPER_MIN_CHANCE, the highest
+    ceiling (his 90th-percentile night) -- the one who can get there on a good night}."""
+    rows = list((snap or {}).get("rows") or [])
+    pool = [r for r in rows[FIELD_TOP:] if (r.get("chance") or 0) >= SLEEPER_MIN_CHANCE and r.get("ceiling")]
+    sleeper = max(pool, key=lambda r: (float(r["ceiling"]), r.get("chance") or 0)) if pool else None
+    return {"top": rows[:3], "sleeper": sleeper}
+
+
+def post_text(day_label: str, snap: Dict, last: Optional[Dict] = None) -> str:
+    p = picks(snap)
+    if not p["top"]:
+        return ""
+    lines = [f"👑 **King of the Court — H2's board for tonight** ({day_label})", "", "**Most likely to wear the crown:**"]
+    for i, r in enumerate(p["top"], 1):
+        lines.append(f"{i}. {r['Player']} ({r.get('Team') or ''} vs {r.get('Opp') or ''}) — {r['chance']:.0%}")
+    s = p["sleeper"]
+    if s:
+        lines += ["", f"💤 **Sleeper:** {s['Player']} ({s.get('Team') or ''} vs {s.get('Opp') or ''}) — {s['chance']:.0%}, "
+                      f"but his good nights reach {float(s['ceiling']):.0f} PRA."]
+    fld = snap.get("field")
+    lines += ["", f"Heads up: the field (anyone outside our top {FIELD_TOP}) "
+                  + (f"has a {fld:.0%} shot tonight — " if fld is not None else "")
+                  + "this crown loves a surprise. Who's your king? Drop your pick below 👇"]
+    if last and last.get("winner_pra") is not None:
+        rec = receipt(last)
+        if rec:
+            lines += ["", f"🧾 Last time: {rec}"]
+    lines.append("_21+. Information only, not betting advice._")
+    return "\n".join(lines)
+
+
+def receipt(g: Dict) -> str:
+    w = g.get("winner") or "a player outside our board"
+    out = f"{w} took the crown with {g['winner_pra']:.0f} PRA"
+    tops = [t for t in g.get("top") or [] if t.get("finish")]
+    if tops:
+        best = min(tops, key=lambda t: t["finish"])
+        out += f"; our best of the top 3 was {best['Player']}, #{best['finish']} with {best['pra']:.0f}"
+    s = g.get("sleeper")
+    if s and s.get("finish"):
+        out += f"; sleeper {s['Player']} finished #{s['finish']} ({s['pra']:.0f})"
+    return out + "."
+
+
+def grade(day: str, results: Optional[Dict] = None, get=None, save=None) -> Optional[Dict]:
+    """Grades a kept night from the box scores ({player id: {"pts","reb","ast"}}): the winner's PRA, and where the
+    top 3 and the sleeper finished. Returns the grade, or None (no snapshot, already graded, or no box scores)."""
+    if get is None or save is None:
+        import model_store as MS
+        get, save = get or MS.get_setting, save or MS.save_setting
+    snap = dict(get(SNAP_KEY.format(day=day), None) or {})
+    if not snap.get("rows") or snap.get("graded"):
+        return None
+    if results is None:
+        import nba_engine as NE
+        results = NE.get_player_results(day) or {}
+    pra = {}
+    for pid, rec in (results or {}).items():
+        try:
+            pra[int(pid)] = float(rec.get("pts") or 0) + float(rec.get("reb") or 0) + float(rec.get("ast") or 0)
+        except (TypeError, ValueError):
+            continue
+    if not pra:
+        return None
+    order = sorted(pra.values(), reverse=True)
+
+    def place(r):
+        if r is None or r.get("pid") is None or int(r["pid"]) not in pra:
+            return None
+        v = pra[int(r["pid"])]
+        return {"Player": r["Player"], "pra": v, "finish": order.index(v) + 1}
+
+    top_pid = max(pra, key=pra.get)
+    win = next((r["Player"] for r in snap["rows"] if r.get("pid") is not None and int(r["pid"]) == top_pid), None)
+    p = picks(snap)
+    rank_of = {int(r["pid"]): i for i, r in enumerate(snap["rows"], 1) if r.get("pid") is not None}
+    g = {"winner": win, "winner_pra": order[0], "winner_rank": rank_of.get(top_pid),
+         "top": [x for x in (place(r) for r in p["top"]) if x], "sleeper": place(p["sleeper"]),
+         "top5_won": rank_of.get(top_pid, 99) <= FIELD_TOP}
+    save(SNAP_KEY.format(day=day), dict(snap, graded=g))
+    return g
+
+
+def last_graded(before: str, days: int = 14, get=None) -> Optional[Dict]:
+    from datetime import date as _d, timedelta as _td
+    if get is None:
+        import model_store as MS
+        get = MS.get_setting
+    d = _d.fromisoformat(before)
+    for k in range(1, days + 1):
+        s = get(SNAP_KEY.format(day=(d - _td(days=k)).isoformat()), None) or {}
+        if s.get("graded"):
+            return s["graded"]
+    return None
+
+
+def main(argv=None) -> int:
+    import sys as _sys
+    from datetime import date as _d, timedelta as _td
+    import props_engine as PE
+    argv = list(_sys.argv[1:] if argv is None else argv)
+    if (argv[0] if argv else "") == "grade":
+        day = argv[1] if len(argv) > 1 else (_d.fromisoformat(PE._et_today()) - _td(days=1)).isoformat()
+        g = grade(day)
+        print(f"{day}: " + ("nothing to grade" if not g else
+                            f"crown {g['winner_pra']:.0f} PRA, our rank of the winner: {g['winner_rank'] or 'off board'}"))
+        return 0
+    print("usage: python kotc.py grade [YYYY-MM-DD]")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

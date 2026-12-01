@@ -68,6 +68,12 @@ jobs:
         run: |
           if [ -n "$MORNING" ]; then python daily_review.py --date "$MORNING"; else python daily_review.py; fi
 
+      # Dec 1 (owner: King of the Court post for the Discord): grade last night's kept board for the next post's receipt
+      - name: King of the Court grade
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python kotc.py grade || true
       # Dec 1: the game models' margin size and total level, refit from their own graded games (game_calibration.py)
       - name: Game model margin / total calibration
         if: always()
