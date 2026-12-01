@@ -17,32 +17,24 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Tonight's reads (model only)
+      - name: Defect trace (model reads only)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
-          import todays_best as TB, game_previews as GP, pick_records as PR
+          import todays_best as TB, model_store as MS
           day = '2026-12-01'
-          for sp in ('NBA','NHL'):
-              rows = TB.load_reads(sp, day) or []
-              print('==', sp, len(rows), 'priced', sum(1 for r in rows if r.get('price') is not None))
-              good = []
-              for r in rows:
-                  e = r.get('earned') if r.get('earned') is not None else r.get('chance')
-                  pr = r.get('price')
-                  if e is None or pr is None or r.get('time') in (None, ''): continue
-                  be = GP.break_even(pr)
-                  if be is None or e < be + 0.03: continue
-                  v = r.get('values') or []
-                  ln = r.get('line'); side = r.get('side')
-                  hit = None
-                  if v and ln is not None and side in ('Over','Under'):
-                      hit = sum((x > ln) if side == 'Over' else (x < ln) for x in v[:10]) / len(v[:10])
-                  good.append((e - be, hit, r))
-              good.sort(key=lambda x: -x[0])
-              for gap, hit, r in good[:15]:
-                  print('  %+.3f L10hit %s' % (gap, None if hit is None else round(hit,2)), r.get('pick'), r.get('price'), r.get('book'), 'earned', round(float(r.get('earned') or 0),3), 'model', round(float(r.get('chance') or 0),3), 'proj', r.get('projection'), r.get('time'))
+          for sp, who, mk in (('NHL','brent burns','Goals'),('NHL','charlie mcavoy','Goals'),('NBA','joel embiid','Blocks'),('NBA','immanuel quickley','Steals')):
+              for r in TB.load_reads(sp, day):
+                  if who in str(r.get('player') or '').lower() and r.get('market') == mk:
+                      print(sp, who, mk, {k: v for k, v in r.items() if k not in ('values','mins','_game_log')})
+                      print('   values', (r.get('values') or [])[:10])
+          snaps = MS.load_snapshots('NHL', [day]) if hasattr(MS, 'load_snapshots') else []
+          n = 0
+          for s in snaps or []:
+              if 'burns' in str(s.get('player') or s.get('name') or '').lower():
+                  print('SNAP', {k: v for k, v in s.items() if k not in ('values',)}); n += 1
+                  if n > 2: break
           PY
 
