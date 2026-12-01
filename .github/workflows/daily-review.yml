@@ -129,6 +129,14 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python shutoff.py || true
+      # Dec 1 (owner: automate the conductor's calls, with reasons, until he decides himself): the auto-conductor
+      # decides today's open Morning orders (orders.py). Runs every firing: only orders not yet decided are touched, so
+      # tonight's bets get their call once the boards are built. Off when he switches it off on the page.
+      - name: Auto-conductor (orders.py, Dec 1)
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: timeout 900 python orders.py auto || true
       - name: Data checks (data_checks.py, Nov 21)
         if: always()
         env:

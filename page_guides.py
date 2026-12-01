@@ -234,7 +234,9 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
     "70": ("The day's decisions in one place: what to publish, pause, keep testing and bet.",
            "Each order says why (its 45-day record and the close). Approve a ⏸ Pause and that market leaves 💰, 🔒 and "
            "the strongest list from today.",
-           "Decide each order once a morning, with a note. The Experiment log shows what happened after."),
+           "With 🤖 Auto-conductor on, the platform makes every call each morning and writes why, with the rule it used — "
+           "read the reasons, change any you disagree with, and switch it off when you're ready to decide yourself. "
+           "The Experiment log shows what happened after."),
     "71": ("Every change to the model and its rules, dated.",
            "Pick a change to see the shown picks' record in the 30 days before and after it.",
            "Log your own changes by hand too, so every result has a reason next to it."),
