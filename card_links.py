@@ -7,7 +7,7 @@ all." Any table of picks or games becomes a way into the one card for that playe
 """
 from __future__ import annotations
 
-from typing import Callable, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 
 def table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional[str] = None, **kwargs) -> None:
@@ -191,3 +191,53 @@ def mentions(sport: str, day: str, text: str, games) -> None:
                 if cols[i % 3].button(f"🏟️ {g}", key=f"cl_wu_g_{i}", width="stretch"):
                     open_game(lambda r: sport)({"game": g, "date": day})
     _chips()
+
+
+def card_picker(items: Sequence, key: str, open_fn: Callable, fmt: Callable, label: str = "Open a card",
+                placeholder: str = "Choose one") -> None:
+    """Dec 1 (owner: "this should be a standard function in the tables across the site"): for a table whose rows are
+    already used for something else (Log ticks), a chooser under it that opens the chosen row's card ONCE and clears
+    itself -- it never reopens on a later click (the Owner's card bug, Dec 1)."""
+    import streamlit as st
+    if not items:
+        return
+    now_key = f"_{key}_now"
+
+    def _chosen():
+        st.session_state[now_key] = st.session_state.get(key)
+        st.session_state[key] = None
+
+    st.selectbox(label, range(len(items)), index=None, format_func=lambda k: fmt(items[k]), key=key,
+                 placeholder=placeholder, on_change=_chosen)
+    i = st.session_state.pop(now_key, None)
+    if i is not None and 0 <= i < len(items):
+        try:
+            open_fn(items[i])
+        except Exception:                                       # noqa: BLE001 -- a card that can't open never breaks the page
+            st.toast("That card couldn't open just now.")
+
+
+def open_any(row) -> None:
+    """Opens the card a picker entry names: {"_card": "game", "game", "sport"} -> its game card; otherwise the player's."""
+    if row.get("_card") == "game":
+        open_game()(row)
+    else:
+        open_player_named(row.get("sport"))(row)
+
+
+def card_entries(rows: Iterable[Dict]) -> List[Dict]:
+    """Picker entries for rows naming a player and a game: each player once, then each game once (sorted by time)."""
+    out, seen_p, seen_g = [], set(), set()
+    rows = list(rows or [])
+    for r in rows:
+        name = r.get("player") or r.get("Player")
+        if name and (r.get("sport"), name) not in seen_p:
+            seen_p.add((r.get("sport"), name))
+            out.append(dict(r, _card="player", _label=f"👤 {name} · {r.get('sport') or ''}"))
+    for r in sorted(rows, key=lambda x: str(x.get("time") or "")):
+        g = r.get("game") or r.get("Game")
+        if g and (r.get("sport"), g) not in seen_g:
+            seen_g.add((r.get("sport"), g))
+            out.append({"_card": "game", "game": g, "sport": r.get("sport"), "time": r.get("time"),
+                        "_label": f"🃏 {g} · {r.get('time') or ''} · {r.get('sport') or ''}"})
+    return out

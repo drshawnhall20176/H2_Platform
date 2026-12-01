@@ -1,0 +1,48 @@
+"""Dec 1 (owner: "the pocket plays does not allow for opening game or player cards. this should be a standard function
+in the tables across the site")."""
+
+
+def test_card_entries_players_then_games_once_each():
+    import card_links as CL
+    rows = [{"sport": "NBA", "player": "A", "game": "X @ Y", "time": "9:00 PM"},
+            {"sport": "NBA", "Player": "A", "game": "X @ Y", "time": "9:00 PM"},
+            {"sport": "NHL", "player": "B", "game": "P @ Q", "time": "7:00 PM"}]
+    e = CL.card_entries(rows)
+    assert [x["_card"] for x in e] == ["player", "player", "game", "game"]
+    assert e[2]["game"] == "P @ Q"                                   # games by start time
+    assert e[0]["_label"].startswith("👤 A")
+
+
+def test_open_any_routes(monkeypatch):
+    import card_links as CL
+    got = []
+    monkeypatch.setattr(CL, "open_game", lambda sport_of=None: (lambda r: got.append(("game", r["game"]))))
+    monkeypatch.setattr(CL, "open_player_named", lambda sp: (lambda r: got.append(("player", sp))))
+    CL.open_any({"_card": "game", "game": "X @ Y", "sport": "NBA"})
+    CL.open_any({"_card": "player", "player": "A", "sport": "NHL"})
+    assert got == [("game", "X @ Y"), ("player", "NHL")]
+
+
+def test_card_picker_opens_once_and_clears():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import streamlit as st
+        import card_links as CL
+        st.session_state.setdefault("opened", [])
+        CL.card_picker([{"n": 1}, {"n": 2}], key="cp", open_fn=lambda it: st.session_state["opened"].append(it["n"]),
+                       fmt=lambda it: f"item {it['n']}")
+        st.button("other")
+
+    at = AppTest.from_function(app).run()
+    at.selectbox(key="cp").select(1).run()
+    assert at.session_state["opened"] == [2] and at.session_state["cp"] is None
+    at.button[0].click().run()                                       # a later click elsewhere: no reopen
+    assert at.session_state["opened"] == [2]
+
+
+def test_pocket_and_finder_pages_open_cards():
+    p = open("views/68_Pocket_Plays.py").read()
+    f = open("views/80_Long_Shot_Finder.py").read()
+    assert 'key="pocket_watch_tbl"' in p and 'key="pocket_cards"' in p
+    assert 'key=f"lsf_legs_{k}"' in f and 'key="lsf_cards"' in f and '"🃏 Game card"' in f

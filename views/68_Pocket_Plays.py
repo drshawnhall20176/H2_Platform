@@ -64,15 +64,25 @@ else:
 if _watch:
     with st.expander(f"👀 Watch list — {len(_watch)} value long shot{'s' if len(_watch) != 1 else ''} in markets that "
                      "haven't proven themselves (not plays)"):
-        st.dataframe(pd.DataFrame([{"Sport": r["sport"], "Pick": r.get("pick"), "Price": r.get("Price"),
-                                    "Chance": r.get("Honest chance"), "Value per $1": r.get("EV per $1"),
-                                    "Game": r.get("game"), "Time": r.get("time")} for r in _watch]),
-                     hide_index=True, width="stretch", column_config={
+        import card_links as CL
+        CL.table(pd.DataFrame([{"Sport": r["sport"], "Pick": r.get("pick"), "Price": r.get("Price"),
+                                "Chance": r.get("Honest chance"), "Value per $1": r.get("EV per $1"),
+                                "Game": r.get("game"), "Time": r.get("time")} for r in _watch]),
+                 key="pocket_watch_tbl", items=_watch, open_fn=lambda it: CL.open_player_named(it["sport"])(it),
+                 caption="Tap a row to open the player's card.", hide_index=True, width="stretch", column_config={
                          "Price": st.column_config.NumberColumn(format="%+d"),
                          "Chance": st.column_config.NumberColumn(format="percent"),
                          "Value per $1": st.column_config.NumberColumn(format="%+.2f")})
         st.caption("Worth their price on paper, but long shots in these markets lost 45% a play over the last 30 days "
                    "— follow them, don't bet them, until the record says otherwise.")
+
+# Dec 1 (owner: "the pocket plays does not allow for opening game or player cards. this should be a standard function
+# in the tables across the site"): every player and every game on this page, one tap to its card
+if _all:
+    import card_links as CL
+    _ents = CL.card_entries(_all)
+    CL.card_picker(_ents, key="pocket_cards", open_fn=CL.open_any, fmt=lambda e: e["_label"],
+                   label="🃏 Open a player or game card", placeholder="Choose a player or a game")
 
 with st.expander("📒 Pocket plays' record (last 30 days)"):
     st.caption("The same rule replayed on every saved scan, one unit a play at the price shown, graded from the box "
@@ -87,3 +97,4 @@ with st.expander("📒 Pocket plays' record (last 30 days)"):
                                     "Return per play": (v["units"] / v["n"]) if v["n"] else None}
                                    for k, v in _r.items()]), hide_index=True, width="stretch",
                      column_config={"Return per play": st.column_config.NumberColumn(format="percent")})
+
