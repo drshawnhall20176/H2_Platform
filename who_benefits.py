@@ -124,6 +124,33 @@ def gainers(rows: List[Dict], n: int = 3) -> List[Dict]:
     return out
 
 
+LAG_PTS = 2.0
+
+
+def role_alerts(rows: List[Dict], lines: Dict[str, float], absent: str, n: int = 3) -> List[Dict]:
+    """Nov 30 (owner: capper item 5, "turn 'check news first' into a play"): teammates who score more without
+    `absent` -- 1.5+ more shots or 3+ more minutes, and LAG_PTS+ more points a game -- whose points line tonight still
+    sits below what they average without him. {"player", "line", "without", "with", "n_without", "text"}."""
+    import live_props as LP
+    want = {LP._norm(k): v for k, v in (lines or {}).items()}
+    out = []
+    for r in rows:
+        if r["d_fga"] < 1.5 and r["d_min"] < 3.0:
+            continue
+        ln = want.get(LP._norm(r["player"]))
+        wo = r["without"]["pts"]
+        if ln is None or wo - float(ln) < LAG_PTS or r["d_pts"] < LAG_PTS:
+            continue
+        out.append({"player": r["player"], "line": float(ln), "without": wo, "with": r["with"]["pts"],
+                    "n_without": r["n_without"],
+                    "text": f"🔁 {r['player']}: points line {float(ln):g} — he averages {wo:.1f} in "
+                            f"{r['n_without']} games without {absent} ({r['with']['pts']:.1f} with him). The line may "
+                            "not have caught up; check his card and the news, then the price."})
+        if len(out) >= n:
+            break
+    return out
+
+
 def for_absence(sport: str, name: str, team_abbr: Optional[str], fetch: Callable = _http) -> List[Dict]:
     """Top gainers when `name` sits, for an alert. [] when the sport isn't covered or there's too little history."""
     if sport not in PATH or not team_abbr:

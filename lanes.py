@@ -108,9 +108,11 @@ def ledger_picks(today: date, days: int = 30, rows_fn: Optional[Callable] = None
 
 
 def record(rows: Iterable[Dict]) -> Dict:
-    n = w = 0
+    n = w = beat = lost = 0
     units = 0.0
     for r in rows:
+        beat += r.get("clv_mark") == "beat"                     # Nov 30 (capper item 1): against the close too
+        lost += r.get("clv_mark") == "lost"
         if r.get("result") not in ("win", "loss"):
             continue
         p = _f(r.get("price"))
@@ -122,7 +124,7 @@ def record(rows: Iterable[Dict]) -> Dict:
             units += p / 100 if p > 0 else 100 / -p
         else:
             units -= 1
-    return {"n": n, "w": w, "l": n - w, "units": units, "roi": units / n if n else None}
+    return {"n": n, "w": w, "l": n - w, "units": units, "roi": units / n if n else None, "beat": beat, "lost": lost}
 
 
 def core_record(ledger: Sequence[Dict]) -> Dict:
@@ -143,4 +145,8 @@ def status(rec: Dict) -> str:
 def record_text(rec: Dict) -> str:
     if not rec.get("n"):
         return "no graded picks yet"
-    return f"{rec['w']}–{rec['l']}, {rec['units']:+.1f} u ({rec['roi']:+.1%} a pick)"
+    out = f"{rec['w']}–{rec['l']}, {rec['units']:+.1f} u ({rec['roi']:+.1%} a pick)"
+    moved = (rec.get("beat") or 0) + (rec.get("lost") or 0)
+    if moved:
+        out += f" · beat the close {rec['beat']} of {moved}"
+    return out

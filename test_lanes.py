@@ -43,3 +43,11 @@ def test_record_status_and_ledger():
     assert LA.status({"n": 120, "roi": 0.03}) == "✅ Winning record"
     assert LA.status({"n": 60, "roi": -0.1}) == "⛔ Losing record"
     assert LA.record_text({"n": 0}) == "no graded picks yet"
+
+
+def test_record_counts_the_close_nov30():
+    rec = LA.record([{"result": "win", "price": -110, "clv_mark": "beat"}, {"result": "loss", "price": -110,
+                                                                             "clv_mark": "lost"},
+                     {"result": "loss", "price": -110, "clv_mark": "beat"}])
+    assert rec["beat"] == 2 and rec["lost"] == 1
+    assert LA.record_text(rec).endswith("beat the close 2 of 3")

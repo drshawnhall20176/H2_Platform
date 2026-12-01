@@ -58,7 +58,7 @@ def test_game_lab_is_one_table_with_the_previews_context_on_the_right(monkeypatc
     import game_lines_table as GLT
     import model_store as MS
     now = datetime.now(timezone.utc)
-    picks = [dict(_g(i, e, hs), sport="NCAAMB", game_id=str(i), kickoff=(now + timedelta(hours=2)).isoformat(),
+    picks = [dict(_g(i, e, hs), sport="NCAAMB", game_id=str(i), kickoff=(now + timedelta(minutes=10)).isoformat(),
                   line=-hs, fair_home=0.58, cover_est=0.508, cover_n=5184, use=PE.USE_PASS, lock=False, result=None,
                   final_home=None, final_away=None, pick=None, total_pick=None, ml_pick=None)
              for i, e, hs in ((1, 1.1, -10.5), (2, -19.1, -36.5))]
@@ -188,7 +188,7 @@ def test_games_pages_open_on_cards_with_a_game_card_per_game(monkeypatch):
     import game_lines_table as GLT
     import model_store as MS
     now = datetime.now(timezone.utc)
-    picks = [dict(_g(1, 1.1, -10.5), sport="NCAAMB", game_id="1", kickoff=(now + timedelta(hours=2)).isoformat(),
+    picks = [dict(_g(1, 1.1, -10.5), sport="NCAAMB", game_id="1", kickoff=(now + timedelta(minutes=10)).isoformat(),
                   line=10.5, use=PE.USE_PASS, lock=False, result=None, final_home=None, final_away=None, pick=None)]
     monkeypatch.setattr(MS, "load_game_picks", lambda league, ungraded=False, db_path=None: picks if league == "NCAAMB" else [])
     board = [{"sport": "NCAAMB", "league": "NCAAMB", "game": "A1 @ H1", "time": "7:00 PM", "best": "H1 -5",

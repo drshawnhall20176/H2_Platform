@@ -47,6 +47,46 @@ for p in on:
             st.caption("No model for this promotion yet: the rules are here so you don't miss it, not as an edge.")
         st.caption(f"Checked {p.get('checked', '—')}" + (f" · [source]({p['source']})" if p.get("source") else ""))
 
+# Nov 30 (owner: capper item 6): what a boost or a bonus bet is worth, worked out instead of guessed
+import promo_calc as PCALC
+st.markdown("#### 🧮 What's this promo worth?")
+_t1, _t2, _t3 = st.tabs(["Profit boost", "Bonus bet", "Pick'em boost"])
+with _t1:
+    a, b, c = st.columns(3)
+    _pr = a.number_input("Price before the boost", value=150, step=5, key="pc_b_price")
+    _bo = b.number_input("Boost on winnings (%)", value=30, step=5, key="pc_b_boost") / 100
+    _fp = c.number_input("Fair chance (%) — blank uses the price", value=0.0, step=0.5, key="pc_b_p",
+                         help="The books' no-vig chance (Best prices shows it), or the card's earned chance. 0 = "
+                              "estimate it from the price with a typical 4.5% hold.") / 100
+    _p = _fp or PCALC.fair_chance(_pr)
+    _ev, _np = PCALC.boost_ev(_p, _pr, _bo), PCALC.boosted_price(_pr, _bo)
+    if _ev is not None:
+        st.markdown(f"Boosted price **{_np:+d}** · at a {_p:.1%} chance the bet is worth **{_ev:+.1%} per $1** "
+                    f"({'a +EV bet — size it like a price edge' if _ev > 0 else 'still a losing bet — skip it'}).")
+with _t2:
+    a, b, c = st.columns(3)
+    _stake = a.number_input("Bonus bet ($)", value=2.0, step=1.0, key="pc_bb_stake")
+    _pr2 = b.number_input("Price you'd use it on", value=400, step=25, key="pc_bb_price")
+    _fp2 = c.number_input("Fair chance (%) — blank uses the price", value=0.0, step=0.5, key="pc_bb_p") / 100
+    _p2 = _fp2 or PCALC.fair_chance(_pr2)
+    _v = PCALC.bonus_value(_p2, _pr2, _stake)
+    if _v is not None:
+        st.markdown(f"Worth about **${_v:.2f}** of your ${_stake:g} ({_v / _stake:.0%} kept). The stake never comes "
+                    "back, so longer prices keep more of it — a plus-money parlay (+400 to +1000) of fair-priced "
+                    "legs from different games usually keeps 80–90%; a −110 single keeps under 50%.")
+        st.caption(" · ".join(f"{o:+d}: {PCALC.bonus_value(PCALC.fair_chance(o), o, 1):.0%} kept"
+                              for o in (-110, 150, 300, 600, 1000)))
+with _t3:
+    a, b, c = st.columns(3)
+    _mult = a.number_input("Entry pays (x, perfect card)", value=5.0, step=0.5, key="pc_pk_mult")
+    _n = int(b.number_input("Picks", value=3, step=1, min_value=1, max_value=10, key="pc_pk_n"))
+    _bo3 = c.number_input("Boost on winnings (%)", value=30, step=5, key="pc_pk_boost") / 100
+    _need0, _need = PCALC.pickem_needed(_mult, _n), PCALC.pickem_needed(_mult, _n, _bo3)
+    if _need:
+        st.markdown(f"Each pick needs **{_need:.1%}** to break even with the boost (**{_need0:.1%}** without). "
+                    "Compare it with the Pick'em board's chances — pooled contests like Pick6 can pay less than "
+                    "the listed multiple.")
+
 st.markdown("#### Every promotion we track")
 rows = [{"Book": p["book"], "Promotion": p["name"], "Sports": ", ".join(p.get("sports") or []),
          "When": PR.schedule_text(p), "Season": " – ".join(p["window"]) if p.get("window") else "—",

@@ -625,15 +625,17 @@ def _graded_props(day: str, legs: tuple) -> Dict[tuple, Dict]:
 
 
 @_st.cache_data(ttl=1800, show_spinner=False, max_entries=64)
-def _ledger_results(sport: str, day: str) -> Dict[str, str]:
-    """{pick text: win / loss / push} from the day's graded ledgers (the game lines it kept, and the shown props)."""
+def _ledger_results(sport: str, day: str) -> Dict[str, Dict]:
+    """{pick text: {"result": win / loss / push / None, "clv_mark", "clv_pct"}} from the day's ledgers (the game lines
+    it kept, and the shown props). Nov 30 (owner, capper item 1): the close too -- did the pick beat the closing price."""
     import pick_ledger as PL
     out = {}
     for kind, sp in (("games", sport), ("cand", sport), ("money", sport), ("strong", "ALL"), ("hot", "ALL")):
         try:
             for r in PL.rows(kind, sp, day):
-                if r.get("result") in ("win", "loss", "push") and r.get("pick") and (sp != "ALL" or r.get("sport") == sport):
-                    out.setdefault(str(r["pick"]), r["result"])
+                if r.get("pick") and (sp != "ALL" or r.get("sport") == sport):
+                    out.setdefault(str(r["pick"]), {"result": r.get("result"), "clv_mark": r.get("clv_mark"),
+                                                    "clv_pct": r.get("clv_pct")})
         except Exception:                                       # noqa: BLE001
             continue
     return out
@@ -663,14 +665,29 @@ def past_results(sport: str, day: str, cards: Sequence[Dict], rows: Sequence[Dic
     out = []
     for c, k in zip(cards, keyed):
         hit = g.get(k) if k else None
+        entry = led.get(str(c.get("pick") or ""))
+        if isinstance(entry, str):
+            entry = {"result": entry}
+        entry = entry or {}
         if hit is not None:
             act = hit.get("actual")
             stat = f" ({act:g})" if isinstance(act, (int, float)) else ""
-            out.append(("✅ Won" if hit["hit"] else "❌ Lost") + stat)
-            continue
-        res = led.get(str(c.get("pick") or ""))
-        out.append({"win": "✅ Won", "loss": "❌ Lost", "push": "➖ Push"}.get(res))
+            mark = ("✅ Won" if hit["hit"] else "❌ Lost") + stat
+        else:
+            mark = {"win": "✅ Won", "loss": "❌ Lost", "push": "➖ Push"}.get(entry.get("result"))
+        out.append(mark + clv_text(entry.get("clv_mark"), entry.get("clv_pct")) if mark else None)
     return out
+
+
+def clv_text(mark: Optional[str], pct=None) -> str:
+    """" · beat the close (+3.1%)" -- did the pick's price or line beat where the market closed; "" when unknown."""
+    if mark == "beat":
+        return " · beat the close" + (f" ({float(pct):+.1f}%)" if pct is not None else "")
+    if mark == "lost":
+        return " · lost to the close" + (f" ({float(pct):+.1f}%)" if pct is not None else "")
+    if mark == "same":
+        return " · matched the close"
+    return ""
 
 
 def pick_card_html(c: Dict) -> str:

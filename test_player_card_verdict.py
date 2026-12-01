@@ -27,3 +27,16 @@ def test_agreeing_card_is_ok_and_no_side_is_none():
     v = PC.verdict(_p(_values=[12, 13, 11, 16, 10]), "NHL")
     assert v["tone"] == "ok" and "agree (4 of 5)" in v["text"]
     assert PC.verdict(_p(Side=""), "NBA") is None and PC.verdict(_p(Line=None), "NBA") is None
+
+
+def test_verdict_carries_a_stake_nov30():
+    v = PC.verdict(_p(_values=[12, 13, 11, 16, 10], _earned=0.58), "NBA")
+    assert v["tone"] == "ok" and "Stake:" in v["text"] and "quarter Kelly" in v["text"]
+    assert "Stake" not in PC.verdict(_p(_values=[12, 13, 11, 16, 10], _earned=0.58, Pickem=True), "NBA")["text"]
+
+
+def test_verdict_carries_timing_nov30(monkeypatch):
+    import bet_timing as BT
+    monkeypatch.setattr(BT, "load", lambda get=None: {("NBA", "Points"): (30, 10)})
+    v = PC.verdict(_p(_values=[12, 13, 11, 16, 10], _earned=0.58, Market="Points"), "NBA")
+    assert "Bet early" in v["text"]
