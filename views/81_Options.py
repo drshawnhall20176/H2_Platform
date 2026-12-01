@@ -208,6 +208,30 @@ for sec, title in OP.SECTIONS.items():
         for o in grp:
             _card_box(o, opts.index(o))
 
+# Dec 1 (owner: "strictly for the Discord ... pull the marketing thread to drive engagement"): King of the Court days
+if any("King of the Court" in str(p.get("name") or "") for p in promos_today):
+    import kotc as KOTC
+    with st.expander("📣 For the Discord — 👑 King of the Court tonight", expanded=True):
+        snap = {}
+        try:
+            import model_store as _MS
+            snap = _MS.get_setting(KOTC.SNAP_KEY.format(day=day), None) or {}
+        except Exception:                                       # noqa: BLE001
+            pass
+        txt = KOTC.post_text(_now.strftime("%a %b %-d"), snap, KOTC.last_graded(day)) if snap.get("rows") else ""
+        if txt:
+            st.caption("Ready to post: copy it into the channel. Every Tuesday's board is graded the next morning, so "
+                       "the next post carries a receipt.")
+            st.code(txt, language=None)
+            st.caption(f"Board as of {datetime.fromtimestamp(float(snap.get('ts') or 0), ET):%-I:%M %p} — it refreshes "
+                       "whenever the table is opened (at most every 30 minutes).")
+        else:
+            st.caption("Tonight's board hasn't been computed yet — open the table once and the post appears here.")
+        if st.button("Open King of the Court →", key="op_kotc"):
+            st.session_state["sport"] = "NBA"
+            st.session_state["_goto_page"] = "hot_hand_engine"
+            st.rerun()
+
 with st.expander("👥 Cappers & members"):
     st.markdown("**Capper picks from Discord** — paste the messages; I'll match each line to tonight's board.")
     names = []
