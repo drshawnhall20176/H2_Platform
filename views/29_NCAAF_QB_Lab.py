@@ -22,6 +22,8 @@ below for the same note, kept visible rather than buried in a comment only a dev
 """
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -194,7 +196,7 @@ if matchup_proj:
                 "Proj Pass Yds", "Agrees", "Recent Avg", "Opp Pass Yds Allowed (season)",
                 "Matchup Factor", "Recent Rush Yds",
                 "Opp Rush Yds Allowed (season)", "Rush Matchup Factor", "Proj Rush Yds"]
-    st.dataframe(
+    _CL.auto_table(sport=_active.key, data=
         pdf[proj_cols].rename(columns={"Recent Avg": "Recent Pass Yds", "Proj Pass Yds": "Form × matchup pass yds",
                                        "Proj Rush Yds": "Form × matchup rush yds"})
         .style.format({"Line": "{:g}", "Model proj": "{:.1f}", "Chance": "{:.0%}",
@@ -241,7 +243,7 @@ if efficiency:
                        "Recent Rushing TD Rate": "{:.2f}", "Season Rushing TD Rate": "{:.2f}"}, na_rep="—")
         .theme_gradient(cmap="RdYlGn", subset=["TD-INT Delta (recent vs season)"])
     )
-    st.dataframe(styled, width="stretch", hide_index=True, height=420)
+    _CL.auto_table(sport=_active.key, data=styled, width="stretch", hide_index=True, height=420)
 else:
     st.write("No QBs with enough data for a regression comparison yet.")
 

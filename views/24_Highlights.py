@@ -12,6 +12,8 @@ import datetime as _dt
 import pandas as pd
 import streamlit as st
 
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
+
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import components as C
 import sports
@@ -336,7 +338,7 @@ else:
             else:
                 df = _matches_dataframe(r["matches"])
                 shown = df if n <= MAX_ROWS_SHOWN else df.head(MAX_ROWS_SHOWN)
-                st.dataframe(
+                _CL.auto_table(sport=_active.key, data=
                     shown.style
                         .format({"Model %": "{:.0%}"})
                         .map(lambda g: f"color:{GRADE_COLOR.get(g, '#6b7280')};font-weight:700;",
@@ -346,7 +348,7 @@ else:
                     height=min(38 * (len(shown) + 1) + 3, 460))
                 if n > MAX_ROWS_SHOWN:
                     with st.expander(f"Show all {n} matches"):
-                        st.dataframe(
+                        _CL.auto_table(sport=_active.key, data=
                             df.style
                                 .format({"Model %": "{:.0%}"})
                                 .map(lambda g: f"color:{GRADE_COLOR.get(g, '#6b7280')};font-weight:700;",
@@ -373,7 +375,7 @@ else:
                         "for every row.")
                 if player_pick:
                     pdf = _player_markets_dataframe(by_player[player_pick])
-                    st.dataframe(
+                    _CL.auto_table(sport=_active.key, data=
                         pdf.style
                             .format({"Model %": "{:.0%}"})
                             .map(lambda g: f"color:{GRADE_COLOR.get(g, '#6b7280')};font-weight:700;",

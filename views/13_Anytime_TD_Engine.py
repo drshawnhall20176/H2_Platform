@@ -18,6 +18,8 @@ shape is confirmed the same rigorous way the Core markets' was.
 """
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -137,7 +139,7 @@ ldf = pd.DataFrame(top)[["Time", "Player", "Position", "Team", "Opp", "Model TD 
                          "ModelProb", "Agrees", "Fair", "TDGames", "GamesPlayed"]]
 ldf = ldf.rename(columns={"ModelProb": "Recent scoring rate", "Fair": "Fair odds (rate)", "TDGames": "TD Games",
                           "GamesPlayed": "Games on File"})
-st.dataframe(
+_CL.auto_table(sport=_active.key, data=
     ldf.style.format({"Model TD %": "{:.0%}", "Book TD %": "{:.0%}", "Recent scoring rate": "{:.0%}"}, na_rep="—")
     .theme_gradient(cmap="RdYlGn", subset=["Model TD %"]),
     hide_index=True, width="stretch",
@@ -165,7 +167,7 @@ for tab, pos in zip(tabs, positions_present):
             continue
         pdf = pd.DataFrame(pos_rows)[["Time", "Player", "Team", "Opp", "Model TD %", "Model call", "Use", "ModelProb", "Why"]]
         pdf = pdf.rename(columns={"ModelProb": "Recent scoring rate"})
-        st.dataframe(
+        _CL.auto_table(sport=_active.key, data=
             pdf.style.format({"Model TD %": "{:.0%}", "Recent scoring rate": "{:.0%}"}, na_rep="—")
             .theme_gradient(cmap="RdYlGn", subset=["Model TD %"]),
             hide_index=True, width="stretch",

@@ -9,6 +9,8 @@ import pandas as pd
 import pytz
 import streamlit as st
 
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
+
 import components as C
 import live_games as LG
 import live_model as LM
@@ -94,7 +96,7 @@ def _tennis_odds(api_key):
 def _bets_table(bets):
     df = pd.DataFrame([{"Signal": b["signal"], "Bet": b["bet"], "Price": b["price"], "Model chance": b["chance"],
                         "Edge per $1": b["edge"]} for b in bets])
-    st.dataframe(df, hide_index=True, width="stretch", column_config={
+    _CL.auto_table(sport=None, data=df, hide_index=True, width="stretch", column_config={
         "Price": st.column_config.NumberColumn(format="%+d"),
         "Model chance": st.column_config.NumberColumn(format="percent"),
         "Edge per $1": st.column_config.NumberColumn(format="%+.2f")})
@@ -137,7 +139,7 @@ def _box_panel(g):
         return
     for t in tables:
         st.markdown(f"**{t['team']}**" + (f" · {t['group']}" if t["group"] else ""))
-        st.dataframe(pd.DataFrame(t["rows"]), hide_index=True, width="stretch")
+        _CL.auto_table(sport=None, data=pd.DataFrame(t["rows"]), hide_index=True, width="stretch")
 
 
 @st.cache_data(ttl=45, show_spinner=False)
@@ -178,7 +180,7 @@ def _props_panel(rows, checked, note):
         return
     rows = sorted(rows, key=lambda r: (-(r["p_over_pre"] or 0) if (r["p_over_pre"] or 0) >= 0.5
                                        else -(1 - (r["p_over_pre"] or 0))))
-    st.dataframe(pd.DataFrame([{
+    _CL.auto_table(sport=None, data=pd.DataFrame([{
         "Player": r["player"], "Market": r["market"], "Now": r["now"], "Projected final": round(r["projected"], 1),
         "Pre-game line": r["pre_line"],
         "Over chance": r["p_over_pre"], "Lean": "—" if r["p_over_pre"] is None else
@@ -194,7 +196,7 @@ def _props_panel(rows, checked, note):
         st.caption("The books aren't showing live prop lines for this game's players right now.")
         return
     st.markdown("**The books' live prop lines, checked against the read**")
-    st.dataframe(pd.DataFrame([{"Signal": b["signal"], "Bet": b["bet"], "Now": b["now"],
+    _CL.auto_table(sport=None, data=pd.DataFrame([{"Signal": b["signal"], "Bet": b["bet"], "Now": b["now"],
                                 "Projected final": round(b["projected"], 1), "Price": b["price"],
                                 "Model chance": b["chance"], "Edge per $1": b["edge"]} for b in checked]),
                  hide_index=True, width="stretch", column_config={
@@ -226,7 +228,7 @@ def _edges_panel(items):
         found = found[:30]                                      # Nov 27: the 30 biggest; the rest are in each game
         if _more > 0:
             st.caption(f"The 30 biggest shown — {_more} more inside the games below.")
-        st.dataframe(pd.DataFrame([{
+        _CL.auto_table(sport=None, data=pd.DataFrame([{
             "Game": f"{g['away']} {g['away_score']:.0f} @ {g['home']} {g['home_score']:.0f}", "Clock": LG.clock_text(g),
             "Bet": b["bet"], "Type": b.get("market") or "", "Price": b["price"], "Model chance": b["chance"],
             "Edge per $1": b["edge"], "Check": "⚠ Price may be stale — check it" if b["edge"] >= LS.STALE_EDGE else ""}
@@ -282,12 +284,12 @@ def _record_panel():
             return
         by = rec["by"]
         if by:
-            st.dataframe(pd.DataFrame([{"Type": k, "Graded": d["n"], "Won": d["w"], "Lost": d["l"], "Push": d["p"],
+            _CL.auto_table(sport=None, data=pd.DataFrame([{"Type": k, "Graded": d["n"], "Won": d["w"], "Lost": d["l"], "Push": d["p"],
                                         "Units": round(d["units"], 2), "Per bet": d["roi"]}
                                        for k, d in sorted(by.items())]), hide_index=True, width="stretch",
                          column_config={"Per bet": st.column_config.NumberColumn(format="percent")})
         recent = list(reversed(rows))[:40]
-        st.dataframe(pd.DataFrame([{"Day": r.get("day"), "League": r.get("league"), "Game": r.get("game"),
+        _CL.auto_table(sport=None, data=pd.DataFrame([{"Day": r.get("day"), "League": r.get("league"), "Game": r.get("game"),
                                     "Seen at": f"{r.get('clock')} ({r.get('score')})", "Bet": r.get("bet"),
                                     "Price": r.get("price"), "Edge per $1": r.get("edge"),
                                     "Result": {"win": "✅ Won", "loss": "❌ Lost", "push": "➖ Push",
@@ -336,7 +338,7 @@ def tennis_board():
                 st.caption("No live line from the books for this match right now.")
     if later:
         with st.expander(f"Later today ({len(later)})", expanded=not live):
-            st.dataframe(pd.DataFrame([{"Start": m["detail"] or m["kickoff"], "Match": f"{m['p1']} vs {m['p2']}",
+            _CL.auto_table(sport=None, data=pd.DataFrame([{"Start": m["detail"] or m["kickoff"], "Match": f"{m['p1']} vs {m['p2']}",
                                         "Event": m["tournament"]} for m in C.by_kickoff(later)]),
                          hide_index=True, width="stretch")
     if done:
@@ -346,7 +348,7 @@ def tennis_board():
         with st.expander(f"Final ({len(done)})" + (f" · model {rec}" if rec else ""), expanded=bool(rec) and not live):
             C.hit_miss_breakdown(res, "result", "chance", key="lg_tennis_hm", title="Pre-match picks that hit and missed")
             res, done = C.show_filter(res, "result", key="lg_tennis_show", apply_to=done)
-            st.dataframe(pd.DataFrame([{"Started": _when(m), "Match": f"{m['p1']} vs {m['p2']}",
+            _CL.auto_table(sport=None, data=pd.DataFrame([{"Started": _when(m), "Match": f"{m['p1']} vs {m['p2']}",
                                         "Score": LG.set_text(m),
                                         "Winner": f"— ({m['void']})" if m.get("void") else
                                         (m["p1"] if m.get("winner") == 1 else m["p2"]) + (" (opp. retired)" if m.get("retired") else ""),
@@ -525,7 +527,7 @@ def board():
                     _box_panel(g)
     if later:
         with st.expander(f"Next up ({len(later)} still to start)", expanded=not live):
-            st.dataframe(pd.DataFrame(LL.next_up(
+            _CL.auto_table(sport=None, data=pd.DataFrame(LL.next_up(
                 C.by_kickoff(later), _pre, _start_home, lambda g: C._kick_dt(g.get("kickoff")), datetime.now(_ET))),
                 hide_index=True, width="stretch")
             st.caption("Pre-game favourite and projected score (away–home) come from "
@@ -541,7 +543,7 @@ def board():
         with st.expander(f"Final ({len(done)})" + (f" · model {rec}" if rec else ""), expanded=bool(rec) and not live):
             C.hit_miss_breakdown(res, "result", "chance", key=f"lg_{league}_hm", title="Pre-game picks that hit and missed")
             res, done = C.show_filter(res, "result", key=f"lg_{league}_show", apply_to=done)
-            st.dataframe(pd.DataFrame([{"Started": _when(g), "Game": f"{g['away']} @ {g['home']}",
+            _CL.auto_table(sport=None, data=pd.DataFrame([{"Started": _when(g), "Game": f"{g['away']} @ {g['home']}",
                                         "Final": f"{g['away_score']:.0f}–{g['home_score']:.0f}",
                                         "Pre-game pick": r["pick"], "Chance": r["chance"], "Result": r["result"]}
                                        for g, r in zip(done, res)]),
@@ -631,7 +633,7 @@ def soccer_board():
                              "Market favorite": SPK.market(rec) if rec else "—",
                              "Best US H / D / A": "—" if not rec or rec.get("best_home") is None else
                              f"{rec['best_home']:+d} / {rec['best_draw']:+d} / {rec['best_away']:+d}"})
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            _CL.auto_table(sport=None, data=pd.DataFrame(rows), hide_index=True, width="stretch")
             st.caption("Projected winner = the goals model's most likely result (and rounded score); Market favorite = "
                        "Pinnacle's no-vig chance. The model lost to the market in testing — tracking only.")
     if done:
@@ -650,7 +652,7 @@ def soccer_board():
                              "League": SD.LEAGUES[x["league"]]["title"],
                              "Projected winner": SPK.projected(rec) if rec else "—",
                              "Model": "—" if pick is None else ("✅ right" if pick == res else "❌ wrong")})
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            _CL.auto_table(sport=None, data=pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
 if league == "TENNIS":

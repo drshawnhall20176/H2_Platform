@@ -17,6 +17,8 @@ table) — adapted, not reinvented, for what NFL's real data actually looks like
 import os
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -229,7 +231,7 @@ if team_injuries or opp_injuries:
             idf = pd.DataFrame(injuries)[["player", "position", "status", "return_date", "comment"]]
             idf = idf.rename(columns={"player": "Player", "position": "Pos", "status": "Status",
                                       "return_date": "Est. Return", "comment": "Comment"})
-            st.dataframe(idf, hide_index=True, width="stretch")
+            _CL.auto_table(sport=_active.key, data=idf, hide_index=True, width="stretch")
         st.caption("Sourced from nflverse's real weekly injury reports — informational only, not "
                   "folded into any signal on this page. \"Questionable\" isn't a hard out; "
                   "\"Est. Return\" is always blank — NFL's real injury data doesn't include an "
@@ -379,7 +381,7 @@ if profile:
     pdf = pdf[["Market", "Model call", "Model proj", "Recent Avg", "Agrees", "Season Avg", "H2H Avg",
                "H2H Games", "Notes"]]
     st.markdown(f"**{row['Player']} — recent form, season form, and this matchup**")
-    st.dataframe(
+    _CL.auto_table(sport=_active.key, data=
         pdf.style.format({"Model proj": "{:.1f}", "Recent Avg": "{:.1f}", "Season Avg": "{:.1f}", "H2H Avg": "{:.1f}"}, na_rep="—"),
         hide_index=True, width="stretch",
     )
@@ -399,7 +401,7 @@ if profile:
                                  "Trend Tag"]]
     odf = odf.rename(columns={"Opp Recent Allowed": "Opp Team Total (recent)",
                               "Opp Season Allowed": "Opp Team Total (season)"})
-    st.dataframe(
+    _CL.auto_table(sport=_active.key, data=
         odf.style.format({"Opp Team Total (recent)": "{:.1f}", "Opp Team Total (season)": "{:.1f}",
                           "Defense Trend": "{:.2f}×"}, na_rep="—")
         .theme_gradient(cmap="RdYlGn", subset=["Defense Trend"]),
@@ -445,7 +447,7 @@ with gc1:
                                 "Pass Yds": g.get("passing_yards", 0), "Rush Yds": g.get("rushing_yards", 0),
                                 "Rec": g.get("receptions", 0), "Rec Yds": g.get("receiving_yards", 0)}
                                for g in log])
-        st.dataframe(rec_df, hide_index=True, width="stretch", height=250)
+        _CL.auto_table(sport=_active.key, data=rec_df, hide_index=True, width="stretch", height=250)
     else:
         st.caption("No recent games on file.")
 
@@ -456,7 +458,7 @@ with gc2:
                                 "Pass Yds": g.get("passing_yards", 0), "Rush Yds": g.get("rushing_yards", 0),
                                 "Rec": g.get("receptions", 0), "Rec Yds": g.get("receiving_yards", 0)}
                                for g in h2h_log])
-        st.dataframe(h2h_df, hide_index=True, width="stretch", height=250)
+        _CL.auto_table(sport=_active.key, data=h2h_df, hide_index=True, width="stretch", height=250)
     else:
         st.caption("No meetings yet this season.")
 
