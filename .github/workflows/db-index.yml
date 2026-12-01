@@ -17,29 +17,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Owner decision -- pause NCAAMB Spread
+      - name: Game calibration fit (first run)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
-          PYTHONPATH=. python - <<'PY'
-          import datetime, model_store as MS, shutoff as SO, options as OP, experiments as EX
-          day = '2026-12-01'
-          k = 'NCAAMB|Spread'
-          why = ('Paused by the owner, Dec 1: 740+ graded games show no spread edge against the market with or '
-                 'without the margin correction (model side 51.7% at 3+ points, 49.1% at 6+; break-even 52.4%). '
-                 'Close-gap picks are separate and unaffected.')
-          p = dict(MS.get_setting(SO.OWNER_KEY, None) or {})
-          p[k] = {'since': day, 'why': why}
-          ok1 = MS.save_setting(SO.OWNER_KEY, p)
-          h = dict(MS.get_setting(OP.HALF_KEY, None) or {}); h.pop(k, None)
-          ok2 = MS.save_setting(OP.HALF_KEY, h)
-          a = dict(MS.get_setting(OP.KEY.format(day=day), None) or {})
-          a['judgment|' + k] = {'choice': 'pause', 'label': 'Pause it now (changed from half stakes)',
-                                'at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}
-          ok3 = MS.save_setting(OP.KEY.format(day=day), a)
-          ok4 = EX.add_note(day, why, 'NCAAMB', 'Spread')
-          print('paused', ok1, 'half cleared', ok2, 'answer', ok3, 'logged', ok4, 'owner pauses now', len(p))
-          print('is_off check', SO.is_off('NCAAMB', 'Spread', 'money', day=day, status={}))
-          PY
+          python game_calibration.py fit
 
