@@ -206,6 +206,15 @@ def _open_row(it):
 
 
 
+def _stake(r):
+    """Nov 30 (capper item 2): quarter Kelly on the fair chance, at most 1 unit; halved when the model disagrees."""
+    import staking as SK
+    u = SK.units(r.get("fair"), r.get("price"), cap=1.0)
+    if u and EV.model_disagrees(_model(r), r.get("fair")):
+        u = round(u / 2 / SK.STEP) * SK.STEP
+    return u
+
+
 @st.fragment(run_every=60)
 def _board():
     """Nov 30 (owner: started games stayed on the board until a reload): the table checks the clock every minute and
@@ -218,7 +227,7 @@ def _board():
         **({"Coach": _coach(r)} if _cg else {}), "Time": _kick(r), "Game": r["game"],
         "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
         "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
-        "Books": r["n_books"], "Model": _model(r),
+        "Books": r["n_books"], "Model": _model(r), "Stake (u)": _stake(r),
         "Check": _check(r)} for r in live])
     items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in live]
     CL.table(df, "pe_tbl", items, _open_row, hide_index=True, width="stretch",
@@ -228,6 +237,9 @@ def _board():
                  "Fair price": st.column_config.NumberColumn(format="%+d"),
                  "Fair chance": st.column_config.NumberColumn(format="percent"),
                  "Edge per $1": st.column_config.NumberColumn(format="percent"),
+                 "Stake (u)": st.column_config.NumberColumn(format="%.2f", help="Quarter Kelly on the fair chance, "
+                                                            "1 unit = 1% of your bankroll, at most 1 unit; halved when "
+                                                            "the model disagrees"),
                  "Model": st.column_config.NumberColumn(format="percent", help="The model's own chance of this bet at "
                                                         "this row's line (the same chance My Coach grades). Blank: no "
                                                         "model read on this player's market.")})

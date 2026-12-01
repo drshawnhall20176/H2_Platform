@@ -137,11 +137,23 @@ def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
                + (f" ({st_['reads']:,} {sport} reads)" if st_ else "")
                + "; the books' price and the earned chance have been the better guides. See below for why the "
                  "projection differs from his form.")
-        return {"tone": "caution", "text": txt}
+        return {"tone": "caution", "text": txt + _stake_line(earned_, p)}
     txt = f"**{side}.** " + ("; ".join(why).capitalize() + "" if why else "The model's side")
     if k is not None:
         txt += f", and his recent games agree ({k} of {len(vals)})" if k >= 3 else ""
-    return {"tone": "ok", "text": txt + "."}
+    return {"tone": "ok", "text": txt + "." + _stake_line(earned_, p)}
+
+
+def _stake_line(earned_, p: Dict) -> str:
+    """Nov 30 (capper item 2): how much, at this price -- quarter Kelly on the earned chance (sportsbook prices only)."""
+    if earned_ is None or p.get("Pickem") or p.get("RealPrice") is None:
+        return ""
+    try:
+        import staking as SK
+        t = SK.text(earned_, p.get("RealPrice"))
+    except Exception:                                           # noqa: BLE001
+        return ""
+    return f" **{t}.**" if t else ""
 
 
 def form_gap(p: Dict, blowout: Optional[str] = None, n: int = 7) -> Optional[str]:

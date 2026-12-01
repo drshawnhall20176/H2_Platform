@@ -273,8 +273,11 @@ def _lanes_panel():
                     f"{_LA.record_text(core_rec)}")
         if core:
             for r in core:
+                import staking as _SKt
+                _u = _SKt.units(r.get('earned') or r.get('chance'), r['price'])
                 st.markdown(f"- **{r.get('pick')}** {float(r['price']):+.0f} · earned "
-                            f"{float(r.get('earned') or r.get('chance')):.0%} vs {_LA.needed(r['price']):.0%} needed")
+                            f"{float(r.get('earned') or r.get('chance')):.0%} vs {_LA.needed(r['price']):.0%} needed"
+                            + (f" · **{_u:g} u**" if _u else ""))
         else:
             st.caption("No core play right now — nothing at a short price clears its break-even by 3 points.")
         st.caption("Short-priced player picks (−101 to −200) whose earned chance clears the price by 3+ points, and "
@@ -284,8 +287,11 @@ def _lanes_panel():
                     f"{_LA.record_text(value_rec)}")
         if vals:
             for r in vals:
+                import staking as _SKv
+                _u = _SKv.units(r.get('fair'), r['price'])
                 st.markdown(f"- **{r.get('player')} {r.get('side')} {r.get('line')} {r.get('market')}** "
-                            f"{float(r['price']):+.0f} at {r.get('book')} · {float(r['ev']):+.0%} edge (first seen)")
+                            f"{float(r['price']):+.0f} at {r.get('book')} · {float(r['ev']):+.0%} edge (first seen)"
+                            + (f" · **{min(_u, 1.0):g} u**" if _u else ""))
         else:
             st.caption("No price edge on today's board yet.")
         st.caption("A licensed book paying more than the market's fair price. Prices move — check it on Best prices.")
