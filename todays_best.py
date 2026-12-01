@@ -163,6 +163,11 @@ def save_props(sport: str, date_str: str, plays, meta=None) -> None:
                         {"at": datetime.now(timezone.utc).isoformat(), "rows": reads})
     except Exception:                                           # noqa: BLE001
         pass
+    try:                                                        # Dec 1 (owner): H2's own number, first sighting
+        import h2_line as _H2L
+        _H2L.record_sheet(sport, date_str, reads)
+    except Exception:                                           # noqa: BLE001
+        pass
     # Nov 21 (owner: "your 14-1 record is overstated"): the picks as SHOWN -- every 💰 prop the board shows and the
     # Command Center's strongest-15 -- kept the first time they appear (pick_ledger.py)
     try:

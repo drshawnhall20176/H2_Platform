@@ -174,6 +174,25 @@ def refit(today: Optional[str] = None, save=None, grade=None, games=None, now: O
     return rec
 
 
+OWNER_KEY = "shutoff:owner"      # Dec 1 (owner: Morning orders): "sport|market" -> {"since", "why"}, by his decision
+
+
+def owner_paused(get=None) -> Dict[str, Dict]:
+    """The markets the owner paused from Morning orders (cached 10 minutes; orders.decide clears it)."""
+    hit = _CACHE.get("owner")
+    if hit and time.time() - hit[0] < 600 and get is None:
+        return hit[1]
+    try:
+        if get is None:
+            import model_store as MS
+            get = MS.get_setting
+        v = dict(get(OWNER_KEY, None) or {})
+    except Exception:                                           # noqa: BLE001
+        v = {}
+    _CACHE["owner"] = (time.time(), v)
+    return v
+
+
 def _load(get=None) -> Dict:
     injected = get is not None
     hit = _CACHE.get("v")
@@ -198,6 +217,11 @@ def is_off(sport: str, market: Optional[str], kind: str, day: Optional[str] = No
     m = MANUAL.get(f"{sport}|*|{kind}") if manual else None
     if m and (day or __import__("props_engine")._et_today()) >= m["since"]:
         return True
+    if manual:                                                  # Dec 1: the owner's own pauses (Morning orders)
+        o = owner_paused()
+        m = o.get(f"{sport}|{market}") or o.get(f"{sport}|*")
+        if m and (day or __import__("props_engine")._et_today()) >= m["since"]:
+            return True
     st_ = status if status is not None else _load()
     k = f"{sport}|{market}|{kind}"
     since = (st_.get("since") or {}).get(k)
@@ -218,6 +242,9 @@ def table(status: Optional[Dict] = None) -> List[Dict]:
     rows = [{"State": "⏸ Paused (decision)", "Picks": name.get(k.split("|")[2], k.split("|")[2]),
              "Sport": k.split("|")[0], "Market": "All", "Graded": "—", "Return per $1": m["why"], "Beat the close": "—",
              "Since": m["since"]} for k, m in MANUAL.items()]
+    rows += [{"State": "⏸ Paused (your order)", "Picks": "All", "Sport": k.split("|")[0], "Market": k.split("|")[1],
+              "Graded": "—", "Return per $1": m.get("why") or "", "Beat the close": "—", "Since": m["since"]}
+             for k, m in owner_paused().items()]
     for k, v in sorted((st_.get("groups") or {}).items(), key=lambda kv: (kv[1]["state"] != "off", kv[0])):
         if v["state"] == "ok":
             continue

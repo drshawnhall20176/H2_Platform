@@ -22,8 +22,12 @@ PAGES = {
     "56": "🔍 GRADING & PROOF", "65": "🔍 GRADING & PROOF",
     "20": "📣 OPS & CONTENT", "21": "📣 OPS & CONTENT", "22": "📣 OPS & CONTENT",
     "49": "💼 INVESTOR RELATIONS",
+    # Dec 1 (owner: "direct the orchestra rather than be strictly a member"): the conductor's desk
+    "70": "🎼 CONDUCTOR", "71": "🎼 CONDUCTOR", "72": "🎼 CONDUCTOR", "73": "🎼 CONDUCTOR", "74": "🎼 CONDUCTOR",
+    "75": "🎼 CONDUCTOR", "76": "💼 INVESTOR RELATIONS", "77": "💼 INVESTOR RELATIONS", "78": "💼 INVESTOR RELATIONS",
 }
-SECTION_ORDER = ("🔐 OWNER OFFICE", "📒 MONEY", "🔍 GRADING & PROOF", "📣 OPS & CONTENT", "💼 INVESTOR RELATIONS")
+SECTION_ORDER = ("🔐 OWNER OFFICE", "🎼 CONDUCTOR", "📒 MONEY", "🔍 GRADING & PROOF", "📣 OPS & CONTENT",
+                 "💼 INVESTOR RELATIONS")
 SECRET = "OWNER_OFFICE_PASSWORD"
 UNLOCKED, MODE = "office_unlocked", "office_mode"
 
