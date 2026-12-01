@@ -23,18 +23,20 @@ jobs:
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
-          import todays_best as TB, model_store as MS
+          import todays_best as TB
           day = '2026-12-01'
-          for sp, who, mk in (('NHL','brent burns','Goals'),('NHL','charlie mcavoy','Goals'),('NBA','joel embiid','Blocks'),('NBA','immanuel quickley','Steals')):
+          T = (('NHL','brent burns','Goals'),('NHL','charlie mcavoy','Goals'),('NBA','joel embiid','Blocks'),
+               ('NBA','immanuel quickley','Steals'),('NBA','kelly oubre','3-Pointers'),('NBA','kelly oubre','Threes'),
+               ('NHL','liam ohgren','Shots'),('NHL','liam ohgren','Shots on Goal'))
+          keys_shown = False
+          for sp, who, mk in T:
               for r in TB.load_reads(sp, day):
-                  if who in str(r.get('player') or '').lower() and r.get('market') == mk:
-                      print(sp, who, mk, 'raw', r.get('raw_chance'), 'earned', round(float(r.get('earned') or 0),3), 'market', r.get('p_market'), 'use', r.get('use'))
-                      print('   values', (r.get('values') or [])[:10])
-          snaps = MS.load_snapshots('NHL', [day]) if hasattr(MS, 'load_snapshots') else []
-          n = 0
-          for s in snaps or []:
-              if 'burns' in str(s.get('player') or s.get('name') or '').lower():
-                  print('SNAP', {k: v for k, v in s.items() if k not in ('values',)}); n += 1
-                  if n > 2: break
+                  if who in str(r.get('player') or '').lower() and (mk.lower() in str(r.get('market') or '').lower()):
+                      if not keys_shown:
+                          print('KEYS', sorted(r.keys())); keys_shown = True
+                      print(sp, r.get('player'), r.get('market'), 'line', r.get('line'), 'side', r.get('side'),
+                            'raw', r.get('raw_chance'), 'earned', None if r.get('earned') is None else round(float(r['earned']),3),
+                            'market', r.get('p_market'), 'use', r.get('use'),
+                            'px', {k: r.get(k) for k in ('price','over_price','under_price','best_over','best_under','book') if r.get(k) is not None})
           PY
 
