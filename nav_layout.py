@@ -37,7 +37,7 @@ LAYOUT: Dict[str, tuple] = {
     RESEARCH: (("Game Lab", "Games"), ("Players", "Players"), ("Soft Spots", "Soft spots"), ("Alt Lines", "Alt-line hit rates"), ("Trends Finder", "Trends finder"),
                ("League Schedules", "Schedule"),
                ("Analyst Desk", "Daily write-up"), ("Game Watch", "Game watch"), ("Bullpen Watch", "Bullpens")),
-    RECORD: (("Model Record", "Track record"), ("Analyst Record", "Analyst record")),
+    RECORD: (("Model Record", "Track record"), ("Market Guide", "Play / watch / pass"), ("Analyst Record", "Analyst record")),
     BETA: (("Tennis Lab", "Tennis"), ("International Hoops", "International hoops"), ("Soccer Lab", "Soccer")),
 }
 COMMERCIAL_ONLY = ("Today", "Players")          # customer pages: not in the owner or public Discord sidebars
