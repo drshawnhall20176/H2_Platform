@@ -63,6 +63,16 @@ with st.container(horizontal=True, vertical_alignment="center"):     # Nov 25: o
     st.button("▶", key="today_next", on_click=_shift, args=(1,), disabled=_sel >= _hi, help="Next day")
     st.button("Today", key="today_back", on_click=_to_today, disabled=_sel == _today)
 
+if _sel == _today:                                              # Dec 1 (owner): today's book promos, as on the classic Today
+    try:
+        import promos as _PROMO
+        for _p in _PROMO.on_today(_today, [s.key for s in sports.enabled_sports() if sports.in_season(s.key)],
+                                  banners_only=True):
+            _b1, _b2 = st.columns([5, 1])
+            _b1.info(f"**{_p['name']}** is on today at {_p['book']} ({', '.join(_p.get('sports') or [])}).", icon="🎁")
+            _b2.page_link("views/59_Promotions.py", label="See it →")
+    except Exception:                                           # noqa: BLE001 -- a banner never breaks the page
+        pass
 try:                                                            # Nov 26 (owner: "where do I find the morning report?"); before the slow board load
     import brief_panel as _BPT
     with _PF.timed("Morning brief"):

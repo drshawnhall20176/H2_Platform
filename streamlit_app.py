@@ -654,6 +654,11 @@ def _run():
             continue  # Players: only sports that have player views
         if title == "Model Record" and audience == "public" and not commercial:
             continue  # Nov 16: the Discord build stays exactly as it was until the owner switches it over
+        if commercial and title in NL.HIDDEN_PAGES:                 # Dec 1: reached by a button (Promotions -> KOTC)
+            sections.setdefault(NL.HIDDEN_PAGES[title], []).append(
+                st.Page(str(f), title=title, icon=icon, url_path=slug, visibility="hidden"))
+            page_of[slug] = (key, title)
+            continue
         if commercial and NL.commercial_section(title) is None:
             continue  # not part of the customer product (Command Center, Retrospective ...)
         section = NL.commercial_section(title) if commercial else SECTION_OF.get(key, "🔬 DEEP RESEARCH")   # a real, sensible default for any
