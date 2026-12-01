@@ -91,7 +91,8 @@ def load(league: str, get: Optional[Callable] = None) -> Dict:
         v = dict(get(KEY.format(league=league), None) or {})
     except Exception:                                           # noqa: BLE001
         v = {}
-    _cache[league] = (time.time(), v)
+    if get is None:                                             # injected readers (tests) never fill the cache
+        _cache[league] = (time.time(), v)
     return v
 
 
