@@ -141,9 +141,36 @@ def test_half_stakes_is_a_standing_choice_the_card_applies():
     OP.answer("2026-12-02", o, test, get=st.get_, save=st.save_)
     assert OP.half_markets(st.get_) == {}
     # the card halves that market's stake
-    row = {"sport": "NCAAMB", "pick": "X -3.5", "kind": "bet", "market": "Spread", "edge": 0.05}
+    row = {"sport": "NCAAMB", "pick": "X -3.5", "kind": "bet", "market": "Spread", "edge": 0.05, "price": -110}
     import focus_list as FL
     row["kind"] = FL.BET
     full = OC.build([row], g, {}, {}, half={})[0]
     halved = OC.build([row], g, {}, {}, half={f"NCAAMB|{OC.market_of(row)}": {"since": "2026-12-01"}})[0]
     assert halved["units"] == full["units"] / 2 and "Half stakes" in halved["why"]
+
+
+def test_no_price_pick_gets_one_answer_everywhere():
+    """Dec 1 (owner, Taylor Hendricks PRA Under 13.5): the card said 🃏 Bet, its verdict said not a bet, and the
+    Owner's card said 🟡 Small test -- a pick with no sportsbook price yet."""
+    import focus_list as FL
+    import game_previews as GP
+    import owner_card as OC
+    import player_card as PC
+    import props_money as PMS
+    play = {"_earned": 0.50, "RealPrice": None}
+    short = GP.earned_short(play)
+    assert short and short["needed"] == PMS.PICKEM_NEED                  # judged at the pick'em break-even
+    assert GP.prop_bet("NBA", GP.TESTED_ICONS[0] + " tag", play).startswith("🧪")        # not waved through as a 🃏 Bet
+    v = PC.verdict({"Side": "Under", "Line": 13.5, "_earned": 0.50, "RealPrice": None}, "NBA")
+    assert "not a bet" in v["text"] and "pick'em line needs" in v["text"]
+    row = {"sport": "NBA", "pick": "T Pts+Reb+Ast Under 13.5", "kind": FL.BET, "price": None, "market": "Pts+Reb+Ast",
+           "edge": None}
+    c = OC.call(row, {}, {}, {})
+    assert c["call"] == OC.PAPER and c["units"] == 0 and "No sportsbook price" in c["why"]
+    priced = GP.earned_short({"_earned": 0.50, "RealPrice": -110})
+    assert priced and abs(priced["needed"] - 110 / 210) < 1e-9
+
+
+def test_owners_card_opens_a_chosen_card_once():
+    src = open("views/79_Owners_Card.py").read()
+    assert "on_change=_oc_chosen" in src and 'st.session_state.pop("_oc_open_now", None)' in src

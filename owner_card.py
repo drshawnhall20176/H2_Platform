@@ -97,6 +97,10 @@ def call(r: Dict, guide: Dict[Tuple[str, str], Dict], paused: Dict[str, str],
     if r.get("kind") not in FL.REAL:
         return {"call": PAPER, "units": 0.0,
                 "why": f"Still on paper — {r.get('what') or 'a rule being tested'}. Track it, don't stake it."}
+    if r.get("price") is None:                                  # Dec 1 (owner): nothing to stake without a book price
+        return {"call": PAPER, "units": 0.0,
+                "why": "No sportsbook price posted yet (a pick'em line only) — track it; it gets a call once a book "
+                       "prices it."}
     if st_ == MG.PASS:
         return {"call": SKIP, "units": 0.0,
                 "why": f"Its market is losing ({rec}, 45 days) — the conductor wouldn't fund it."}
