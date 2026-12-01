@@ -294,11 +294,89 @@ def last_graded(before: str, days: int = 14, get=None) -> Optional[Dict]:
     return None
 
 
+FRESH_S = 3 * 3600            # the post uses a board computed in the last 3 hours
+
+
+def kotc_today(day) -> bool:
+    try:
+        import promos as PR
+        import sports
+        return any("King of the Court" in str(p.get("name") or "")
+                   for p in PR.on_today(day, [s.key for s in sports.enabled_sports() if sports.in_season(s.key)]))
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
+def warm_board(url: Optional[str] = None, wait_s: int = 300) -> bool:
+    """Opens the members' King of the Court table in a headless browser (keep_warm.py's visitor) so tonight's board is
+    computed and kept. True when the table showed its favorite."""
+    import keep_warm as KW
+    base = (url or KW.URL).rstrip("/")
+    KW.visit(base + "/")                                         # wakes the site if Streamlit put it to sleep
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        page = b.new_page()
+        got = KW.warm_page(page, base + "/hot_hand_engine?sport=NBA", ("Favorite:", "Not enough player data"),
+                           wait_s=wait_s)
+        b.close()
+    return got is not None and got != "timeout"
+
+
+def post(day: str, webhook: Optional[str], send=None, get=None, now: Optional[float] = None, out=print) -> int:
+    """Posts tonight's board to the Analyst Desk channel once (analyst_ledger.claim_post "kotc")."""
+    import time as _t
+    import analyst_ledger as AL
+    import analyst_tools as AT
+    from datetime import datetime as _dt
+    import pytz
+    if get is None:
+        import model_store as MS
+        get = MS.get_setting
+    snap = dict(get(SNAP_KEY.format(day=day), None) or {})
+    now = _t.time() if now is None else now
+    if not snap.get("rows"):
+        out("no board kept for today -- nothing to post")
+        return 1
+    if now - float(snap.get("ts") or 0) > FRESH_S:
+        out("today's board is older than 3 hours -- not posting a stale one")
+        return 1
+    label = _dt.fromisoformat(day).strftime("%a %b %-d")
+    text = post_text(label, snap, last_graded(day, get=get))
+    if not (webhook or "").strip():
+        out(text)
+        return 0
+    if AL.posted("kotc", "NBA", day) or not AL.claim_post("kotc", "NBA", day):
+        out("already posted today")
+        return 0
+    try:
+        AT.post_to_discord(webhook, text, post=send)
+    except RuntimeError as exc:
+        AL.release_post("kotc", "NBA", day)
+        out(f"post failed: {exc}")
+        return 1
+    out("King of the Court posted")
+    return 0
+
+
 def main(argv=None) -> int:
+    import os as _os
     import sys as _sys
     from datetime import date as _d, timedelta as _td
     import props_engine as PE
     argv = list(_sys.argv[1:] if argv is None else argv)
+    if (argv[0] if argv else "") == "post":                     # Dec 1: the automatic Discord post (kotc-post.yml)
+        day = PE._et_today()
+        if not kotc_today(_d.fromisoformat(day)):
+            print("no King of the Court today")
+            return 0
+        import analyst_ledger as AL
+        if AL.posted("kotc", "NBA", day):
+            print("already posted today")
+            return 0
+        print("board computed" if warm_board() else "the table didn't finish loading -- using the last kept board")
+        live = len(argv) > 1 and argv[1] == "live"
+        return post(day, _os.environ.get("DISCORD_WEBHOOK_URL") if live else None)
     if (argv[0] if argv else "") == "grade":
         day = argv[1] if len(argv) > 1 else (_d.fromisoformat(PE._et_today()) - _td(days=1)).isoformat()
         g = grade(day)

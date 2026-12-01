@@ -1,0 +1,47 @@
+# 👑 King of the Court post (Dec 1, owner: "Can this be automatically pushed to my Discord like the other reports"):
+# on King of the Court days, a headless browser opens the members' King of the Court table so tonight's board is
+# computed, then the post (top 3, a sleeper, last time's receipt) goes to the Analyst Desk channel once. Marketing
+# for the room, not a betting signal. Two tries; the second sees "already posted".
+name: kotc-post
+
+on:
+  schedule:
+    - cron: "31 18 * * *"   # ~1:31pm ET
+    - cron: "11 19 * * *"   # ~2:11pm ET
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the post instead of sending it"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kotc-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and the browser
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+      - name: King of the Court post
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PUBLIC_APP_URL: ${{ vars.PUBLIC_APP_URL }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then python -u kotc.py post; else python -u kotc.py post live; fi

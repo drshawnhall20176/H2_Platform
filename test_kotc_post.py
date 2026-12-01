@@ -45,3 +45,40 @@ def test_wired_into_page_options_and_morning_job():
     assert "KOTC.save_snapshot(date_str, _k, player_info)" in open("views/10_Hot_Hand_Engine.py").read()
     assert "KOTC.post_text(" in open("views/81_Options.py").read()
     assert "python kotc.py grade" in open(".github/workflows/daily-review.yml").read()
+
+
+def test_post_sends_once_and_refuses_stale_or_missing(monkeypatch):
+    import analyst_ledger as AL
+    import kotc as K
+    st = Store()
+    claimed = set()
+    monkeypatch.setattr(AL, "posted", lambda k, s, d, db_path=None: (k, d) in claimed)
+    monkeypatch.setattr(AL, "claim_post", lambda k, s, d, now=None, db_path=None: not ((k, d) in claimed or claimed.add((k, d))))
+    monkeypatch.setattr(AL, "release_post", lambda k, s, d, db_path=None: claimed.discard((k, d)))
+    sent, out = [], []
+    hook = "https://discord.com/api/webhooks/x"
+
+    class R:
+        status_code = 204
+        text = ""
+
+    def send(url, json=None, timeout=None):
+        sent.append(json["content"])
+        return R()
+
+    assert K.post("2026-12-01", hook, send, st.get_, now=5000.0, out=out.append) == 1        # no board
+    info = {(r["Player"], "T"): {"pid": 100 + i} for i, r in enumerate(_rows())}
+    K.save_snapshot("2026-12-01", _rows(), info, st.get_, st.save_, now=1000.0)
+    assert K.post("2026-12-01", hook, send, st.get_, now=1000.0 + K.FRESH_S + 1, out=out.append) == 1   # stale
+    assert K.post("2026-12-01", hook, send, st.get_, now=2000.0, out=out.append) == 0
+    assert len(sent) == 1 and "King of the Court" in sent[0]
+    assert K.post("2026-12-01", hook, send, st.get_, now=2100.0, out=out.append) == 0 and len(sent) == 1
+    assert "already posted today" in out[-1]
+
+
+def test_workflow_runs_on_kotc_days():
+    wf = open(".github/workflows/kotc-post.yml").read()
+    assert "python -u kotc.py post live" in wf and "DISCORD_WEBHOOK_URL" in wf and "playwright" in wf
+    import kotc as K
+    from datetime import date
+    assert K.kotc_today(date(2026, 12, 1)) and not K.kotc_today(date(2026, 12, 2))
