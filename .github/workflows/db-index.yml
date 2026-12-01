@@ -23,20 +23,35 @@ jobs:
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
-          import todays_best as TB
+          import json, todays_best as TB, model_store as MS, kotc as K, pocket_sgp as PS
           day = '2026-12-01'
-          T = (('NHL','brent burns','Goals'),('NHL','charlie mcavoy','Goals'),('NBA','joel embiid','Blocks'),
-               ('NBA','immanuel quickley','Steals'),('NBA','kelly oubre','3-Pointers'),('NBA','kelly oubre','Threes'),
-               ('NHL','liam ohgren','Shots'),('NHL','liam ohgren','Shots on Goal'))
-          keys_shown = False
-          for sp, who, mk in T:
+          def imp(a):
+              a = float(a); return 100/(a+100) if a > 0 else -a/(-a+100)
+          for sp in ('NBA','NHL'):
+              rows = []
               for r in TB.load_reads(sp, day):
-                  if who in str(r.get('player') or '').lower() and (mk.lower() in str(r.get('market') or '').lower()):
-                      if not keys_shown:
-                          print('KEYS', sorted(r.keys())); keys_shown = True
-                      print(sp, r.get('player'), r.get('market'), 'line', r.get('line'), 'side', r.get('side'),
-                            'raw', r.get('raw_chance'), 'earned', None if r.get('earned') is None else round(float(r['earned']),3),
-                            'market', r.get('p_market'), 'use', r.get('use'),
-                            'px', {k: r.get(k) for k in ('price','over_price','under_price','best_over','best_under','book') if r.get(k) is not None})
+                  if r.get('price') is None or r.get('earned') is None: continue
+                  try: e = float(r['earned']); q = imp(r['price'])
+                  except Exception: continue
+                  rows.append((e - q, r, q))
+              rows.sort(key=lambda t: -t[0])
+              print('==', sp, 'priced reads', len(rows))
+              for g, r, q in rows[:22]:
+                  print(f"{g:+.3f} {r.get('player')} | {r.get('market')} {r.get('side')} {r.get('line')} @ {r.get('price')} {r.get('book')} | raw {r.get('raw_chance')} earned {float(r['earned']):.3f} mkt {r.get('p_market')} need {q:.3f} | {r.get('use')} {r.get('game')} {r.get('time')} L10 {r.get('l10')}")
+              try:
+                  lad = PS.ladder(sp, day); b = PS.board(lad)
+                  print('-- ladder singles')
+                  for x in b['singles'][:12]:
+                      print({k: x.get(k) for k in ('player','market','side','line','price','book','chance','EV per $1','game','time')})
+                  print('-- ladder parlays')
+                  for t in b['parlays'][:5]:
+                      print({k: t.get(k) for k in ('game','price','american','fair_american','chance','ev')}, [ (l.get('player'), l.get('market'), l.get('side'), l.get('line'), l.get('price')) for l in t.get('legs', [])])
+              except Exception as ex:
+                  print('ladder err', type(ex).__name__, ex)
+          snap = MS.get_setting(K.SNAP_KEY.format(day=day), None) or {}
+          print('== KOTC ts', snap.get('ts'), 'rows', len(snap.get('rows') or []), 'field', snap.get('field'))
+          try: print('KOTC picks', json.dumps(K.picks(snap), default=str)[:1500])
+          except Exception as ex: print('kotc err', ex)
+          for r in (snap.get('rows') or [])[:10]: print('KROW', json.dumps(r, default=str)[:300])
           PY
 
