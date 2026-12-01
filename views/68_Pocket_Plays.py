@@ -35,10 +35,14 @@ for _sp in LSS.SPORTS:
         _saved[_sp] = LSS.load(_sp, _day)
     except Exception:                                           # noqa: BLE001
         _saved[_sp] = None
-_plays = PK.plays(_saved, started=_started)
+_all = PK.plays(_saved, started=_started)
+# Dec 1 (owner): the record says only the proven markets pay (Nov: ✅ +65% on 32, 🧪 -45% on 223) -- those are the
+# plays; the rest is a watch list
+_plays = [r for r in _all if r["tier"] == PK.PROVEN]
+_watch = [r for r in _all if r["tier"] != PK.PROVEN]
 _asof = sorted({str((v or {}).get("at") or "")[11:16] for v in _saved.values() if v and v.get("at")})
 if not _plays:
-    st.info("No pocket plays right now — nothing on tonight's scans is worth its price on a normal night. That's the "
+    st.info("No pocket plays right now — nothing in a proven market is worth its price on a normal night. That's the "
             "answer on most nights; the scans run again every few hours.")
 else:
     import card_links as CL
@@ -56,6 +60,19 @@ else:
                  "Pays on $5": st.column_config.NumberColumn(format="$%.0f")})
     st.caption((f"From the scans at {', '.join(_asof)} UTC. " if _asof else "")
                + "Prices are DraftKings' at the scan — check the price before you bet.")
+
+if _watch:
+    with st.expander(f"👀 Watch list — {len(_watch)} value long shot{'s' if len(_watch) != 1 else ''} in markets that "
+                     "haven't proven themselves (not plays)"):
+        st.dataframe(pd.DataFrame([{"Sport": r["sport"], "Pick": r.get("pick"), "Price": r.get("Price"),
+                                    "Chance": r.get("Honest chance"), "Value per $1": r.get("EV per $1"),
+                                    "Game": r.get("game"), "Time": r.get("time")} for r in _watch]),
+                     hide_index=True, width="stretch", column_config={
+                         "Price": st.column_config.NumberColumn(format="%+d"),
+                         "Chance": st.column_config.NumberColumn(format="percent"),
+                         "Value per $1": st.column_config.NumberColumn(format="%+.2f")})
+        st.caption("Worth their price on paper, but long shots in these markets lost 45% a play over the last 30 days "
+                   "— follow them, don't bet them, until the record says otherwise.")
 
 with st.expander("📒 Pocket plays' record (last 30 days)"):
     st.caption("The same rule replayed on every saved scan, one unit a play at the price shown, graded from the box "
