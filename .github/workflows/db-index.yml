@@ -17,15 +17,44 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Memory heartbeats
+      - name: Game calibration dry run
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
+          cp tools/game_calibration.py game_calibration.py
           PYTHONPATH=. python - <<'PY'
-          import json, datetime, model_store
-          print('now_utc', datetime.datetime.utcnow().isoformat())
-          for a in ('public', 'owner'):
-              v = model_store.get_setting('memory:' + a)
-              print(a, json.dumps(v, default=str)[:300])
+          import model_store as MS, game_calibration as GC
+          today = '2026-12-01'
+          def cover(recs, cal, min_edge):
+              w = l = 0
+              for r in recs:
+                  if r.get('final_home') is None or r.get('home_spread') is None or r.get('model_margin') is None: continue
+                  m = float(r.get('model_margin_raw', r['model_margin']))
+                  if cal: m = GC.apply('x', m, None, cal)[0]
+                  line = -float(r['home_spread']); edge = m - line
+                  if abs(edge) < min_edge: continue
+                  act = float(r['final_home']) - float(r['final_away'])
+                  if act == line: continue
+                  w += (act > line) == (edge > 0); l += (act > line) != (edge > 0)
+              return w, l
+          def tot(recs, cal, min_edge):
+              w = l = 0
+              for r in recs:
+                  if r.get('final_home') is None or r.get('line_total') is None or r.get('model_total') is None: continue
+                  t = float(r.get('model_total_raw', r['model_total'])) - (float(cal.get('total_shift') or 0) if cal else 0)
+                  e = t - float(r['line_total'])
+                  if abs(e) < min_edge: continue
+                  a = float(r['final_home']) + float(r['final_away'])
+                  if a == float(r['line_total']): continue
+                  w += (a > float(r['line_total'])) == (e > 0); l += (a > float(r['line_total'])) != (e > 0)
+              return w, l
+          for lg in ('NCAAMB', 'NBA', 'NHL', 'NFL'):
+              recs = MS.load_game_picks(lg, since='2026-10-17')
+              f = GC.fit(recs, today)
+              print(lg, 'n', f['n'], 'scale', f['scale'], 'raw', f['raw_scale'], 'shift', f['total_shift'], 'raw', f['raw_shift'])
+              for e in (3, 6):
+                  print('  spreads edge>=%d raw %s -> corrected %s' % (e, cover(recs, None, e), cover(recs, f, e)))
+              for e in (3, 6):
+                  print('  totals  edge>=%d raw %s -> corrected %s' % (e, tot(recs, None, e), tot(recs, f, e)))
           PY
