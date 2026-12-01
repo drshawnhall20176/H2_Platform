@@ -76,3 +76,24 @@ def test_sweep_pages_use_auto_table():
     import glob
     pages = [p for p in glob.glob("views/*.py") if "_CL.auto_table(" in open(p).read()]
     assert len(pages) >= 19
+
+
+def test_auto_table_keeps_little_and_stays_bounded():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import pandas as pd
+        import streamlit as st
+        import card_links as CL
+        n = st.session_state.get("n", 0)
+        st.session_state["n"] = n + 1
+        for k in range(40):                                     # 40 tables, refreshed data each run
+            CL.auto_table(pd.DataFrame([{"Player": f"P{k}-{n}", "Market": "Points", "Big": "x" * 500}]), sport="NBA")
+
+    at = AppTest.from_function(app).run()
+    at.run()
+    shown = at.session_state["_at_shown"]
+    import card_links as CL
+    assert len(shown) <= CL._SHOWN_MAX
+    one = next(iter(shown.values()))[0]
+    assert "Big" not in one and one["Market"] == "Points"

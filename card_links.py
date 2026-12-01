@@ -259,10 +259,16 @@ def auto_table(data, key: Optional[str] = None, sport: Optional[str] = None,
     if not recs or not ({"Player", "player", "Game", "game", "Fighter"} & cols):
         st.dataframe(data, **kwargs)
         return
-    if key is None:                                             # named from its contents: tables drawn in a loop differ
+    if key is None:
+        # Dec 1 (owner: "resource limits"): named from where it's drawn and what it shows -- NOT from its contents,
+        # which change on every refresh and left a stale copy of the rows behind each time
         import hashlib
-        sig = repr((sorted(map(str, cols)), len(recs), [str(r)[:200] for r in recs[:3]]))
+        import inspect
+        f = inspect.stack()[1]
+        first = str(next(iter(recs[0].values()), ""))[:40] if recs else ""
+        sig = repr((f.filename.rsplit("/", 1)[-1], f.lineno, sorted(map(str, cols)), first))
         key = "at_" + hashlib.md5(sig.encode()).hexdigest()[:12]
+    items = [{k: r.get(k) for k in _CARD_FIELDS if r.get(k) is not None} for r in recs]   # only what a card needs
 
     def _open(row):
         sp = row.get("Sport") or row.get("sport") or sport
@@ -275,4 +281,37 @@ def auto_table(data, key: Optional[str] = None, sport: Optional[str] = None,
         else:
             open_game(lambda r: sp)(row)
 
-    table(data, key, recs, _open, caption=caption, **kwargs)
+    _light_table(data, key, items, _open, caption, **kwargs)
+
+
+_CARD_FIELDS = ("Player", "player", "Fighter", "Market", "market", "Game", "game", "Sport", "sport", "Team", "Opp",
+                "Line", "Side", "time", "Time", "date", "slate_date")
+_SHOWN_KEY = "_at_shown"
+_SHOWN_MAX = 30
+
+
+def _light_table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional[str] = None, **kwargs) -> None:
+    """card_links.table for auto_table: no fragment (a tap redraws the page -- a fragment kept every table's data per
+    visitor), and the rows on screen are kept for at most _SHOWN_MAX tables per visitor, small dicts only."""
+    import streamlit as st
+    flag = f"{key}__open"
+    shown = st.session_state.setdefault(_SHOWN_KEY, {})
+
+    def _picked():
+        it = resolve_tap(st.session_state.get(key), shown.get(key) or [])
+        if it is not None:
+            st.session_state[flag] = it
+    st.dataframe(data, key=key, on_select=_picked, selection_mode="single-row", **kwargs)
+    shown.pop(key, None)
+    shown[key] = list(items)
+    while len(shown) > _SHOWN_MAX:
+        shown.pop(next(iter(shown)))
+    if caption:
+        st.caption(caption)
+    it = st.session_state.pop(flag, None)
+    if it is not None:
+        st.session_state.pop("_pc_from_row", None)
+        try:
+            open_fn(it)
+        except Exception:                                       # noqa: BLE001 -- a card that can't open never breaks the page
+            st.toast("That card couldn't open just now.")
