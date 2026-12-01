@@ -1,0 +1,72 @@
+"""
+Pocket Plays (Nov 30, owner) -- the small-stake lotto list, Owner Office only. Rules and record: pocket.py.
+"""
+from datetime import date, datetime, timezone
+
+import pandas as pd
+import pytz
+import streamlit as st
+
+import components as C
+import long_shots_scan as LSS
+import pocket as PK
+
+C.base_css()
+C.page_header("👝", "Pocket Plays", "Small-stake long shots worth their price on a normal night — a few dollars each")
+st.caption("A pocket play is a long shot (+400 or longer) that is still worth its price after the long shots' own "
+           "record is counted, where the model and the book agree on his usual night (no \"check news\" flags) and the "
+           "game hasn't started. **✅ Proven market** = a market whose long shots have made money (NFL and college "
+           f"Rush Yards); **🧪 Unproven** = a value read in a market that hasn't yet. Stake: {PK.STAKE}, one per "
+           "player. Most of these miss — the point is the price.")
+
+ET = pytz.timezone("US/Eastern")
+_day = datetime.now(ET).strftime("%Y-%m-%d")
+_now = datetime.now(timezone.utc)
+
+
+def _started(r):
+    import pick_ledger as PL
+    return PL.started(_day, {"time": r.get("time")}, _now)
+
+
+_saved = {}
+for _sp in LSS.SPORTS:
+    try:
+        _saved[_sp] = LSS.load(_sp, _day)
+    except Exception:                                           # noqa: BLE001
+        _saved[_sp] = None
+_plays = PK.plays(_saved, started=_started)
+_asof = sorted({str((v or {}).get("at") or "")[11:16] for v in _saved.values() if v and v.get("at")})
+if not _plays:
+    st.info("No pocket plays right now — nothing on tonight's scans is worth its price on a normal night. That's the "
+            "answer on most nights; the scans run again every few hours.")
+else:
+    import card_links as CL
+    df = pd.DataFrame([{"Market": r["tier"], "Sport": r["sport"], "Pick": r.get("pick"), "Price": r.get("Price"),
+                        "Chance": r.get("Honest chance"), "Book says": r.get("Book says"),
+                        "Value per $1": r.get("EV per $1"), "Pays on $5": 5 * float(r.get("Price") or 0) / 100,
+                        "Game": r.get("game"), "Time": r.get("time")} for r in _plays])
+    CL.table(df, key="pocket_tbl", items=_plays, open_fn=lambda it: CL.open_player_named(it["sport"])(it),
+             hide_index=True, width="stretch", caption="Tap a row to open the player's card.", column_config={
+                 "Price": st.column_config.NumberColumn(format="%+d"),
+                 "Chance": st.column_config.NumberColumn(format="percent", help="The honest chance after the long "
+                                                         "shots' own record, sport by sport and market by market"),
+                 "Book says": st.column_config.NumberColumn(format="percent"),
+                 "Value per $1": st.column_config.NumberColumn(format="%+.2f"),
+                 "Pays on $5": st.column_config.NumberColumn(format="$%.0f")})
+    st.caption((f"From the scans at {', '.join(_asof)} UTC. " if _asof else "")
+               + "Prices are DraftKings' at the scan — check the price before you bet.")
+
+with st.expander("📒 Pocket plays' record (last 30 days)"):
+    st.caption("The same rule replayed on every saved scan, one unit a play at the price shown, graded from the box "
+               "scores. Reading 30 days of box scores takes a minute the first time.")
+    if st.button("Load the record", key="pocket_rec"):
+        @st.cache_data(ttl=6 * 3600, show_spinner="Grading 30 days of pocket plays…")
+        def _rec(d):
+            return PK.record(date.fromisoformat(d))
+        _r = _rec(_day)
+        st.dataframe(pd.DataFrame([{"Market": k, "Plays": v["n"], "Hits": v["w"],
+                                    "Units": round(v["units"], 1),
+                                    "Return per play": (v["units"] / v["n"]) if v["n"] else None}
+                                   for k, v in _r.items()]), hide_index=True, width="stretch",
+                     column_config={"Return per play": st.column_config.NumberColumn(format="percent")})

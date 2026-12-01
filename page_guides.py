@@ -226,6 +226,10 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
     "63": ("Every alternate line's last-10 hit rate next to the hit rate its price needs.",
            "A rung that hits more often than its break-even has been paying; this is history, not a forecast.",
            "Use it alongside the long-shot picks to see which rungs have held up."),
+    "68": ("Tonight's pocket plays: small-stake long shots still worth their price on a normal night.",
+           "Chance is the honest chance after the long shots' own record; Book says is the price's chance. ✅ Proven "
+           "market = long shots there have made money; 🧪 Unproven = a value read in a market that hasn't yet.",
+           "A few dollars each, one per player; expect most to miss. Tap a row for his card, and check the price first."),
     "66": ("Every book price that pays more than the market says the bet is worth.",
            "Fair chance is the no-vig chance from the other books at the same line. Edge is what each dollar bet is worth "
            "above that. The model's own chance shows beside it but plays no part in the edge.",
