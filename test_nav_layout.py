@@ -107,3 +107,9 @@ def test_the_office_sidebar_has_sport_at_the_top_too():
     # Nov 27 (owner): the Test list's sidebar had Sport at the bottom; one order on every page
     assert "_office_slot" not in SRC and SRC.count("slot=_sport_slot") >= 4      # customer, Office, classic x2
     assert "sports.render_sport_selector()" not in SRC                            # no read-only label anywhere
+
+
+def test_promotions_listed_and_kotc_reachable():
+    assert NL.commercial_section("Promotions") == NL.TODAY
+    assert NL.HIDDEN_PAGES.get("Hot Hand Engine") and NL.commercial_section("Hot Hand Engine") is None
+    assert "title in NL.HIDDEN_PAGES" in SRC and 'visibility="hidden"))' in SRC

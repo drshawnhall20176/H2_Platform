@@ -32,7 +32,7 @@ SECTION_ORDER = (TODAY, RESEARCH, RECORD, BETA)
 # Nov 16 (second pass): Today replaces Home, the player tools are one Players page (players_hub.py), plain names.
 LAYOUT: Dict[str, tuple] = {
     TODAY: (("Today", "Today"), ("Best Bets", "All picks"), ("Pick'em Board", "Pick'em"), ("Live Games", "Live"),
-            ("Long Shots", "Long shots"), ("Price Edge", "Best prices"),
+            ("Long Shots", "Long shots"), ("Price Edge", "Best prices"), ("Promotions", "Promotions"),
             ("UFC Fight Card", "Fight card"), ("Highlights", "My filters")),
     RESEARCH: (("Game Lab", "Games"), ("Players", "Players"), ("Soft Spots", "Soft spots"), ("Alt Lines", "Alt-line hit rates"), ("Trends Finder", "Trends finder"),
                ("League Schedules", "Schedule"),
@@ -40,6 +40,9 @@ LAYOUT: Dict[str, tuple] = {
     RECORD: (("Model Record", "Track record"), ("Market Guide", "Play / watch / pass"), ("Analyst Record", "Analyst record")),
     BETA: (("Tennis Lab", "Tennis"), ("International Hoops", "International hoops"), ("Soccer Lab", "Soccer")),
 }
+# Dec 1 (owner: "what happened to the promotions page? KOTC is tonight"): pages a customer reaches from a button, not
+# the menu -- registered hidden. Hot Hand Engine holds the 👑 King of the Court table that Promotions opens.
+HIDDEN_PAGES = {"Hot Hand Engine": TODAY}
 COMMERCIAL_ONLY = ("Today", "Players")          # customer pages: not in the owner or public Discord sidebars
 _SECTION_OF = {title: sec for sec, pairs in LAYOUT.items() for title, _ in pairs}
 _LABEL = {title: label for pairs in LAYOUT.values() for title, label in pairs}
