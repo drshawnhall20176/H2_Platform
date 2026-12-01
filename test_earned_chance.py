@@ -58,3 +58,14 @@ def test_v3_a_priced_play_without_the_other_side_uses_its_own_implied_chance():
     e = PM.play_earned("NHL", p, w_by={})
     assert abs(e - 0.6) < 1e-9                                     # -150 implies 60% (no fit: the books' chance)
     assert PM.play_earned("NHL", dict(p, Pickem=True, RealPrice=None), w_by={}) == 0.5
+
+
+def test_a_long_shot_is_not_pulled_up_toward_half():
+    # Dec 1: a shrink-to-50% second stage doubled a 12% goal chance (books 13%) to 26%
+    w = dict(W, _post={"priced": [0.0, 1.0, 0.45]})
+    e = PM.earned("NBA", "Points", "Over", 0.121, 0.1276, w_by=w, day="2026-11-22")
+    assert e <= 0.1276 + PM.LOW_SLACK + 1e-9
+    u = PM.earned("NBA", "Points", "Under", 0.121, 0.1276, w_by=w, day="2026-11-22")    # a long-shot Under
+    assert u <= 0.1276 + PM.LOW_SLACK + 1e-9
+    hi = PM.earned("NBA", "Points", "Over", 0.70, 0.60, w_by=w, day="2026-11-22")       # favorites: unchanged
+    assert hi > 0.5

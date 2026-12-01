@@ -279,7 +279,18 @@ def earned(sport: str, market: str, side: str, p_model_side, p_market_side=None,
             "pk" if p_market_side is None else "priced")
         if pw:
             e = _sig(pw[0] + pw[1] * _logit(0.5) + pw[2] * (_logit(e) - _logit(0.5)))
+    # Dec 1 (owner: a defect that changes what members decide can't wait): both fits were learned on shown picks --
+    # 55-80% chances -- and pull toward 50%. Extrapolated to a long shot they doubled it (Burns goals: model 12%,
+    # books 13%, earned said 26%). Below 50% the earned chance may not rise more than LOW_SLACK above the higher of
+    # the model's and the books' chances.
+    if e < 0.5:
+        ms = pmod if side == "Over" else 1 - pmod
+        ks = None if p_market_side is None else float(p_market_side)     # already the side's own chance
+        e = min(e, max(ms, ks if ks is not None else ms) + LOW_SLACK)
     return e
+
+
+LOW_SLACK = 0.02
 
 
 PICKEM_NEED = 0.5425       # a pick'em entry's break-even per pick (5-pick flex / 2-pick power, roughly)
