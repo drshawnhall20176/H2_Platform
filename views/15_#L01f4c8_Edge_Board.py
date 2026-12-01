@@ -17,6 +17,8 @@ from datetime import datetime
 import pandas as pd
 import pytz
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
  
@@ -322,7 +324,7 @@ else:
             todays_events = info.get("todays_events") or []
             with st.expander(f"🔍 Raw events returned by the odds provider today ({len(todays_events)})"):
                 if todays_events:
-                    st.dataframe(pd.DataFrame(todays_events), hide_index=True, width="stretch")
+                    _CL.auto_table(sport=_active.key, data=pd.DataFrame(todays_events), hide_index=True, width="stretch")
                 else:
                     st.caption("No events at all came back for today's date.")
                 st.caption("If a game you expect isn't in this list, it's not a matching or "
@@ -355,7 +357,7 @@ else:
                 if mismatches:
                     with st.expander(f"❓ {len(mismatches)} real player(s)/market(s) the book "
                                      f"posted but we couldn't match to our own slate at all"):
-                        st.dataframe(pd.DataFrame(mismatches)[["player", "market"]].rename(
+                        _CL.auto_table(sport=_active.key, data=pd.DataFrame(mismatches)[["player", "market"]].rename(
                             columns={"player": "Player (as the book spelled it)", "market": "Market"}),
                             hide_index=True, width="stretch")
                         st.caption("A real mismatch usually means the book's own spelling of "
@@ -371,7 +373,7 @@ else:
                 if no_data:
                     with st.expander(f"⏳ {len(no_data)} real player(s)/market(s) on tonight's "
                                      f"roster with too little real data to price yet"):
-                        st.dataframe(pd.DataFrame(no_data)[["player", "market"]].rename(
+                        _CL.auto_table(sport=_active.key, data=pd.DataFrame(no_data)[["player", "market"]].rename(
                             columns={"player": "Player", "market": "Market"}),
                             hide_index=True, width="stretch")
                         st.caption("Not a name problem — each of these real players genuinely "
@@ -387,7 +389,7 @@ else:
                 if not_tonight:
                     with st.expander(f"🌙 {len(not_tonight)} real player(s)/market(s) the book "
                                      f"posted for a player not part of tonight's specific slate"):
-                        st.dataframe(pd.DataFrame(not_tonight)[["player", "market"]].rename(
+                        _CL.auto_table(sport=_active.key, data=pd.DataFrame(not_tonight)[["player", "market"]].rename(
                             columns={"player": "Player", "market": "Market"}),
                             hide_index=True, width="stretch")
                         st.caption("Not a name problem, and not a data problem either — each of "
@@ -400,7 +402,7 @@ else:
                 if unclassified:
                     with st.expander(f"❓ {len(unclassified)} real player(s)/market(s) the book "
                                      f"posted but we couldn't match to our own slate"):
-                        st.dataframe(pd.DataFrame(unclassified)[["player", "market"]].rename(
+                        _CL.auto_table(sport=_active.key, data=pd.DataFrame(unclassified)[["player", "market"]].rename(
                             columns={"player": "Player (as the book spelled it)", "market": "Market"}),
                             hide_index=True, width="stretch")
                         st.caption("A real mismatch usually means the book's own spelling of this "
@@ -529,7 +531,7 @@ else:
                     .theme_gradient(cmap="Blues", subset=["Stake $"])
                     .apply(_tier_style, subset=["Tier"])
                 )
-                st.dataframe(styler, width="stretch", hide_index=True, height=520)
+                _CL.auto_table(sport=_active.key, data=styler, width="stretch", hide_index=True, height=520)
                 st.caption("Ranked by EV% at the best price. **Shaded %** is the model prob after your "
                            "haircut; **Stake $** is fractional-Kelly on that shaded prob, capped per bet "
                            "AND per game. **Tier** reads the stake for you: **No bet** = edge shaded out to "
@@ -756,7 +758,7 @@ styler2 = (
              "Line": "{:.1f}", "Fair (dec)": "{:.2f}"})
     .apply(_zone_style, subset=["Room"])
 )
-st.dataframe(styler2, width="stretch", hide_index=True, height=420)
+_CL.auto_table(sport=_active.key, data=styler2, width="stretch", hide_index=True, height=420)
 st.caption("**Room** redirects the eye from raw certainty to actual opportunity: the darkest-probability "
            "rows are usually near-locks (no room), so the green here marks the **value zone** instead — "
            "where a model edge can exist *and* be bet. **Shaded %** previews a 5-point haircut. This is "
@@ -1047,7 +1049,7 @@ if _active.key == "NFL":
                 continue
             pos_df.index += 1
             st.markdown(f"**{pos}**")
-            st.dataframe(
+            _CL.auto_table(sport=_active.key, data=
                 pos_df[["Player", "Team", "Opp", "Proj Pts", "Projected stat", "Opp DEF", "Game"]],
                 width="stretch",
                 column_config={

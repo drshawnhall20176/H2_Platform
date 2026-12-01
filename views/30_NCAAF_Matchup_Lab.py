@@ -42,6 +42,8 @@ doesn't have.
 import os
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -400,7 +402,7 @@ if profile:
         # Show "—" (na_rep below) instead of a fabricated zero next to "no recent games on file".
         pdf["Recent Avg"] = float("nan")
     st.markdown(f"**{row['Player']} — recent form, season form, and this matchup**")
-    st.dataframe(
+    _CL.auto_table(sport=_active.key, data=
         pdf.style.format({"Model proj": "{:.1f}", "Recent Avg": "{:.1f}", "Season Avg": "{:.1f}", "H2H Avg": "{:.1f}"}, na_rep="—"),
         hide_index=True, width="stretch",
     )
@@ -420,7 +422,7 @@ if profile:
                                  "Trend Tag"]]
     odf = odf.rename(columns={"Opp Recent Allowed": "Opp Team Total (recent)",
                               "Opp Season Allowed": "Opp Team Total (season)"})
-    st.dataframe(
+    _CL.auto_table(sport=_active.key, data=
         odf.style.format({"Opp Team Total (recent)": "{:.1f}", "Opp Team Total (season)": "{:.1f}",
                           "Defense Trend": "{:.2f}×"}, na_rep="—")
         .theme_gradient(cmap="RdYlGn", subset=["Defense Trend"]),
@@ -464,7 +466,7 @@ with gc1:
                                 "Pass Yds": g.get("passing_YDS", 0), "Rush Yds": g.get("rushing_YDS", 0),
                                 "Rec": g.get("receiving_REC", 0), "Rec Yds": g.get("receiving_YDS", 0)}
                                for g in log])
-        st.dataframe(rec_df, hide_index=True, width="stretch", height=250)
+        _CL.auto_table(sport=_active.key, data=rec_df, hide_index=True, width="stretch", height=250)
     else:
         st.caption("No recent games on file.")
 
@@ -475,7 +477,7 @@ with gc2:
                                 "Pass Yds": g.get("passing_YDS", 0), "Rush Yds": g.get("rushing_YDS", 0),
                                 "Rec": g.get("receiving_REC", 0), "Rec Yds": g.get("receiving_YDS", 0)}
                                for g in h2h_log])
-        st.dataframe(h2h_df, hide_index=True, width="stretch", height=250)
+        _CL.auto_table(sport=_active.key, data=h2h_df, hide_index=True, width="stretch", height=250)
     else:
         st.caption("No meetings yet this season.")
 

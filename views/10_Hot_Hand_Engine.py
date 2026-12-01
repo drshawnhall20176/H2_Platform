@@ -17,6 +17,8 @@ labeled signal is the more conservative, honest choice for a live betting board.
 import os
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -157,7 +159,7 @@ with st.expander("🏥 Team injury report (tonight's slate)"):
         idf = pd.DataFrame(team_injuries)[["player", "position", "status", "return_date", "comment"]]
         idf = idf.rename(columns={"player": "Player", "position": "Pos", "status": "Status",
                                   "return_date": "Est. Return", "comment": "Comment"})
-        st.dataframe(idf, hide_index=True, width="stretch")
+        _CL.auto_table(sport=_active.key, data=idf, hide_index=True, width="stretch")
     if not any_reported:
         st.caption("No injuries currently reported for any team on tonight's slate.")
     st.caption("Sourced from ESPN/Rotowire — informational only, not folded into any score on "
@@ -393,7 +395,7 @@ df["Fatigue"] = df["Fatigue"].fillna("").replace("", "—")
 if len(df) > 600:                                               # Nov 21: the styled table's cell limit
     st.caption(f"Showing the 600 strongest of {len(df):,} props (sorted by chance).")
     df = df.head(600)
-st.dataframe(
+_CL.auto_table(sport=_active.key, data=
     df.style.format({"Form": "{:.1f}", "Opp Team Total": "{:.1f}", "Opp Pace": "{:.1f}",
                      "Opp Allows /100 Poss": "{:.1f}", "Slate Avg /100 Poss": "{:.1f}",
                      "Matchup Factor": "{:.2f}×", "Team D Factor": "{:.2f}×", "Position Matchup": "{:.2f}×",

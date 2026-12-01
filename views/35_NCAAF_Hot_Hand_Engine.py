@@ -14,6 +14,8 @@ The 2025 baseline toggle below provides real game-level data from last season's 
 """
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling   # installs theme-proof .theme_gradient
 import pandas as pd
@@ -139,7 +141,7 @@ _ag, _cmp = MV.agreement(filtered)
 df = pd.DataFrame(filtered)[["Player", "Team", "Opp", "Position", "Market", "Line", "Model proj", "Model call",
                               "Chance", "Use", "Recent Avg", "Matchup Factor", "Hot Hand Score", "Agrees",
                               "Opp Allows", "Slate Avg", "Game"]].rename(columns={"Hot Hand Score": "Form × matchup"})
-st.dataframe(
+_CL.auto_table(sport=_active.key, data=
     df.style.format({
         "Recent Avg": "{:.1f}", "Opp Allows": "{:.1f}", "Slate Avg": "{:.1f}", "Line": "{:g}",
         "Model proj": "{:.1f}", "Chance": "{:.0%}",

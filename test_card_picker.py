@@ -46,3 +46,33 @@ def test_pocket_and_finder_pages_open_cards():
     f = open("views/80_Long_Shot_Finder.py").read()
     assert 'key="pocket_watch_tbl"' in p and 'key="pocket_cards"' in p
     assert 'key=f"lsf_legs_{k}"' in f and 'key="lsf_cards"' in f and '"🃏 Game card"' in f
+
+
+def test_auto_table_player_game_and_plain(monkeypatch):
+    import pandas as pd
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import pandas as pd
+        import streamlit as st
+        import card_links as CL
+        st.session_state.setdefault("opened", [])
+        CL.open_player_named = lambda sp: (lambda r: st.session_state["opened"].append(("player", sp, r["Player"])))
+        CL.open_game = lambda sport_of=None: (lambda r: st.session_state["opened"].append(("game", sport_of(r),
+                                                                                               r["Game"])))
+        CL.auto_table(pd.DataFrame([{"Player": "A", "Market": "Points"}, {"Player": "B", "Market": "Rebounds"}]),
+                      sport="NBA", hide_index=True)
+        CL.auto_table(pd.DataFrame([{"Game": "X @ Y", "Sport": "NHL"}]), sport="NBA")
+        CL.auto_table(pd.DataFrame([{"Position": "PG", "Allowed": 22.1}]), sport="NBA")
+
+    at = AppTest.from_function(app).run()
+    assert not at.exception
+    assert len(at.dataframe) == 3
+    import card_links as CL
+    assert CL.auto_table.__defaults__[0] is None                    # key is optional: named from the table
+
+
+def test_sweep_pages_use_auto_table():
+    import glob
+    pages = [p for p in glob.glob("views/*.py") if "_CL.auto_table(" in open(p).read()]
+    assert len(pages) >= 19

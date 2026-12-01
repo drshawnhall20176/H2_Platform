@@ -19,6 +19,8 @@ import pandas as pd
 import pytz
 import streamlit as st
 
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
+
 import components as C
 import best_bets_data as BBD
 import odds_api as O
@@ -881,7 +883,7 @@ def render_ticket(all_rows, market):
                        "loaded. Two legs from the same game move together (two overs in a fast game hit together "
                        "more often than multiplying says); legs from different games don't.")
             return
-        st.dataframe(pd.DataFrame([{
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame([{
             "Leg": l["label"], "Game": l["game"], "Chance": f"{l['p']:.0%}",
             "Projection": "—" if l.get("projection") is None else f"{l['projection']:.1f}",
             "Cushion": PE.cushion_text(l.get("cushion")), "Use": l.get("use", "—"),
@@ -1040,11 +1042,11 @@ if tab_props is not None:
                 reads = PE.best_reads(_side_rows, team_of)
                 st.markdown(f"#### 🔥 Best {market} reads in this game")
                 if reads:
-                    st.dataframe(pd.DataFrame(reads), hide_index=True, width="stretch")
+                    _CL.auto_table(sport=_active.key, data=pd.DataFrame(reads), hide_index=True, width="stretch")
                 gaps = PE.market_gaps(_side_rows, team_of)
                 if gaps:
                     st.markdown("#### ⚠️ Model vs the books — check before betting")
-                    st.dataframe(pd.DataFrame(gaps), hide_index=True, width="stretch")
+                    _CL.auto_table(sport=_active.key, data=pd.DataFrame(gaps), hide_index=True, width="stretch")
                     st.caption("These lines sit far from the model's projection. Usually the books know something "
                                "the box scores don't (a minutes limit, a returning starter, an injury). Check the "
                                "injury report and lineup news; if nothing explains it, the 📰 toggle above shows "
@@ -1105,7 +1107,7 @@ def render_logged_props(markets) -> None:
                              "ROI": "—" if sm.get("roi") is None else f"{sm['roi']:+.1f}%"})
     if use_rows:
         st.markdown("**Do the 🎟️ / 🎯 tags hold up?**")
-        st.dataframe(pd.DataFrame(use_rows), hide_index=True, width="stretch")
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame(use_rows), hide_index=True, width="stretch")
         st.caption("Parlay-tagged legs should hit noticeably more often than single-only ones; if they don't, the "
                    "15% cushion / 60% chance bar needs moving.")
     gap_bets = [b for b in bets if PE.has_tag(b.get("notes"), PE.GAP_TAG)]
@@ -1119,7 +1121,7 @@ def render_logged_props(markets) -> None:
                           "ROI": "—" if sm.get("roi") is None else f"{sm['roi']:+.1f}%",
                           "Avg CLV": "—" if cl.get("avg_clv") is None else f"{cl['avg_clv']:+.1f}%"})
         st.markdown("**Who's been right when the model and the books disagree?**")
-        st.dataframe(pd.DataFrame(rows_), hide_index=True, width="stretch")
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame(rows_), hide_index=True, width="stretch")
         st.caption("If market-gap plays keep losing (or closing worse than you bet them), the books knew something — "
                    "keep skipping them. If they win and beat the close, the model is spotting real mispricings.")
     star_bets = [b for b in bets if PE.has_tag(b.get("notes"), PE.STAR_OUT_TAG)]
@@ -1135,13 +1137,13 @@ def render_logged_props(markets) -> None:
                 rows_.append({"Bets": f"{label} · {side}", "Record": f"{sm.get('wins', 0)}-{sm.get('losses', 0)}",
                               "ROI": "—" if sm.get("roi") is None else f"{sm['roi']:+.1f}%"})
         st.markdown("**When a teammate is freshly out, who's right — the model's bump or the books'?**")
-        st.dataframe(pd.DataFrame(rows_), hide_index=True, width="stretch")
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame(rows_), hide_index=True, width="stretch")
         st.caption("Star-out plays are bets where a fresh absence moved the projection. If their Unders keep losing, "
                    "the bump is still too small (Oct 31 raised it for the top two options); if their Overs lose, "
                    "it's too big.")
     cal = B.calibration(bets)
     if cal:
-        st.dataframe(pd.DataFrame([{"Model said": f"{c['lo']:.0%}–{c['hi']:.0%}", "Avg model": f"{c['predicted']:.0%}",
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame([{"Model said": f"{c['lo']:.0%}–{c['hi']:.0%}", "Avg model": f"{c['predicted']:.0%}",
                                     "Actually hit": f"{c['actual']:.0%}", "Bets": c["n"]} for c in cal]),
                      hide_index=True, width="stretch")
 
@@ -1203,7 +1205,7 @@ if tab_score is not None:
             for v in BT.verdict(card):
                 st.markdown(f"- {v}")
             if card.get("buckets"):
-                st.dataframe(pd.DataFrame([{"Model said": f"{b['lo']:.0%}–{b['hi']:.0%}",
+                _CL.auto_table(sport=_active.key, data=pd.DataFrame([{"Model said": f"{b['lo']:.0%}–{b['hi']:.0%}",
                                             "Avg model": f"{b['predicted']:.0%}", "Actually hit": f"{b['actual']:.0%}",
                                             "Player-games": b["n"]} for b in card["buckets"]]),
                              hide_index=True, width="stretch")
@@ -1306,7 +1308,7 @@ with tab_h2h:
                  "Score": f"{home_name} {m['a_score']:.0f} – {m['b_score']:.0f} {away_name}",
                  "Winner": m["winner"], f"Margin ({home_name})": f"{m['margin']:+.0f}", "Total": f"{m['total']:.0f}"}
                 for m in h["meetings"]]
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame(rows), hide_index=True, width="stretch")
     st.caption("Football looks back three seasons; basketball looks back about a year (exhibitions left out). "
                "Individual players' history against this defense is the \"vs this D\" column on the other tab; "
                "the Matchup Lab has the full per-player breakdown.")

@@ -241,3 +241,38 @@ def card_entries(rows: Iterable[Dict]) -> List[Dict]:
             out.append({"_card": "game", "game": g, "sport": r.get("sport"), "time": r.get("time"),
                         "_label": f"🃏 {g} · {r.get('time') or ''} · {r.get('sport') or ''}"})
     return out
+
+
+def auto_table(data, key: Optional[str] = None, sport: Optional[str] = None,
+               caption: Optional[str] = "Tap a row to open its card.", **kwargs) -> None:
+    """Dec 1 (owner: "this should be a standard function in the tables across the site"): st.dataframe for any table
+    whose rows are players or games -- a tap opens that row's player card (a "Player" column) or game card (a "Game"
+    column and no player). The row itself is the item, so no page has to keep a parallel list. `sport`: the page's
+    sport; a "Sport" column on the row wins."""
+    import streamlit as st
+    df = getattr(data, "data", data)                            # a Styler keeps its DataFrame in .data
+    try:
+        recs = df.to_dict("records")
+    except Exception:                                           # noqa: BLE001
+        recs = []
+    cols = set(getattr(df, "columns", []))
+    if not recs or not ({"Player", "player", "Game", "game", "Fighter"} & cols):
+        st.dataframe(data, **kwargs)
+        return
+    if key is None:                                             # named from its contents: tables drawn in a loop differ
+        import hashlib
+        sig = repr((sorted(map(str, cols)), len(recs), [str(r)[:200] for r in recs[:3]]))
+        key = "at_" + hashlib.md5(sig.encode()).hexdigest()[:12]
+
+    def _open(row):
+        sp = row.get("Sport") or row.get("sport") or sport
+        if not sp:
+            st.toast("Pick a sport to open cards from this table.")
+            return
+        name = row.get("Player") or row.get("player") or row.get("Fighter")
+        if name and str(name).strip() not in ("", "—", "nan"):
+            open_player_named(sp)(dict(row, Player=name))
+        else:
+            open_game(lambda r: sp)(row)
+
+    table(data, key, recs, _open, caption=caption, **kwargs)

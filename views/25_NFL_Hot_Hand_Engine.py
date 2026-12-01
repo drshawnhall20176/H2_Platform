@@ -24,6 +24,8 @@ basketball version has — are NOT in this pass. A reasonable next layer, not si
 """
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -149,7 +151,7 @@ with st.expander("🏥 Team injury report (this week's slate)"):
         idf = pd.DataFrame(team_injuries)[["player", "position", "status", "return_date", "comment"]]
         idf = idf.rename(columns={"player": "Player", "position": "Pos", "status": "Status",
                                   "return_date": "Est. Return", "comment": "Comment"})
-        st.dataframe(idf, hide_index=True, width="stretch")
+        _CL.auto_table(sport=_active.key, data=idf, hide_index=True, width="stretch")
     if not any_reported:
         st.caption("No injuries currently reported for any team on this week's slate.")
     st.caption("Sourced from NFL's real weekly injury report. return_date always shows \"—\" here, "
@@ -196,7 +198,7 @@ _ag, _cmp = MV.agreement(view)
 df = pd.DataFrame(view)[["Player", "Team", "Opp", "Position", "Market", "Line", "Model proj", "Model call", "Chance",
                          "Use", "Recent Avg", "Matchup Factor", "Hot Hand Score", "Agrees", "Opp Allows", "Slate Avg"]]
 df = df.rename(columns={"Hot Hand Score": "Form × matchup"})
-st.dataframe(
+_CL.auto_table(sport=_active.key, data=
     df.style.format({"Recent Avg": "{:.1f}", "Opp Allows": "{:.1f}", "Slate Avg": "{:.1f}", "Line": "{:g}",
                      "Model proj": "{:.1f}", "Chance": "{:.0%}",
                      "Matchup Factor": "{:.2f}×", "Form × matchup": "{:.1f}"}, na_rep="—")

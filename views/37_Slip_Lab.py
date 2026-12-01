@@ -34,6 +34,8 @@ import plotly.graph_objects as go
 import pytz
 import streamlit as st
 
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
+
 import components as C
 import styling  # noqa: F401  (installs the theme-proof styles)
 import best_bets_data as BBD
@@ -300,7 +302,7 @@ with st.expander("🩺 Ticket checker — paste a ticket from any app before you
             m3.metric("Fair price", "—" if res["fair_american"] is None else f"{res['fair_american']:+d}")
             m4.metric("Value at your price", "—" if res["ev"] is None else f"{res['ev']:+.0%}")
             weak = res["weakest"]
-            st.dataframe(pd.DataFrame([{
+            _CL.auto_table(sport=_active.key, data=pd.DataFrame([{
                 "Leg": ("⚠️ " if l is weak else "") + f"{l['player']} {l['market']} {l['side']} {l['line']:g}",
                 "Chance": f"{l['p']:.0%}",
                 "Projection": "—" if l.get("projection") is None else f"{l['projection']:.1f}",
@@ -424,7 +426,7 @@ if use_menu:
                    + (" · **prices may have moved — refetch before betting**" if age > 10 else ""))
         if menu["errors"]:
             with st.expander(f"{len(menu['errors'])} request(s) failed"):
-                st.dataframe(pd.DataFrame(menu["errors"]), hide_index=True, width="stretch")
+                _CL.auto_table(sport=_active.key, data=pd.DataFrame(menu["errors"]), hide_index=True, width="stretch")
     board_info = BM.board_player_info(pool, P.normalize_name)
     labels_m = BM.label_events(menu["events"], menu["quotes"], board_info, P.normalize_name, offers=offers)
     menu_legs = BM.build_menu_legs(menu["quotes"], labels_m, book, market_map=_active.market_map,
@@ -656,7 +658,7 @@ with sugg_box:
             if not rows:
                 st.caption("Nothing qualifies right now.")
                 return
-            st.dataframe(pd.DataFrame([{
+            _CL.auto_table(sport=_active.key, data=pd.DataFrame([{
                 "Leg": SL.leg_label(r["leg"]), "Hit chance": r["score"]["p"], "Floor": r["score"]["floor"],
                 "Price": r["leg"]["price"], "EV %": r["score"]["ev_pct"], "EV at floor %": r["score"]["ev_floor_pct"],
                 "Chance +EV": r["score"]["p_ev_pos"], "Suggested stake $": r["stake"], "Grade": r["grade"],
@@ -1029,7 +1031,7 @@ if stored and stored["sig"] == sig:
             msg = (f"**Weakest leg: {worst['label']}** — {worst['sim_hit'] * 100:.0f}% to hit, "
                    f"{worst['floor'] * 100:.0f}% at the low end" + tail)
             (st.warning if (eff is not None and eff < 0) else st.info)(msg)
-        st.dataframe(pd.DataFrame([{
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame([{
             "Rank": r_["rank"], "Leg": r_["label"], "Hit chance": r_["sim_hit"], "Confidence floor": r_["floor"],
             "Evidence": r_["evidence"], "Price": r_["price"], "EV %": r_["ev_pct"],
             "EV at floor %": r_["ev_floor_pct"], "Chance price is +EV": r_["p_ev_pos"],
@@ -1078,7 +1080,7 @@ if stored and stored["sig"] == sig:
                 pays = None
             rows.append({"Hits": h, "Simulated": res["hit_dist"][h], "Independent": res["hit_dist_independent"][h],
                          **({"Pays (× stake)": pays} if pays is not None else {})})
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
             "Simulated": st.column_config.NumberColumn(format="percent"),
             "Independent": st.column_config.NumberColumn(format="percent"),
             "Pays (× stake)": st.column_config.NumberColumn(format="%.2fx")})
@@ -1086,7 +1088,7 @@ if stored and stored["sig"] == sig:
                    "For an all-must-hit slip that usually helps the joint hit rate when legs are positively linked.")
 
     with t_stress:
-        st.dataframe(pd.DataFrame([{
+        _CL.auto_table(sport=_active.key, data=pd.DataFrame([{
             "Scenario": s["scenario"], "EV per $1": s["ev"], "Chance of profit": s["p_profit"],
             "All legs hit": s["p_all"],
             "EV 5th pct": s.get("ev_p05"), "EV 95th pct": s.get("ev_p95"),
@@ -1106,11 +1108,11 @@ if stored and stored["sig"] == sig:
 
     with t_legs:
         if res["mode"] == "singles":
-            st.dataframe(pd.DataFrame([{"Leg": d["leg"], "Stand-alone EV per $1": d["delta_ev"]}
+            _CL.auto_table(sport=_active.key, data=pd.DataFrame([{"Leg": d["leg"], "Stand-alone EV per $1": d["delta_ev"]}
                                        for d in res["leg_drop"]]), hide_index=True, width="stretch",
                          column_config={"Stand-alone EV per $1": st.column_config.NumberColumn(format="percent")})
         else:
-            st.dataframe(pd.DataFrame([{
+            _CL.auto_table(sport=_active.key, data=pd.DataFrame([{
                 "Leg": d["leg"], "EV without it": d["ev_without"], "Chance of profit without it": d["p_profit_without"],
                 "EV points it adds": d["delta_ev"]} for d in res["leg_drop"]]),
                 hide_index=True, width="stretch", column_config={

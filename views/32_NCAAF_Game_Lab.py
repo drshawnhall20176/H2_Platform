@@ -31,6 +31,8 @@ reasoning.
 import os
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient
 import pandas as pd
@@ -147,7 +149,7 @@ with st.expander("📐 Ratings model v2 — college spreads (tracking)", expande
                     "tested bet (⚠️ held = news the model can't see).",
                     "**News check** — quarterback changes or a line moving against the pick since it opened.",
                     "**(neutral)** after a game = played at a neutral site, so no home field."]))
-            st.dataframe(pd.DataFrame(_prev)[_cols].rename(columns={"Tip (ET)": "Kickoff (ET)"}), hide_index=True,
+            _CL.auto_table(sport=_active.key, data=pd.DataFrame(_prev)[_cols].rename(columns={"Tip (ET)": "Kickoff (ET)"}), hide_index=True,
                          width="stretch")
         _h = GP.summary(_gp, held=True)
         if _h["graded"]:
@@ -432,7 +434,7 @@ if show_period:
                 f"{home_name} win%": f"{data['home_win_prob']:.1%}",
             })
         if rows:
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            _CL.auto_table(sport=_active.key, data=pd.DataFrame(rows), hide_index=True, width="stretch")
             st.caption("Win% from normal distribution simulation per period, clipped at 0 pts. "
                       "Ties counted separately, so home + away win% may not sum to exactly 100%.")
 
