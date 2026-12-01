@@ -24,8 +24,9 @@ PAGES = {
     "49": "💼 INVESTOR RELATIONS",
     # Dec 1 (owner: "direct the orchestra rather than be strictly a member"): the conductor's desk
     "70": "🎼 CONDUCTOR", "71": "🎼 CONDUCTOR", "72": "🎼 CONDUCTOR", "73": "🎼 CONDUCTOR", "74": "🎼 CONDUCTOR",
-    "75": "🎼 CONDUCTOR", "76": "💼 INVESTOR RELATIONS", "77": "💼 INVESTOR RELATIONS", "78": "💼 INVESTOR RELATIONS",
+    "75": "🎼 CONDUCTOR", "79": "🎼 CONDUCTOR", "76": "💼 INVESTOR RELATIONS", "77": "💼 INVESTOR RELATIONS", "78": "💼 INVESTOR RELATIONS",
 }
+FIRST_IN_SECTION = ("79",)        # Dec 1 (owner): the Owner's card leads the conductor's desk -- the one-look page
 SECTION_ORDER = ("🔐 OWNER OFFICE", "🎼 CONDUCTOR", "📒 MONEY", "🔍 GRADING & PROOF", "📣 OPS & CONTENT",
                  "💼 INVESTOR RELATIONS")
 SECRET = "OWNER_OFFICE_PASSWORD"

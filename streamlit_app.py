@@ -464,7 +464,7 @@ def _run():
                          "Model Dashboard", "First Innings Totals", "Player Lines", "Slip Lab",
                          "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script", "Pocket Plays",
                          "Morning Orders", "Experiment Log", "H2 Line", "Capper League", "Risk Desk", "Book Accounts",
-                         "Data Moat", "Business", "Responsible Gaming"}
+                         "Data Moat", "Business", "Responsible Gaming", "Owner's Card"}
     # Nov 14: Tennis Lab, International Hoops and Long Shots opened to the public build (owner rule: public = owner
     # minus the Bet Log and owner data) -- their log boxes and credit-spending loads stay owner-only
 
@@ -552,6 +552,7 @@ def _run():
         "76": ("Data Moat", "🏰", "data_moat"),
         "77": ("Business", "📊", "business"),
         "78": ("Responsible Gaming", "🤝", "responsible_gaming"),
+        "79": ("Owner's Card", "📋", "owners_card"),           # Dec 1 (owner): every suggested pick + the conductor's call
         "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
@@ -590,7 +591,7 @@ def _run():
     for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63", "67"):
         SECTION_OF[k] = "🔬 DEEP RESEARCH"
     for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65", "68", "69",
-              "70", "71", "72", "73", "74", "75", "76", "77", "78"):
+              "70", "71", "72", "73", "74", "75", "76", "77", "78", "79"):
         SECTION_OF[k] = "🔍 SELF-GRADING & PROOF"
     for k in ("20", "21", "22"):
         SECTION_OF[k] = "📣 OPS & CONTENT"
@@ -648,7 +649,11 @@ def _run():
         if OF.is_office_page(key) and (office_on or not commercial):
             if office_on and OF.unlocked(st.session_state):
                 title, icon, slug = meta.get(key, (f.stem, "📄", f"page_{key}"))
-                office.setdefault(OF.PAGES[key], []).append(st.Page(str(f), title=title, icon=icon, url_path=slug))
+                _pg = st.Page(str(f), title=title, icon=icon, url_path=slug)
+                if key in OF.FIRST_IN_SECTION:                  # Dec 1: the Owner's card heads its section
+                    office.setdefault(OF.PAGES[key], []).insert(0, _pg)
+                else:
+                    office.setdefault(OF.PAGES[key], []).append(_pg)
             continue
         if lab and key not in (sports.LAB_PAGES[active_sport],) + sports.LAB_COMMON_PAGES + (("56", "57") if commercial else ()):
             continue  # Tennis / Intl Hoops: their own lab page, the Bet Log and the Progression Plan only

@@ -237,6 +237,11 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "With 🤖 Auto-conductor on, the platform makes every call each morning and writes why, with the rule it used — "
            "read the reasons, change any you disagree with, and switch it off when you're ready to decide yourself. "
            "The Experiment log shows what happened after."),
+    "79": ("Every pick the tool is suggesting today, with the conductor's call on each: 🟢 Bet, 🟡 Small test, "
+           "📝 Paper or ⛔ Skip.",
+           "🟢 = on tonight's card or a proven market (full stake). 🟡 = a market still proving itself (half stake). "
+           "📝 = a rule still on paper. ⛔ = its market is paused or losing. Each row says why in one line.",
+           "Place the 🟢 rows at your book, untick what you skipped, and press Log. The Test list has the full numbers."),
     "71": ("Every change to the model and its rules, dated.",
            "Pick a change to see the shown picks' record in the 30 days before and after it.",
            "Log your own changes by hand too, so every result has a reason next to it."),

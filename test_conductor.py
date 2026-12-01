@@ -125,6 +125,48 @@ def test_taking_back_an_auto_resume_restores_the_pause():
     assert "NBA|Blocks" in st[SO.OWNER_KEY]
 
 
+# ---------------------------------------------------------------- the Owner's card (Dec 1)
+def test_owners_card_calls():
+    import focus_list as FL
+    import market_guide as MG
+    import owner_card as OC
+    guide = [{"sport": "NBA", "market": "Assists", "status": MG.PLAY, "n": 60, "w": 36, "l": 24, "roi": 0.08},
+             {"sport": "NBA", "market": "Points", "status": MG.WATCH, "n": 20, "w": 10, "l": 10, "roi": 0.0},
+             {"sport": "NHL", "market": "Shots on Goal", "status": MG.PASS, "n": 40, "w": 12, "l": 28, "roi": -0.3}]
+    decisions = {
+        "bet|core|NBA|C Points Over 10.5": {"kind": "bet", "decision": "approve", "sport": "NBA",
+                                            "pick": "C Points Over 10.5", "stake": "1.25 u",
+                                            "note": "On the card at 1.25 u. The model gives it 62%.", "price": -120},
+        "bet|pocket|NFL|L 100+": {"kind": "bet", "decision": "approve", "sport": "NFL", "pick": "L 100+",
+                                  "stake": "$5 / 0.1 u", "note": "On the card at $5."},
+        "pause|NCAAMB|Moneyline": {"kind": "pause", "decision": "approve", "sport": "NCAAMB", "market": "Moneyline",
+                                   "note": "Paused. -30% a pick over 40 picks. More text."},
+    }
+
+    def prop(pick, market, kind=FL.MONEY, edge=0.05):
+        return {"kind": kind, "sport": "NBA" if market != "Shots on Goal" else "NHL", "pick": pick, "price": -110,
+                "edge": edge, "open_as": "player", "src": {"market": market}, "what": "x"}
+    rows = [prop("A Assists Over 5.5", "Assists"), prop("B Points Over 20.5", "Points"),
+            prop("C Points Over 10.5", "Points"), prop("D Shots Over 2.5", "Shots on Goal"),
+            prop("E Points Over 9.5", "Points", kind=FL.GAP), prop("F Points Over 8.5", "Points", edge=-0.01),
+            {"kind": FL.MONEY, "sport": "NCAAMB", "pick": "Duke ML", "price": -150, "edge": 0.04, "open_as": "game",
+             "market": "Moneyline"}]
+    got = {r["pick"]: r for r in OC.build(rows, guide, decisions, {})}
+    assert got["A Assists Over 5.5"]["call"] == OC.BET and got["A Assists Over 5.5"]["units"] == 1.0
+    assert got["B Points Over 20.5"]["call"] == OC.TEST and got["B Points Over 20.5"]["units"] == 0.5
+    assert got["C Points Over 10.5"]["call"] == OC.BET and got["C Points Over 10.5"]["units"] == 1.25
+    assert "tonight's card" in got["C Points Over 10.5"]["why"]
+    assert got["D Shots Over 2.5"]["call"] == OC.SKIP
+    assert got["E Points Over 9.5"]["call"] == OC.PAPER
+    assert got["F Points Over 8.5"]["call"] == OC.PAPER                       # no edge left at this price
+    assert got["Duke ML"]["call"] == OC.SKIP and "paused" in got["Duke ML"]["why"]
+    assert all(r["why"] for r in got.values())
+    extra = OC.extra_card_rows(decisions, list(got.values()))
+    assert [e["pick"] for e in extra] == ["L 100+"] and extra[0]["units"] == 0.1 and extra[0]["pocket"]
+    assert OC.headline(list(got.values()), OC.paused_today(decisions, {})).startswith("**2** to bet")
+    assert OC.stake_dollars(0.5, 20) == 10.0
+
+
 # ---------------------------------------------------------------- Experiment log
 def test_experiment_entries_and_impact():
     import experiments as EX
@@ -259,7 +301,7 @@ def test_data_moat_exports_from_ledgers():
 
 
 # ---------------------------------------------------------------- pages render (no store: empty states)
-@pytest.mark.parametrize("page", ["70_Morning_Orders", "71_Experiment_Log", "72_H2_Line", "73_Capper_League",
+@pytest.mark.parametrize("page", ["79_Owners_Card", "70_Morning_Orders", "71_Experiment_Log", "72_H2_Line", "73_Capper_League",
                                   "74_Risk_Desk", "75_Book_Accounts", "76_Data_Moat", "77_Business",
                                   "78_Responsible_Gaming"])
 def test_conductor_pages_render(page):
@@ -273,7 +315,7 @@ def test_conductor_pages_render(page):
 def test_conductor_pages_are_office_only():
     import office as OF
     src = open("streamlit_app.py").read()
-    for k in ("70", "71", "72", "73", "74", "75", "76", "77", "78"):
+    for k in ("70", "71", "72", "73", "74", "75", "76", "77", "78", "79"):
         assert OF.is_office_page(k)
     assert "🎼 CONDUCTOR" in OF.SECTION_ORDER
     assert "_page_extras(audience" in src and "_rg_footer(audience)" in src
