@@ -137,11 +137,21 @@ def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
                + (f" ({st_['reads']:,} {sport} reads)" if st_ else "")
                + "; the books' price and the earned chance have been the better guides. See below for why the "
                  "projection differs from his form.")
-        return {"tone": "caution", "text": txt + _stake_line(earned_, p)}
+        return {"tone": "caution", "text": txt + _stake_line(earned_, p) + _timing_line(p, sport)}
     txt = f"**{side}.** " + ("; ".join(why).capitalize() + "" if why else "The model's side")
     if k is not None:
         txt += f", and his recent games agree ({k} of {len(vals)})" if k >= 3 else ""
-    return {"tone": "ok", "text": txt + "." + _stake_line(earned_, p)}
+    return {"tone": "ok", "text": txt + "." + _stake_line(earned_, p) + _timing_line(p, sport)}
+
+
+def _timing_line(p: Dict, sport: str) -> str:
+    """Nov 30 (capper item 3): bet early or no rush, from how this market has moved after our picks posted."""
+    try:
+        import bet_timing as BT
+        t = BT.tag_for(sport, p.get("Market"))
+    except Exception:                                           # noqa: BLE001
+        return ""
+    return f" {t}." if t else ""
 
 
 def _stake_line(earned_, p: Dict) -> str:

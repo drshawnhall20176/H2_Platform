@@ -87,6 +87,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python shown_cal.py fit || true
+      # Nov 30 (capper item 3): which markets move toward our picks after we post them (bet early) or away (wait)
+      - name: Bet timing refit
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python bet_timing.py fit || true
       # Nov 23: football prop candidate rules' forward record (candidate_rules.py), once a day
       - name: Candidate prop rules
         if: always()

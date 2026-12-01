@@ -278,6 +278,13 @@ def _lanes_panel():
                 st.markdown(f"- **{r.get('pick')}** {float(r['price']):+.0f} · earned "
                             f"{float(r.get('earned') or r.get('chance')):.0%} vs {_LA.needed(r['price']):.0%} needed"
                             + (f" · **{_u:g} u**" if _u else ""))
+                try:
+                    import bet_timing as _BTt
+                    _tg = _BTt.tag_for(r.get("sport"), r.get("market"))
+                    if _tg:
+                        st.caption(_tg.split(" — ")[0])
+                except Exception:                               # noqa: BLE001
+                    pass
         else:
             st.caption("No core play right now — nothing at a short price clears its break-even by 3 points.")
         st.caption("Short-priced player picks (−101 to −200) whose earned chance clears the price by 3+ points, and "
