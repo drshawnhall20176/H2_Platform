@@ -259,8 +259,12 @@ def test_book_accounts_usable_and_per_book():
     d = pb["draftkings"]
     assert d["bets"] == 2 and d["pnl"] == 0 and d["promo_bets"] == 1 and d["beat"] == 1.0
     st = Store()
-    assert BA.save_all({"draftkings": {"balance": 5, "notes": ""}}, save=st.save_)
-    assert st[BA.KEY] == {"draftkings": {"balance": 5}}
+    assert BA.save_all({"draftkings": {"balance": 5, "notes": ""}}, save=st.save_, get=st.get_, today="2026-12-01")
+    assert st[BA.KEY] == {"draftkings": {"balance": 5, "updated": "2026-12-01"}}
+    BA.save_all({"draftkings": {"balance": 5}}, save=st.save_, get=st.get_, today="2026-12-09")   # unchanged: keeps
+    assert st[BA.KEY]["draftkings"]["updated"] == "2026-12-01"
+    BA.save_all({"draftkings": {"balance": 9}}, save=st.save_, get=st.get_, today="2026-12-09")
+    assert st[BA.KEY]["draftkings"]["updated"] == "2026-12-09"
 
 
 # ---------------------------------------------------------------- usage, RG, data

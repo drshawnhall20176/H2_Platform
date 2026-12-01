@@ -24,11 +24,12 @@ for k in acc:
 df = pd.DataFrame([{"Book": O.book_label(k), "_key": k, "Balance": (acc.get(k) or {}).get("balance"),
                     "Max on a prop": (acc.get(k) or {}).get("max_bet"),
                     "Limited": bool((acc.get(k) or {}).get("limited")),
-                    "Limited on": (acc.get(k) or {}).get("limited_on"), "Notes": (acc.get(k) or {}).get("notes")}
+                    "Limited on": (acc.get(k) or {}).get("limited_on"), "Notes": (acc.get(k) or {}).get("notes"),
+                    "Updated": (acc.get(k) or {}).get("updated")}
                    for k in books])
 st.markdown("#### 📒 Accounts")
-ed = st.data_editor(df, hide_index=True, width="stretch", key="ba_ed", disabled=["Book"],
-                    column_order=["Book", "Balance", "Max on a prop", "Limited", "Limited on", "Notes"],
+ed = st.data_editor(df, hide_index=True, width="stretch", key="ba_ed", disabled=["Book", "Updated"],
+                    column_order=["Book", "Balance", "Max on a prop", "Limited", "Limited on", "Notes", "Updated"],
                     column_config={"Balance": st.column_config.NumberColumn(format="$%.2f", min_value=0),
                                    "Max on a prop": st.column_config.NumberColumn(format="$%.0f", min_value=0),
                                    "Limited on": st.column_config.TextColumn(help="YYYY-MM-DD")})

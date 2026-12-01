@@ -25,15 +25,29 @@ def load(get=None) -> Dict[str, Dict]:
         return {}
 
 
-def save_all(accounts: Dict[str, Dict], save=None) -> bool:
-    if save is None:
+def save_all(accounts: Dict[str, Dict], save=None, get=None, today: Optional[str] = None) -> bool:
+    """Saves the accounts; an account whose numbers changed is stamped "updated" today (Dec 1: Options for you flags
+    balances left alone for a week)."""
+    if save is None or get is None:
         import model_store as MS
-        save = MS.save_setting
+        save, get = save or MS.save_setting, get or MS.get_setting
+    if today is None:
+        from datetime import datetime
+        import pytz
+        today = datetime.now(pytz.timezone("US/Eastern")).date().isoformat()
+    try:
+        before = dict(get(KEY, None) or {})
+    except Exception:                                           # noqa: BLE001
+        before = {}
     clean = {}
     for k, v in (accounts or {}).items():
         if not k:
             continue
-        clean[k] = {f: v.get(f) for f in FIELDS if v.get(f) not in (None, "")}
+        c = {f: v.get(f) for f in FIELDS if v.get(f) not in (None, "")}
+        old = before.get(k) or {}
+        same = all(old.get(f) == c.get(f) for f in FIELDS)
+        c["updated"] = old.get("updated") if same and old.get("updated") else today
+        clean[k] = c
     return bool(save(KEY, clean))
 
 

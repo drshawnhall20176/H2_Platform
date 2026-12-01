@@ -52,4 +52,12 @@ try:
         print("    " + ln)
 except Exception as e:
     print("conductor: unavailable", type(e).__name__)
+# Dec 1 (owner: "it should find and present options to me"): the assistant's inbox, model picks only
+try:
+    import options as _OP
+    print("📥 Options for you:")
+    for ln in _OP.checkin_lines(today.isoformat()):
+        print("    " + ln)
+except Exception as e:
+    print("options: unavailable", type(e).__name__)
 print("=== CHECKIN END ===")

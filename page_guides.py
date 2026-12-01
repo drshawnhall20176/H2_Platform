@@ -231,6 +231,12 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "Record and Return are at the price each pick first showed, one unit each. Beat the close = how often the "
            "line or price moved our way before the game.",
            "Bet the ✅ markets, follow the 👀 ones on paper, skip the ⛔ ones until their record turns."),
+    "81": ("Everything only you can do today, found and ranked: bets with the best price at your books, the long-shot "
+           "finder's side bets, book housekeeping and calls outside the conductor's rules.",
+           "Each item has choices and a default (what happens if you don't answer). Prices are the latest saved at each "
+           "book for the same line; side bets are the long-shot finder's best singles and same-game parlays.",
+           "Tap a choice and press its button: bets go to your Bet Log at that book and price. Paste capper picks "
+           "from Discord to lock them, and copy the members' poll."),
     "70": ("The day's decisions in one place: what to publish, pause, keep testing and bet.",
            "Each order says why (its 45-day record and the close). Approve a ⏸ Pause and that market leaves 💰, 🔒 and "
            "the strongest list from today.",
@@ -245,7 +251,7 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
     "80": ("Side bets the bot finds in every player's alt ladder: singles and same-game parlays.",
            "Singles are rungs worth more than their price at the honest chance. Each parlay is built on one or two value "
            "long shots plus the likeliest legs of the same game, and says what price your book must pay to be worth it.",
-           "Pocket stakes only ($2-$5). Log what you play; the record shows singles, parlays and parlays one leg short."),
+           "Pocket stakes only (two to five dollars). Log what you play; the record shows singles, parlays and parlays one leg short."),
     "71": ("Every change to the model and its rules, dated.",
            "Pick a change to see the shown picks' record in the 30 days before and after it.",
            "Log your own changes by hand too, so every result has a reason next to it."),

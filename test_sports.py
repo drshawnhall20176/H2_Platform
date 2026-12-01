@@ -122,7 +122,8 @@ def test_owner_only_pages_match_expected_titles():
                      "Model Dashboard", "First Innings Totals", "Player Lines", "Slip Lab",
                      "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script",
                      "Pocket Plays", "Morning Orders", "Experiment Log", "H2 Line", "Capper League", "Risk Desk",
-                     "Book Accounts", "Data Moat", "Business", "Responsible Gaming"}, gated
+                     "Book Accounts", "Data Moat", "Business", "Responsible Gaming", "Owner's Card",
+                     "Long-shot Finder", "Options for you"}, gated
     # Nov 14: Tennis Lab, International Hoops and Long Shots opened to the public build
     all_titles = set(re.findall(r'\("([^"]+)",\s*"[^"]*",\s*"[^"]*"\)', src))
     assert gated <= all_titles, f"gated titles not found in _META: {gated - all_titles}"
@@ -618,7 +619,8 @@ def test_sidebar_sections_match_the_documented_grouping():
         "46": "🔬 DEEP RESEARCH", "47": "🔬 DEEP RESEARCH", "55": "🔬 DEEP RESEARCH", "58": "🔬 DEEP RESEARCH",
         "16": "🔍 SELF-GRADING & PROOF", "17": "🔍 SELF-GRADING & PROOF",
         "18": "🔍 SELF-GRADING & PROOF", "64": "🔍 SELF-GRADING & PROOF", "65": "🔍 SELF-GRADING & PROOF", "68": "🔍 SELF-GRADING & PROOF", "69": "🔍 SELF-GRADING & PROOF", "19": "🔍 SELF-GRADING & PROOF",
-        **{k: "🔍 SELF-GRADING & PROOF" for k in ("70", "71", "72", "73", "74", "75", "76", "77", "78")}, "40": "🔍 SELF-GRADING & PROOF",
+        **{k: "🔍 SELF-GRADING & PROOF" for k in ("70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80",
+                                                 "81")}, "40": "🔍 SELF-GRADING & PROOF",
         "41": "🔍 SELF-GRADING & PROOF", "42": "🔍 SELF-GRADING & PROOF", "48": "🔍 SELF-GRADING & PROOF", "51": "🔍 SELF-GRADING & PROOF", "56": "🔍 SELF-GRADING & PROOF", "49": "💼 INVESTOR RELATIONS", "50": "🎯 RECOMMENDATIONS", "53": "🎯 RECOMMENDATIONS", "54": "🛰️ LIVE SIGNALS",
         "20": "📣 OPS & CONTENT", "21": "📣 OPS & CONTENT", "22": "📣 OPS & CONTENT",
     }

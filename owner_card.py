@@ -153,3 +153,55 @@ def headline(rows: Sequence[Dict], paused: Dict[str, str]) -> str:
 
 def stake_dollars(units: float, unit_dollars: float) -> float:
     return round(float(units or 0) * float(unit_dollars or 0), 2)
+
+
+def today(day: str, now) -> Tuple[List[Dict], List[Dict], Dict[str, str]]:
+    """(rows, extra, paused) exactly as the Owner's card builds them (views/79_Owners_Card.py), for pages that need the
+    card without drawing it (Dec 1: Options for you). `now`: an aware datetime (ET)."""
+    import components as C
+    import customer_today as CT
+    import focus_list as FL
+    import market_guide as MG
+    import orders as OR
+    import shutoff as SO
+    import todays_best as TB
+    from datetime import date as _date
+    props = TB.collect(day, list(CT.PROPS_SPORTS)).get("rows") or []
+    reads = []
+    for sp in CT.PROPS_SPORTS:
+        try:
+            reads += [dict(r, sport=r.get("sport") or sp) for r in TB.load_reads(sp, day)]
+        except Exception:                                       # noqa: BLE001
+            pass
+    props = FL.merge_props(reads, props)
+    try:
+        winners = TB.winner_rows(day)
+    except Exception:                                           # noqa: BLE001
+        winners = []
+    try:
+        guide = MG.guide(_date.fromisoformat(day), is_off=lambda sp, mk: SO.is_off(sp, mk, "money", manual=False))
+    except Exception:                                           # noqa: BLE001
+        guide = []
+    decisions = OR.load(day)
+    owner_paused = SO.owner_paused()
+    listed = FL.build(props, winners, kinds=FL.KINDS, parse_time=C._kick_dt)
+    try:
+        import rule_scoreboard as RS
+        rules = RS.by_key(RS.load())
+        for r in listed:
+            rr = rules.get(RS.row_rule_key(r) or "")
+            if rr and rr.get("stage") in ("Live test", "Proven") and r["kind"] in (FL.GAP, FL.TRACK):
+                r["kind"] = FL.BET
+                r["what"] = f"{rr.get('label') or 'Rule'} — moved to {rr['stage']} by its record"
+    except Exception:                                           # noqa: BLE001
+        pass
+
+    def begun(r):
+        k = C._kick_dt(r.get("time"))
+        try:
+            return k is not None and k <= now
+        except TypeError:
+            return False
+
+    rows = build([r for r in listed if not begun(r)], guide, decisions, owner_paused)
+    return rows, extra_card_rows(decisions, rows), paused_today(decisions, owner_paused)
