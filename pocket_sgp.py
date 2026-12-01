@@ -12,8 +12,9 @@ Source: the full alt ladders the long-shot scan prices every few hours (long_sho
 every player in every game, the honest tail-corrected chance and the long shots' own record, the same numbers the
 player cards show), not only the +400 list.
 
-  SINGLES -- a rung worth more than its price at the honest chance (EV > 0), priced +SINGLE_MIN_PRICE or longer, no
-             flag, the model and the book agreeing on the player's normal night; one per player, best value first.
+  SINGLES -- a rung worth more than its price at the honest chance (EV > 0), priced +SINGLE_MIN_PRICE or longer, an
+             honest chance of SINGLE_MIN_CHANCE+, no flag, the model and the book agreeing on the player's normal
+             night; one per player, tested markets first, then the most probable.
   SAME-GAME PARLAYS -- one per game, built like his ticket:
              * 1-2 ANCHORS: value long shots (EV > 0, +ANCHOR_MIN_PRICE or longer), tested markets first;
              * SUPPORT legs: the likeliest rungs in the same game (honest chance SUPPORT_MIN_CHANCE+, priced fair or
@@ -37,6 +38,8 @@ KEY = "pocketsgp:{sport}:{date}"
 SPORTS = ("NFL", "NCAAF", "NBA", "NHL")
 SINGLE_MIN_PRICE = 200
 SINGLES_N = 8
+SINGLE_MIN_CHANCE = 0.08          # Dec 1 dry run: ranking by value alone picked +2200-+2700 tails (5-7%) -- the model's
+ANCHOR_MIN_CHANCE = 0.06          #   least reliable zone; the most probable value long shots first, as the site does
 ANCHOR_MIN_PRICE = 250
 MAX_ANCHORS = 2
 SUPPORT_MIN_CHANCE = 0.55
@@ -75,14 +78,14 @@ def _ok(r: Dict) -> bool:
         return False
 
 
-def _value(r: Dict, min_price: float) -> bool:
+def _value(r: Dict, min_price: float, min_chance: float = 0.0) -> bool:
     return ((_f(r.get("Price")) or -9999) >= min_price and (_f(r.get("EV per $1")) or -1) > 0
-            and (_f(r.get("Honest chance")) or 0) > 0 and _ok(r))
+            and (_f(r.get("Honest chance")) or 0) > max(min_chance, 0.0) and _ok(r))
 
 
 def singles(rows: Iterable[Dict], n: int = SINGLES_N) -> List[Dict]:
-    ok = [r for r in rows or [] if _value(r, SINGLE_MIN_PRICE)]
-    ok.sort(key=lambda r: (not r.get("tested"), -(_f(r.get("EV per $1")) or 0), -(_f(r.get("Honest chance")) or 0)))
+    ok = [r for r in rows or [] if _value(r, SINGLE_MIN_PRICE, SINGLE_MIN_CHANCE)]
+    ok.sort(key=lambda r: (not r.get("tested"), -(_f(r.get("Honest chance")) or 0), -(_f(r.get("EV per $1")) or 0)))
     out, seen = [], set()
     for r in ok:
         if r.get("Player") in seen:
@@ -118,7 +121,7 @@ def _both_big(a: Dict, b: Dict) -> bool:
 
 def parlay(game_rows: Sequence[Dict]) -> Optional[Dict]:
     """One same-game ticket from one game's ladder rows, or None."""
-    anchors = [r for r in game_rows if _value(r, ANCHOR_MIN_PRICE)]
+    anchors = [r for r in game_rows if _value(r, ANCHOR_MIN_PRICE, ANCHOR_MIN_CHANCE)]
     anchors.sort(key=lambda r: (not r.get("tested"), -(_f(r.get("Honest chance")) or 0)))
     legs: List[Dict] = []
     for r in anchors:

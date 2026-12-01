@@ -115,7 +115,8 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
     import sports
     now = now or datetime.now(timezone.utc)
     sp = sports.get(sport)
-    _, meta = sp.engine.build_slate(day)
+    slate_rows, meta = sp.engine.build_slate(day)
+    team_by = {PE.norm_name(str(r.get("Player") or "")): r.get("Team") for r in slate_rows or []}   # Dec 1: finder
     def _today(m):                                              # NFL's slate is the week: keep today's games
         d = sports.game_dt(m.get("game_date"))
         return d.strftime("%Y-%m-%d") == day if d else str(m.get("game_date") or day)[:10] == day
@@ -157,7 +158,8 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
         found += [_slim(r, sport, g["label"], t) for r in rows
                   if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV before record", r.get("EV per $1")) or 0) > 0
                   and r.get("Market") not in SKIP.get(sport, ())]
-        ladder += [dict(_slim(r, sport, g["label"], t), Team=r.get("Team"), _n=r.get("_n")) for r in rows
+        ladder += [dict(_slim(r, sport, g["label"], t), _n=r.get("_n"),
+                        Team=r.get("Team") or team_by.get(PE.norm_name(str(r.get("Player") or "")))) for r in rows
                    if (r.get("Price") or -9999) >= LADDER_MIN_PRICE and (r.get("EV per $1") or -1) >= LADDER_MIN_EV]
     found.sort(key=lambda r: -(r.get("Honest chance") or 0))
     res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games, "ladder": ladder}
