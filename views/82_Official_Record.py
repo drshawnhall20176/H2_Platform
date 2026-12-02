@@ -63,12 +63,14 @@ if rows:
             return ""
     df = pd.DataFrame([{
         "Captured (ET)": _when(r.get("first_seen")), "Sport": r.get("sport"),
-        "Lane": names.get(f"lane:{r.get('lane')}", r.get("lane")), "Pick": r.get("pick"),
+        "Lane": names.get(f"lane:{r.get('lane')}", r.get("lane")), "Player": r.get("player"),
+        "Pick": r.get("pick"), "Game": r.get("game"),
         "Price": None if r.get("price") is None else f"{float(r['price']):+.0f}",
         "Book / app": r.get("app") or r.get("book"), "Stake (u)": r.get("stake"),
         "Result": r.get("result") or "open", "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)}
         for r in rows])
-    _cl.auto_table(df, hide_index=True, width="stretch")
+    _cl.auto_table(df, hide_index=True, width="stretch",       # Dec 2 (owner): a tap opens the player's card
+                   caption="Tick the box at the left of a row to open the player's card.")
 st.caption("Pick'em legs carry no price of their own: each is scored at the price that makes the app's 3-pick power "
            "entry break even (Pick6 5× → 58.5% a leg → −141; PrizePicks and Underdog 6× → 55.0% → −122). A player who doesn't play is a void. The rules behind "
            "each lane are on Today; nothing here is ever removed or re-priced.")
