@@ -549,7 +549,7 @@ except Exception:                                               # noqa: BLE001
     pass
 
 st.caption("Every game, every lean and the full board are under Games and All picks in the sidebar. "
-           "How these pick types have graded is under Track record.")
+           "How these pick types have graded is under Pick-type history; the bets themselves are on the Official record.")
 
 st.caption("Beta sports are tracking only: their record is not proven yet, and they are not counted in the picks above.")
 st.caption(CT.DISCLAIMER)

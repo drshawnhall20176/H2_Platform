@@ -3,7 +3,7 @@ import tour as T
 
 def test_steps_cover_the_honest_reading_rules():
     text = " ".join(b for _, b in T.STEPS)
-    assert "earned chance" in text and "🃏 Bet" in text and "🧪 Tracking" in text and "Track record" in text
+    assert "earned chance" in text and "🃏 Bet" in text and "🧪 Tracking" in text and "Official record" in text
     assert 5 <= len(T.STEPS) <= 8
 
 

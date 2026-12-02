@@ -25,7 +25,7 @@ def test_four_sections_plain_names_and_no_page_listed_twice():
     assert NL.commercial_section("Game Lab") == NL.RESEARCH and NL.commercial_section("Players") == NL.RESEARCH
     assert NL.commercial_section("Model Record") == NL.RECORD
     assert (NL.label("Game Lab"), NL.label("Best Bets"), NL.label("Model Record"), NL.label("Analyst Desk")) == (
-        "Games", "All picks", "Track record", "Daily write-up")
+        "Games", "All picks", "Pick-type history", "Daily write-up")
     assert NL.label("Something Else") == "Something Else"
     for beta in ("Soccer Lab", "International Hoops", "Tennis Lab"):
         assert NL.commercial_section(beta) == NL.BETA
