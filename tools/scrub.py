@@ -1,18 +1,22 @@
-"""Dec 2 12:20 PM: is the official record capturing? Counts only (model picks; no owner bets)."""
-import collections
+"""Dec 2 evening: the strongest pick'em legs right now (model reads, not bets): top lines per app, not started."""
 from datetime import datetime, timezone
-import pytz
-import official as OF, pick_ledger as PL, pickem as PK, pickem_slip as PKS, customer_today as CT
+import pickem as PK, pickem_slip as PKS
 day = "2026-12-02"
-rows = OF.rows_between(day, day)
-print("captured:", len(rows), dict(collections.Counter((r.get("lane"), r.get("sport"), r.get("app") or r.get("book")) for r in rows)))
-print("first_seen sample:", sorted(r.get("first_seen") for r in rows)[:3])
 now = datetime.now(timezone.utc)
-for app, cfg in PK.APPS.items():
-    mult = (cfg.get("power") or {}).get(3)
-    if not mult: continue
+for app in ("pick6", "prizepicks", "underdog"):
     b = PKS.board(app, day) or {}
-    latest = b.get("latest") or []
-    over = [x for x in latest if (x.get("chance") or 0) >= 0.6 and x.get("basis") == "books"]
-    top = CT.pickem_edges(latest, PK.breakeven(mult, 3), now=now, parse_time=None, n=500, one_per_game=False)
-    print(f"{app}: board at {b.get('at')}, {len(latest)} lines, {len(over)} books-checked 60%+, {len(top)} clear bar")
+    legs = []
+    for x in b.get("latest") or []:
+        if x.get("basis") != "books" or x.get("far") or x.get("blocked"):
+            continue
+        try:
+            k = datetime.fromisoformat(str(x.get("kickoff")).replace("Z", "+00:00"))
+            if k <= now:
+                continue
+        except Exception:
+            pass
+        legs.append(x)
+    legs.sort(key=lambda x: -(x.get("chance") or 0))
+    print(f"== {app}: board {b.get('at')}, {len(legs)} live books-checked lines")
+    for x in legs[:22]:
+        print(f"  {x.get('chance'):.3f} need {x.get('needed')} | {x.get('sport')} | {x.get('player')} | {x.get('market')} {x.get('side')} {x.get('app_line')} | book line {x.get('book_line')} | {x.get('game')} | {str(x.get('kickoff'))[:16]}")
