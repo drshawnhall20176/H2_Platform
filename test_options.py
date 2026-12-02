@@ -174,3 +174,13 @@ def test_no_price_pick_gets_one_answer_everywhere():
 def test_owners_card_opens_a_chosen_card_once():
     src = open("views/79_Owners_Card.py").read()
     assert "on_change=_oc_chosen" in src and 'st.session_state.pop("_oc_open_now", None)' in src
+
+
+def test_side_bets_stake_a_tenth_of_the_unit():
+    import options as OP
+    # Dec 2 (owner: 1% of bankroll is the unit): a $0.58 unit makes a side bet $0.10 (the books' minimum), a $20 unit $2
+    assert OP.side_stake(0.58) == 0.10 and OP.side_stake(20) == 2.0 and OP.side_stake(None) == OP.SINGLE_STAKE
+    board = {"singles": [{"sport": "NBA", "pick": "A 4+ Threes", "Honest chance": 0.11, "Price": 1120,
+                          "EV per $1": 0.3}], "parlays": []}
+    got = OP.side_options(board, {}, lambda r: [], unit=20)
+    assert got[0]["choices"][0]["stake"] == 2.0 and "0.1 unit" in got[0]["choices"][0]["label"]
