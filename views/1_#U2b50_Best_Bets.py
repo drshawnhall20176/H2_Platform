@@ -588,7 +588,7 @@ if _props_model:
                "defense gives up in this stat to his role, A+ (the most in the league) to F — a description, not a "
                "chance (the projection already counts it). **Money score**: what the price pays "
                "per $1, from a chance that trusts the model only as far as its record against the books has earned "
-               "(refit every morning). Shown beside 💰 while it builds a live record — see Track record for how 💰 picks "
+               "(refit every morning). Shown beside 💰 while it builds a live record — see Pick-type history for how 💰 picks "
                "have actually done. **Earned %**: the model's chance corrected to its track "
                "record (the books' chance plus the part of the model's disagreement that has paid off) — the model's "
                "60–80% picks have hit about 55%, and Earned % says so. Judge a pick by Earned %, not Model %.")

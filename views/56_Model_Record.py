@@ -17,6 +17,10 @@ C.base_css()
 C.page_header("📊", "Model Record",
               "How the model's picks have actually graded over the last 30 days, by sport and pick type. Every row "
               "shows how many picks it rests on and the 90% range around its hit rate.")
+# Dec 2 (owner: "Official Record and Track Record may be confusing"): one record of bets, and this page is research
+st.info("🏁 **H2's betting record is the Official record** (Track record → Official record): every pick H2 presents "
+        "as a bet since Dec 2, 2026, with its profit and ROI. This page is the research history behind it — how each "
+        "kind of pick has graded, including the ones H2 doesn't bet.")
 
 live = [s.key for s in sports.enabled_sports() if sports.in_season(s.key)]
 

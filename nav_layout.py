@@ -37,7 +37,7 @@ LAYOUT: Dict[str, tuple] = {
     RESEARCH: (("Game Lab", "Games"), ("Players", "Players"), ("Soft Spots", "Weak defenses"), ("Alt Lines", "Alt-line hit rates"), ("Trends Finder", "Trends finder"),
                ("League Schedules", "Schedule"),
                ("Analyst Desk", "Daily write-up"), ("Game Watch", "Game watch"), ("Bullpen Watch", "Bullpens")),
-    RECORD: (("Official Record", "Official record"), ("Model Record", "Track record"), ("Market Guide", "Play / watch / pass"),
+    RECORD: (("Official Record", "Official record"), ("Model Record", "Pick-type history"), ("Market Guide", "Play / watch / pass"),
              ("Analyst Record", "Analyst record")),
     BETA: (("Tennis Lab", "Tennis"), ("International Hoops", "International hoops"), ("Soccer Lab", "Soccer")),
 }
