@@ -6,7 +6,8 @@ against their own projection, "Line pick" on 0.2-point edges and on markets the 
 under break-even, and the Analyst's cold markets kept off one card only. Every page now asks this module.
 
   * lean_ok(r, sport)        -- a player read worth showing as a lean: earned chance clear of 50%, not against its own
-                                projection by a real margin, not a cold market, and its market not paused.
+                                projection by a real margin, the books' no-vig price not leaning the other way, not a
+                                cold market, and its market not paused.
   * line_pick_ok(w)          -- a game's "Line pick": the model 1+ point (hockey: 0.25 goal) off the line, market not
                                 paused by the owner.
   * entry_ok(chance, need)   -- a pick'em leg worth an "Entry" button: at or above the app's break-even.
@@ -49,6 +50,15 @@ def against_projection(r: Dict) -> bool:
         return False
     margin = max(1.0, 0.15 * abs(line))
     return (side == "Over" and proj <= line - margin) or (side == "Under" and proj >= line + margin)
+
+
+def market_side(r: Dict) -> Optional[float]:
+    """The books' no-vig chance of the pick's side, when the row carries one (never for pick'em-only lines).
+    Dec 2 (Week 1, item 1): on graded reads since Nov 21, reads whose side the books also favored returned +0.7% in
+    the NBA against -3.6% when the books leaned the other way; NHL -3.2% vs -13.0%; NCAAF -6.3% vs -15.5%."""
+    if r.get("pickem_only") or r.get("Pickem"):
+        return None
+    return _f(r.get("p_market") if r.get("p_market") is not None else r.get("MarketProb"))
 
 
 def paused(sport: Optional[str], market: Optional[str]) -> bool:
@@ -96,6 +106,9 @@ def why_not(r: Dict, sport: Optional[str] = None, cold_table: Optional[Dict] = N
         return "a coin flip, or the other side is likelier"
     if against_projection(r):
         return "against its own projection"
+    mk_side = market_side(r)
+    if mk_side is not None and mk_side < 0.5 - NO_LEAN:
+        return "the books lean the other way"
     mk, sd = r.get("market") or r.get("Market"), r.get("side") or r.get("Side")
     if cold(sp, mk, sd, cold_table):
         return "a cold market — its calls have been running well below their stated chance"

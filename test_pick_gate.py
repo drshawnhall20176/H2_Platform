@@ -47,3 +47,10 @@ def test_a_deep_loser_passes_before_thirty_picks_and_the_close_never_holds_it():
     assert MG.status(rec) == MG.PASS
     call = OR.conductor_call({"kind": "pause", "n": 29, "roi": -0.508, "moved": 21, "beat": 19})
     assert call[0] == "approve"
+
+
+def test_a_read_the_books_lean_against_is_no_lean():
+    r = {"side": "Under", "line": 24.5, "earned": 0.54, "market": "Points", "p_market": 0.46}
+    assert PG.why_not(r, "NBA", cold_table={}) == "the books lean the other way"
+    assert PG.lean_ok(dict(r, p_market=0.51), "NBA", cold_table={})
+    assert PG.lean_ok(dict(r, p_market=0.40, pickem_only=True), "NBA", cold_table={})   # no book behind a pick'em line
