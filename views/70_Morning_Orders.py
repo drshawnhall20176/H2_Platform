@@ -2,6 +2,7 @@
 Morning Orders (Dec 1, owner: "direct the orchestra") -- the day's decisions, drafted by the platform, approved or
 overridden by the owner. Owner Office only. Rules: orders.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime, timezone
 
 import pandas as pd
@@ -124,7 +125,7 @@ for kind, title in (("pause", "⏸ Pause"), ("resume", "▶️ Resume"), ("publi
 
 if paused:
     with st.expander(f"⏸ Markets you've paused — {len(paused)}"):
-        st.dataframe(pd.DataFrame([{"Sport": k.split("|")[0], "Market": k.split("|", 1)[1], "Since": v["since"],
+        _cl.auto_table(pd.DataFrame([{"Sport": k.split("|")[0], "Market": k.split("|", 1)[1], "Since": v["since"],
                                     "Why": v.get("why")} for k, v in paused.items()]), hide_index=True, width="stretch")
 
 with st.expander("🗂 Decision history"):
@@ -132,7 +133,7 @@ with st.expander("🗂 Decision history"):
     if not h:
         st.caption("No decisions yet.")
     else:
-        st.dataframe(pd.DataFrame([{"Day": x.get("day"), "Order": OR.KINDS.get(x.get("kind"), x.get("kind")),
+        _cl.auto_table(pd.DataFrame([{"Day": x.get("day"), "Order": OR.KINDS.get(x.get("kind"), x.get("kind")),
                                     "Sport": x.get("sport"), "Market / pick": x.get("pick") or x.get("market"),
                                     "Decision": DEC.get(x.get("decision"), x.get("decision")),
                                     "By": "🤖 auto" if x.get("by") == "auto" else "you", "Why": x.get("note"),

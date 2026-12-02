@@ -6,6 +6,7 @@ but it runs on the shared concurrent backend: one hydrated request per hitter, p
 lineup detection, and a real Confirmed/Projected badge. Loads a full slate in seconds.
 """
  
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
@@ -296,21 +297,21 @@ else:
         st.markdown("**🎯 Top HR probability** (matchup-aware)")
         if "HR%" in df.columns:
             top_hr = df.nlargest(8, "HR%")[["Hitter", "Team", "Opp Pitcher", "HR%"]]
-            st.dataframe(top_hr.style.format({"HR%": "{:.1%}"}), hide_index=True, width="stretch")
+            _cl.auto_table(sport="MLB", data=top_hr.style.format({"HR%": "{:.1%}"}), hide_index=True, width="stretch")
         else:
-            st.dataframe(df.nlargest(8, "PowerIndex")[["Hitter", "Team", "Opp Pitcher", "PowerIndex"]],
+            _cl.auto_table(sport="MLB", data=df.nlargest(8, "PowerIndex")[["Hitter", "Team", "Opp Pitcher", "PowerIndex"]],
                          hide_index=True, width="stretch")
     with lc2:
         st.markdown("**Best total-bases plays**")
         if "TB1.5%" in df.columns:
             top_tb = df.nlargest(8, "TB1.5%")[["Hitter", "Team", "Opp Pitcher", "TB1.5%"]]
-            st.dataframe(top_tb.style.format({"TB1.5%": "{:.1%}"}), hide_index=True, width="stretch")
+            _cl.auto_table(sport="MLB", data=top_tb.style.format({"TB1.5%": "{:.1%}"}), hide_index=True, width="stretch")
     with lc3:
         st.markdown("**Platoon-advantage bats**")
         sort_key = "HR%" if "HR%" in df.columns else "PowerIndex"
         adv = df[df["Advantage"] == "Advantage"].nlargest(8, sort_key)
         fmtcol = {sort_key: "{:.1%}"} if sort_key == "HR%" else {}
-        st.dataframe(adv[["Hitter", "Team", "Hand", "Opp Hand", sort_key]].style.format(fmtcol),
+        _cl.auto_table(sport="MLB", data=adv[["Hitter", "Team", "Hand", "Opp Hand", sort_key]].style.format(fmtcol),
                      hide_index=True, width="stretch")
 
 # --- Statcast: due-to-homer regression candidates --------------------------
@@ -319,7 +320,7 @@ if not df.empty and "Due" in df.columns:
                 "(positive = hitting the ball harder than the HR count shows)")
     due = df[df["Due"] > 0].nlargest(10, "Due")[
         ["Hitter", "Team", "Opp Pitcher", "Barrel%", "xHR/PA", "HR%", "Due"]]
-    st.dataframe(
+    _cl.auto_table(sport="MLB", data=
         due.style.format({"Barrel%": "{:.1%}", "xHR/PA": "{:.1%}", "HR%": "{:.1%}", "Due": "{:+.1%}"})
         .theme_gradient(cmap="RdYlGn", subset=["Due"]),
         hide_index=True, width="stretch")
@@ -339,7 +340,7 @@ if sc:
                     "regression. A different question from \"Due to homer\" above — this is about "
                     "OVERALL offensive value (every batted ball and walk), not power specifically.")
         rdf = pd.DataFrame(reg_table)[["Hitter", "Team", "PA", "wOBA", "xwOBA", "Delta", "Tag"]]
-        st.dataframe(
+        _cl.auto_table(sport="MLB", data=
             rdf.style.format({"wOBA": "{:.3f}", "xwOBA": "{:.3f}", "Delta": "{:+.3f}"})
             .theme_gradient(cmap="RdYlGn_r", subset=["Delta"]),   # reversed: negative delta = green (good)
             hide_index=True, width="stretch")
@@ -538,7 +539,7 @@ for m in meta_sorted:
                     if not flagged:
                         st.caption("No hitters with 5+ straight games started in this window.")
                     else:
-                        st.dataframe(
+                        _cl.auto_table(sport="MLB", data=
                             pd.DataFrame(flagged)[["name", "consecutive_games_started", "tag"]]
                             .rename(columns={"name": "Hitter", "consecutive_games_started": "Streak", "tag": "Tag"}),
                             hide_index=True, width="stretch")
@@ -628,7 +629,7 @@ for m in meta_sorted:
             if show_l5:
                 with st.spinner(f"Loading {m['away_name']}'s last 5 games..."):
                     sub = _add_l5_columns(sub)
-            st.dataframe(style_hitters(sub), width="stretch", hide_index=True,
+            _cl.auto_table(sport="MLB", data=style_hitters(sub), width="stretch", hide_index=True,
                         column_config=_col_cfg)
         with t_home:
             if away_bullpen_on:
@@ -640,7 +641,7 @@ for m in meta_sorted:
             if show_l5:
                 with st.spinner(f"Loading {m['home_name']}'s last 5 games..."):
                     sub = _add_l5_columns(sub)
-            st.dataframe(style_hitters(sub), width="stretch", hide_index=True,
+            _cl.auto_table(sport="MLB", data=style_hitters(sub), width="stretch", hide_index=True,
                         column_config=_col_cfg)
  
 st.caption("HR% / Hit% / TB1.5% / SO Prob are matchup-aware model probabilities for TODAY's game: "

@@ -2,6 +2,7 @@
 Capper League (Dec 1, owner: industry item 5) -- the people who pick for H2, scored the way the model is. Owner Office
 only. Rules: league.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import pandas as pd
@@ -34,7 +35,7 @@ with tab1:
     if not rows:
         st.info("No graded picks yet. Add a capper and his picks in the next tab; they're graded the morning after.")
     else:
-        st.dataframe(pd.DataFrame([{"Capper": r["name"], "Who": r["kind"], "Record": f"{r['w']}–{r['l']}",
+        _cl.auto_table(pd.DataFrame([{"Capper": r["name"], "Who": r["kind"], "Record": f"{r['w']}–{r['l']}",
                                     "Units": round(r["units"], 1), "Return": r["roi"], "Beat the close": r["beat"],
                                     "Closes that moved": r["moved"]} for r in rows]), hide_index=True, width="stretch",
                      column_config={"Return": st.column_config.NumberColumn(format="percent"),
@@ -80,6 +81,6 @@ with tab2:
     mine = LG.picks(who, _day)
     if mine:
         st.markdown(f"**{who}'s picks today**")
-        st.dataframe(pd.DataFrame([{"Pick": r.get("pick"), "Price": r.get("price"), "Game": r.get("game"),
+        _cl.auto_table(pd.DataFrame([{"Pick": r.get("pick"), "Price": r.get("price"), "Game": r.get("game"),
                                     "Locked (UTC)": str(r.get("first_seen") or "")[11:16]} for r in mine]),
                      hide_index=True, width="stretch")

@@ -2,6 +2,7 @@
 Data Moat (Dec 1, owner: industry item 7) -- what H2 owns that can't be rebuilt, and the files it could license.
 Owner Office only. Rules: data_moat.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -37,10 +38,10 @@ if st.session_state.get("dm_go"):
                    {"icon": "📚", "value": str(len(tot)), "label": "Data sets"},
                    {"icon": "📅", "value": str(min(x for x in df["first"] if x) if any(df["first"]) else "—"),
                     "label": "Oldest"}])
-        st.dataframe(tot[["set", "what", "rows", "first", "last"]].rename(columns=str.title), hide_index=True,
+        _cl.auto_table(tot[["set", "what", "rows", "first", "last"]].rename(columns=str.title), hide_index=True,
                      width="stretch")
         with st.expander("By sport"):
-            st.dataframe(df[["set", "sport", "rows", "first", "last"]].rename(columns=str.title), hide_index=True,
+            _cl.auto_table(df[["set", "sport", "rows", "first", "last"]].rename(columns=str.title), hide_index=True,
                          width="stretch")
 
 st.markdown("#### 📦 Licensable files")

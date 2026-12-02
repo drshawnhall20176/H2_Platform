@@ -6,6 +6,7 @@ Every upcoming match the books price, saved every 3 hours by capture-intl (socce
 (soccer_model.py), Pinnacle's no-vig "fair" chance, the best US price, totals and Asian handicap, and a 📈 flag when a
 US price beats the sharp line. Player props (soccer_props.py) load on demand for one match (~3 Odds API credits).
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -226,7 +227,7 @@ else:
     c3.metric("📈 result flags", f"{vw}-{vn - vw}", f"{rec['value_units']:+.2f} units", delta_color="off")
 fin = C.by_kickoff(done)[-30:][::-1]
 if fin:
-    st.dataframe(pd.DataFrame([{"Kickoff (ET)": _ko(p), "Match": f"{p['home']} vs {p['away']}",
+    _cl.auto_table(sport="SOCCER", data=pd.DataFrame([{"Kickoff (ET)": _ko(p), "Match": f"{p['home']} vs {p['away']}",
                                 "Score": f"{int(p['final_home'])}–{int(p['final_away'])}",
                                 "Model H / D / A": "—" if p.get("p_home") is None else
                                 f"{_pct(p['p_home'])} / {_pct(p['p_draw'])} / {_pct(p['p_away'])}",

@@ -16,6 +16,7 @@ Today's best, Best Bets and My Coach use). A page's own number stays only as the
 never as a second answer. `agrees` flags where the page's own number would have said the other side.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 import re
 import unicodedata
@@ -199,7 +200,7 @@ def show_player_calls(st, reads: Dict[Tuple[str, str], Dict], player, sport_labe
                    "below are history only — not a call.")
         return
     import pandas as pd
-    st.dataframe(pd.DataFrame(rows)[["Market", "Line", "Model proj", "Model call", "Chance", "Use"]]
+    _cl.auto_table(pd.DataFrame(rows)[["Market", "Line", "Model proj", "Model call", "Chance", "Use"]]
                  .style.format({"Line": "{:g}", "Model proj": "{:.1f}", "Chance": "{:.0%}"}, na_rep="—"),
                  hide_index=True, width="stretch")
     st.caption("This is the platform's one model — the same read Today's best, Best Bets and My Coach use. "

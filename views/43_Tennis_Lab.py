@@ -6,6 +6,7 @@ capture-intl workflow with the model's read: surface Elo win chance vs the marke
 game handicap vs the posted lines, and a tracking pick where the model clears its bar. Graded from ESPN results.
 Model: tennis_model.py; capture / grading / record: intl_picks.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -171,7 +172,7 @@ st.markdown(f"##### Priced by the odds feed ({len(priced)})")
 if not priced:
     st.info("No main-tour matches priced right now. The odds feed only covers the main ATP and WTA events.")
 else:
-    st.dataframe(pd.DataFrame([{
+    _cl.auto_table(sport="TENNIS", data=pd.DataFrame([{
         "Start (ET)": _start(p),
         "Event": T.event_label(p),
         "Match": f"{p['home']} vs {p['away']}",
@@ -194,7 +195,7 @@ if not fav:
     st.caption("Nothing graded yet — results are matched every 3 hours.")
 else:
     names = {"priced": "Main-tour events (odds feed)", "espn": "Everything else (WTA 125, Challengers...)"}
-    st.dataframe(pd.DataFrame([{"Events": names[k], "Graded": r["n"], "Favorite won": f"{r['rate']:.0%}",
+    _cl.auto_table(sport="TENNIS", data=pd.DataFrame([{"Events": names[k], "Graded": r["n"], "Favorite won": f"{r['rate']:.0%}",
                                 "Model said": f"{r['said']:.0%}"} for k, r in fav.items()]), hide_index=True, width="stretch")
     st.caption("If the favorite wins about as often as the model said, its chances are honest for those events — the "
                "first step before trusting its fair prices there.")
@@ -203,7 +204,7 @@ rec = IP.record(done)
 if rec:
     st.markdown("##### Tracking record")
     names = {"ml": "Match winner", "spread": "Game handicap", "total": "Total games"}
-    st.dataframe(pd.DataFrame([{"Market": names.get(k, k), "Record": f"{r['w']}-{r['l']}" + (f"-{r['p']}" if r["p"] else ""),
+    _cl.auto_table(sport="TENNIS", data=pd.DataFrame([{"Market": names.get(k, k), "Record": f"{r['w']}-{r['l']}" + (f"-{r['p']}" if r["p"] else ""),
                                 "Profit (units)": f"{r['units']:+.1f}", "Per $1": "—" if r["roi"] is None else f"{r['roi']:+.1%}"}
                                for k, r in rec.items()]), hide_index=True, width="stretch")
 st.caption("Player props (aces, double faults) aren't in the odds feed, so they aren't modeled.")

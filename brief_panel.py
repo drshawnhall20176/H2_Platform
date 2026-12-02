@@ -5,6 +5,7 @@ morning_brief.py saves each note ("brief:<date>:<kind>"); without a private Disc
 place to read it. Owner deployment only -- the notes carry the owner's bets.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 
 def render(day=None) -> bool:
@@ -36,7 +37,7 @@ def render(day=None) -> bool:
                     tdf = pd.DataFrame(b["table"])
                     if "Price" in tdf:
                         tdf["Price"] = tdf["Price"].fillna("—")
-                    st.dataframe(tdf, hide_index=True, width="stretch")
+                    _cl.auto_table(tdf, hide_index=True, width="stretch")
                     for ln in foot:
                         st.caption(C.money_md(ln))
                 else:

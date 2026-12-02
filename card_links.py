@@ -243,45 +243,135 @@ def card_entries(rows: Iterable[Dict]) -> List[Dict]:
     return out
 
 
+CARD_COLS = ("Player", "player", "Fighter", "Game", "game")
+
+
+def _sport_for(row, sport):
+    """The row's own sport, else the page's, else the sport picked in the sidebar."""
+    sp = row.get("Sport") or row.get("sport") or sport
+    if not sp:
+        try:
+            import streamlit as st
+            sp = st.session_state.get("sport")
+        except Exception:                                       # noqa: BLE001
+            sp = None
+    return sp
+
+
+PLAYER_CARD_SPORTS = ("NBA", "NFL", "NCAAF", "NHL", "NCAAMB")     # sports whose props the model reads (player cards)
+
+
+def _game_card_sports():
+    try:
+        import intl_hoops as H
+        import todays_best as TB
+        return set(TB.WINNER_LEAGUES) | set(H.LEAGUES) | {"SOCCER"}
+    except Exception:                                           # noqa: BLE001
+        return {"NCAAMB", "NBA", "NHL", "NCAAF", "TENNIS", "NFL", "SOCCER"}
+
+
+def _name(row):
+    n = row.get("Player") or row.get("player") or row.get("Fighter")
+    return n if n and str(n).strip() not in ("", "—", "nan", "None") else None
+
+
+def linkable(row, sport) -> bool:
+    """A card exists for this row: a player card for a props sport, or a game card for a game-board sport."""
+    sp = str(_sport_for(row, sport) or "").upper()
+    if _name(row) and sp in PLAYER_CARD_SPORTS:
+        return True
+    return bool(row.get("Game") or row.get("game")) and sp in _game_card_sports()
+
+
+def _open_row(row, sport):
+    import streamlit as st
+    sp = _sport_for(row, sport)
+    if not sp:
+        st.toast("Pick a sport to open cards from this table.")
+        return
+    name = _name(row)
+    if name and str(sp).upper() in PLAYER_CARD_SPORTS:
+        open_player_named(sp)(dict(row, Player=name))
+    else:
+        open_game(lambda r: sp)(row)
+
+
+def _records(data):
+    """(DataFrame, rows as small card dicts) -- rows only when the table names a player, fighter or game."""
+    df = getattr(data, "data", data)                            # a Styler keeps its DataFrame in .data
+    cols = [c for c in getattr(df, "columns", []) if c in _CARD_FIELDS]
+    if not ({"Player", "player", "Game", "game", "Fighter"} & set(cols)):
+        return df, []
+    try:
+        recs = df[cols].to_dict("records")                      # only the columns a card needs, never the whole table
+    except Exception:                                           # noqa: BLE001
+        return df, []
+    return df, [{k: v for k, v in r.items() if v is not None and str(v) != "nan"} for r in recs]
+
+
 def auto_table(data, key: Optional[str] = None, sport: Optional[str] = None,
-               caption: Optional[str] = "Tap a row to open its card.", **kwargs) -> None:
+               caption: Optional[str] = "Tap a row to open its card.", **kwargs):
     """Dec 1 (owner: "this should be a standard function in the tables across the site"): st.dataframe for any table
     whose rows are players or games -- a tap opens that row's player card (a "Player" column) or game card (a "Game"
-    column and no player). The row itself is the item, so no page has to keep a parallel list. `sport`: the page's
-    sport; a "Sport" column on the row wins."""
+    column and no player). Any other table is drawn exactly as st.dataframe draws it. `sport`: the page's sport; a
+    "Sport" column on the row wins, then the sidebar's sport. Dec 2: every table on the site goes through here
+    (test_card_links_coverage keeps it that way)."""
     import streamlit as st
-    df = getattr(data, "data", data)                            # a Styler keeps its DataFrame in .data
-    try:
-        recs = df.to_dict("records")
-    except Exception:                                           # noqa: BLE001
-        recs = []
-    cols = set(getattr(df, "columns", []))
-    if not recs or not ({"Player", "player", "Game", "game", "Fighter"} & cols):
-        st.dataframe(data, **kwargs)
-        return
+    df, items = _records(data)
+    if items and not any(linkable(r, sport) for r in items[:50]):
+        items = []                                              # no card for this sport (MLB, UFC ...): a plain table
+    if not items or kwargs.get("on_select") is not None:
+        return st.dataframe(data, **({"key": key} if key else {}), **kwargs)
     if key is None:
-        # Dec 1 (owner: "resource limits"): named from where it's drawn and what it shows -- NOT from its contents,
-        # which change on every refresh and left a stale copy of the rows behind each time
+        # named from where it's drawn and what it shows -- NOT from its contents (a stale copy per refresh, Dec 1)
         import hashlib
-        import inspect
-        f = inspect.stack()[1]
-        first = str(next(iter(recs[0].values()), ""))[:40] if recs else ""
-        sig = repr((f.filename.rsplit("/", 1)[-1], f.lineno, sorted(map(str, cols)), first))
-        key = "at_" + hashlib.md5(sig.encode()).hexdigest()[:12]
-    items = [{k: r.get(k) for k in _CARD_FIELDS if r.get(k) is not None} for r in recs]   # only what a card needs
+        import sys
+        f = sys._getframe(1)
+        first = str(next(iter(items[0].values()), ""))[:40]
+        sig = repr((f.f_code.co_filename.rsplit("/", 1)[-1], f.f_lineno, sorted(map(str, df.columns)), first))
+        key = _unique("at_" + hashlib.md5(sig.encode()).hexdigest()[:12])
+    try:
+        _light_table(data, key, items, lambda row: _open_row(row, sport), caption, **kwargs)
+    except Exception as exc:                                    # noqa: BLE001 -- inside a form (no callbacks allowed)
+        if "form" not in str(exc).lower():
+            raise
+        return st.dataframe(data, **kwargs)
+    return None
 
-    def _open(row):
-        sp = row.get("Sport") or row.get("sport") or sport
-        if not sp:
-            st.toast("Pick a sport to open cards from this table.")
-            return
-        name = row.get("Player") or row.get("player") or row.get("Fighter")
-        if name and str(name).strip() not in ("", "—", "nan"):
-            open_player_named(sp)(dict(row, Player=name))
-        else:
-            open_game(lambda r: sp)(row)
 
-    _light_table(data, key, items, _open, caption, **kwargs)
+def _unique(key: str) -> str:
+    """The same table drawn twice in one run (a loop) gets key, key_2, key_3 ..."""
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        ctx = get_script_run_ctx()
+        used = getattr(getattr(ctx, "shared", ctx), "widget_user_keys_this_run")
+    except Exception:                                           # noqa: BLE001
+        return key
+    k, n = key, 1
+    while k in used:
+        n += 1
+        k = f"{key}_{n}"
+    return k
+
+
+def picker_for(data, key: str, sport: Optional[str] = None, label: str = "Open a card") -> None:
+    """Dec 2: under a table whose rows are used for ticks or edits (so a tap can't be the card link), a chooser that
+    opens a listed player's or game's card -- each player once, then each game once."""
+    df, items = _records(data)
+    if not items:
+        return
+    for r in items:
+        r.setdefault("sport", _sport_for(r, sport))
+    items = [r for r in items if linkable(r, sport)]
+    if not items:
+        return
+    entries = card_entries([dict(r, player=r.get("Player") or r.get("player") or r.get("Fighter"),
+                                 game=r.get("Game") or r.get("game")) for r in items])
+    try:
+        card_picker(entries, key, open_any, lambda e: e.get("_label") or "", label=label)
+    except Exception as exc:                                    # noqa: BLE001 -- inside a form: no chooser there
+        if "form" not in str(exc).lower():
+            raise
 
 
 _CARD_FIELDS = ("Player", "player", "Fighter", "Market", "market", "Game", "game", "Sport", "sport", "Team", "Opp",

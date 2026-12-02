@@ -41,6 +41,7 @@ Moneyline picks already get. Auto-grading doesn't need a live price at all (it o
 real final result), so it's real value here even though CLV tracking isn't possible yet.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 from datetime import datetime
@@ -213,7 +214,7 @@ if game_pick == "All Games":
         st.warning("Not enough real recent data to project any game in this slot yet.")
         st.stop()
 
-    st.dataframe(rows, hide_index=True, width="stretch")
+    _cl.auto_table(sport="MLB", data=rows, hide_index=True, width="stretch")
     st.caption("Model-only — same real gap as the single-game view: this platform's own odds "
               f"provider has no live price for this market. Simulated via a Poisson draw at "
               f"each row's own blended rate, {P.DEFAULT_SIMS:,} trials, reproducible with the "

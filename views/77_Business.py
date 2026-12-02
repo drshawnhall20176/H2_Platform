@@ -2,6 +2,7 @@
 Business Dashboard (Dec 1, owner: industry item 8) -- members, usage, what the data costs and what it earns. Owner
 Office only. Usage counts: usage.py; the month-by-month numbers are the owner's own entries.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -46,7 +47,7 @@ else:
             if aud == "public":
                 pages[slug] = pages.get(slug, 0) + int(v)
     if pages:
-        st.dataframe(pd.DataFrame(sorted(pages.items(), key=lambda kv: -kv[1]), columns=["Page", "Views (members)"]),
+        _cl.auto_table(pd.DataFrame(sorted(pages.items(), key=lambda kv: -kv[1]), columns=["Page", "Views (members)"]),
                      hide_index=True, width="stretch", height=260)
     st.caption("Sessions = browser sessions per day (counts only; no names or addresses kept). The members' page list "
                "is what they actually use — build more of what's at the top.")
@@ -66,7 +67,7 @@ if used:
     by = {}
     for r in used:
         by[r["job"]] = by.get(r["job"], 0) + r["credits"]
-    st.dataframe(pd.DataFrame(sorted(by.items(), key=lambda kv: -kv[1]), columns=["Job", "Credits (30 days)"]),
+    _cl.auto_table(pd.DataFrame(sorted(by.items(), key=lambda kv: -kv[1]), columns=["Job", "Credits (30 days)"]),
                  hide_index=True, width="stretch", height=220)
 
 # ---------------- the owner's numbers
@@ -103,7 +104,7 @@ for r in months:
                  "Cost / member": cost / mem if mem else None, "Paying share": pay / mem if mem else None,
                  "Margin": (rev - cost) / rev if rev else None, "Profit": rev - cost})
 if calc:
-    st.dataframe(pd.DataFrame(calc), hide_index=True, width="stretch", column_config={
+    _cl.auto_table(pd.DataFrame(calc), hide_index=True, width="stretch", column_config={
         "Revenue / paying member": st.column_config.NumberColumn(format="$%.2f"),
         "Cost / member": st.column_config.NumberColumn(format="$%.2f"),
         "Paying share": st.column_config.NumberColumn(format="percent"),

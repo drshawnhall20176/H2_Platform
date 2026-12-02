@@ -10,6 +10,7 @@ shows which angles actually hold up — the claim is predictability and repeatab
 of profit. See analyst.py / analyst_ledger.py for the rules.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import os
 from datetime import datetime, timedelta
 
@@ -561,7 +562,7 @@ with tab_live:
         moved = sum(1 for r in status_rows if r["state"] != A.STATE_POSTED
                     or (r["move_pts"] is not None and abs(r["move_pts"]) >= AT.FLAT_BAND * 100))
         st.write(f"{len(status_rows)} locked at {book_name} for {_where}; {moved} moved, changed line or were pulled since the lock.")
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Game": r["game"],
             **({"Weather": C.weather_label(_active.key, date_str, r["game"])} if _active.key in C.WEATHER_SPORTS else {}),
             "Player": r["player"], "Play": f"{r['side']} {r['line']:g} {r['market']}",
@@ -650,7 +651,7 @@ with tab_proof:
             st.markdown("#### 📏 Game lines — how the model's board did")
             _gl = _GLR.window(_active.key, (datetime.now(pytz.timezone("US/Eastern")) - timedelta(days=1)).date().isoformat())
             if _gl:
-                st.dataframe(pd.DataFrame(_gl), width="stretch", hide_index=True)
+                _cl.auto_table(pd.DataFrame(_gl), width="stretch", hide_index=True)
                 st.caption("1 unit per pick at the price on the board. 💰 Money picks are the tested tag; ✅ Model & "
                            "market agree is the candidate rule being tracked; the Pick and Likely-winner columns are "
                            "information, shown so the whole board is accountable.")
@@ -670,7 +671,7 @@ with tab_proof:
             "95% range": "" if r["ci_low"] is None else f"{r['ci_low']:.0%}–{r['ci_high']:.0%}",
             "Brier": r["brier"], "Status": r["status"], "Rank weight": weights.get(r["angle"]),
         } for r in rows_b])
-        st.dataframe(df, width="stretch", hide_index=True, column_config={
+        _cl.auto_table(df, width="stretch", hide_index=True, column_config={
             "Hit rate": st.column_config.NumberColumn(format="percent"),
             "Model said": st.column_config.NumberColumn(format="percent"),
             "Gap (pts)": st.column_config.NumberColumn(format="%+.1f"),
@@ -682,7 +683,7 @@ with tab_proof:
         rel = A.reliability(history)
         if rel:
             st.markdown("##### Stated chance vs what happened")
-            st.dataframe(pd.DataFrame(rel).rename(columns={"bucket": "Model said", "n": "Calls", "stated": "Avg stated",
+            _cl.auto_table(pd.DataFrame(rel).rename(columns={"bucket": "Model said", "n": "Calls", "stated": "Avg stated",
                                                             "actual": "Actual hit rate"}),
                          width="stretch", hide_index=True,
                          column_config={"Avg stated": st.column_config.NumberColumn(format="percent"),
@@ -694,7 +695,7 @@ with tab_proof:
                    "the market moved toward each angle's calls after they were locked — a read on the angle that "
                    "doesn't have to wait for results.")
     else:
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Angle": r["label"], "Tracked": r["marked"], "Moved toward": r["toward"], "Moved away": r["away"],
             "Flat": r["flat"], "Toward rate": r["toward_rate"],
             "95% range": "" if r["ci_low"] is None else f"{r['ci_low']:.0%}–{r['ci_high']:.0%}", "Status": r["status"],
@@ -705,7 +706,7 @@ with tab_proof:
     recent = sport_rows[-15:][::-1]
     if recent:
         with st.expander("Most recent locked calls"):
-            st.dataframe(pd.DataFrame([{
+            _cl.auto_table(pd.DataFrame([{
                 "Date": r["date"], "Player": r["player"], "Play": f"{r['side']} {r['line']:g} {r['market']}"
                 if r.get("line") is not None else r["side"], "Model": r["model_prob"],
                 "Angles": ", ".join(r["angles"]), "Result": ("Hit" if r["hit"] == 1 else "Miss" if r["hit"] == 0

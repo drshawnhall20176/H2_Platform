@@ -11,6 +11,7 @@ data/hitter_pitch_splits.csv). It never pulls pitch-level Statcast live — that
 refresh_matchups.py / the nightly Action.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import pandas as pd
 import streamlit as st
 import components as C
@@ -349,7 +350,7 @@ if venue_split or time_split:
         ]
 
         cdf = pd.DataFrame(rows_cmp, columns=["Stat", "Full season", f"{split_label} ({n_split} starts)", "Δ"])
-        st.dataframe(cdf, hide_index=True, width="stretch")
+        _cl.auto_table(sport="MLB", data=cdf, hide_index=True, width="stretch")
         st.caption(
             f"**How to read this:** Δ 🟢 = the split is BETTER for this pitcher than his full-season line "
             f"(follow the model's conviction); 🔴 = WORSE than his season line (reason to fade). "
@@ -399,7 +400,7 @@ else:
             "xwOBA": r["xwoba"], "BB%": r.get("bb_pct"), "K%": r.get("k_pct"),
             "Whiff%": r["whiff"], "SwStr%": r.get("swstr_pct"), "Exit Velo": r["exit_velo"],
         } for r in board])
-        st.dataframe(board_df.style.format({
+        _cl.auto_table(sport="MLB", data=board_df.style.format({
             "PA": "{:.0f}", "HR": "{:.0f}",
             "BA": "{:.3f}", "OBP": "{:.3f}", "SLG": "{:.2f}", "ISO": "{:.3f}", "xwOBA": "{:.2f}",
             "BB%": "{:.0%}", "K%": "{:.0%}", "Whiff%": "{:.0%}", "SwStr%": "{:.0%}",
@@ -442,7 +443,7 @@ if team_injuries or opp_injuries:
             idf = pd.DataFrame(injuries)[["player", "position", "status", "return_date", "comment"]]
             idf = idf.rename(columns={"player": "Player", "position": "Pos", "status": "Status",
                                       "return_date": "Est. Return", "comment": "Comment"})
-            st.dataframe(idf, hide_index=True, width="stretch")
+            _cl.auto_table(sport="MLB", data=idf, hide_index=True, width="stretch")
         st.caption("Sourced from MLB Stats API's own roster status field — any player not on "
                   "Active status (10/15/60-day IL, restricted, bereavement, paternity, etc.), "
                   "using MLB's own description for that status. \"Est. Return\" and \"Comment\" "
@@ -496,7 +497,7 @@ with st.expander(f"📋 {pitcher['Pitcher']} vs. the batting order (season)"):
             bo_df = bo_df[["Slot", "Today", "AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "HBP",
                           "SO", "AVG", "OBP", "SLG", "OPS"]]
             int_cols = ["AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "HBP", "SO"]
-            st.dataframe(
+            _cl.auto_table(sport="MLB", data=
                 bo_df.style.format({**{c: "{:.0f}" for c in int_cols},
                                    "AVG": "{:.3f}", "OBP": "{:.3f}", "SLG": "{:.3f}", "OPS": "{:.3f}"})
                 .theme_gradient(cmap="RdYlGn", subset=["OPS"]),
@@ -565,7 +566,7 @@ with st.expander(f"🧤 {pitcher['Team']}'s catcher framing"):
             cf_rows = [{"Catcher": c["name"], "Called Pitches": int(c["called_pitches"]),
                        "Strike Rate": c["strike_rate"], "Framing Runs": c["framing_runs"]}
                       for c in team_cf["catchers"]]
-            st.dataframe(
+            _cl.auto_table(sport="MLB", data=
                 pd.DataFrame(cf_rows).style.format({"Strike Rate": "{:.1%}", "Framing Runs": "{:+.1f}"})
                 .theme_gradient(cmap="RdYlGn", subset=["Framing Runs"]),
                 hide_index=True, width="stretch")
@@ -638,7 +639,7 @@ styler = (grid.style
           .theme_gradient(cmap="RdYlGn", subset=["P Whiff%", "P PutAway%", "H Whiff% (fam)", "Score"])
           .theme_gradient(cmap="RdYlGn", subset=["H SLG (fam)", "H xwOBA (fam)"])
           .theme_gradient(cmap="RdYlGn_r", subset=["Contact%", "Exit Velo"]))
-st.dataframe(styler, width="stretch", hide_index=True)
+_cl.auto_table(sport="MLB", data=styler, width="stretch", hide_index=True)
 st.caption("Green favors the pitcher on Whiff%/PutAway%/Score, and (reversed) on Contact%/Exit "
           "Velo — lower is good for the pitcher on both, same convention as ERA/FIP on Pitching "
           "Lab. SLG/xwOBA color the same direction as every other page on the platform (high = "
@@ -708,7 +709,7 @@ with c1:
     if len(ars):
         for c in ["Usage", "Velo", "Zone%", "Contact%", "Exit Velo", "Whiff%", "PutAway%"]:
             ars[c] = pd.to_numeric(ars[c], errors="coerce")
-        st.dataframe(ars.style.format({"Usage": "{:.0%}", "Velo": "{:.2f}", "Zone%": "{:.0%}",
+        _cl.auto_table(sport="MLB", data=ars.style.format({"Usage": "{:.0%}", "Velo": "{:.2f}", "Zone%": "{:.0%}",
                                        "Contact%": "{:.0%}", "Exit Velo": "{:.1f}",
                                        "Whiff%": "{:.0%}", "PutAway%": "{:.0%}"}, na_rep="—")
                      .theme_gradient(cmap="RdYlGn", subset=["Whiff%", "PutAway%"])
@@ -726,7 +727,7 @@ with c2:
         } for fam, v in hs.items()])
         for c in ["Zone%", "Whiff%", "Contact%", "Exit Velo", "SLG", "xwOBA"]:
             hrows[c] = pd.to_numeric(hrows[c], errors="coerce")
-        st.dataframe(hrows.style.format({"Zone%": "{:.0%}", "Whiff%": "{:.0%}", "Contact%": "{:.0%}",
+        _cl.auto_table(sport="MLB", data=hrows.style.format({"Zone%": "{:.0%}", "Whiff%": "{:.0%}", "Contact%": "{:.0%}",
                                          "Exit Velo": "{:.1f}", "SLG": "{:.2f}", "xwOBA": "{:.2f}"},
                                         na_rep="—")
                      .theme_gradient(cmap="RdYlGn", subset=["SLG", "xwOBA"])
@@ -761,7 +762,7 @@ if ht:
     } for r in ht])
     for c in ["Zone%", "Whiff%", "Contact%", "Exit Velo", "SLG", "xwOBA"]:
         htype[c] = pd.to_numeric(htype[c], errors="coerce")
-    st.dataframe(htype.style.format({"Zone%": "{:.0%}", "Whiff%": "{:.0%}", "Contact%": "{:.0%}",
+    _cl.auto_table(sport="MLB", data=htype.style.format({"Zone%": "{:.0%}", "Whiff%": "{:.0%}", "Contact%": "{:.0%}",
                                      "Exit Velo": "{:.1f}", "SLG": "{:.2f}", "xwOBA": "{:.2f}"},
                                     na_rep="—")
                  .theme_gradient(cmap="RdYlGn", subset=["Whiff%"])

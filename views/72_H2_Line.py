@@ -2,6 +2,7 @@
 H2 Line (Dec 1, owner: industry item 2) -- H2's own number on every prop it has a view on, timestamped, and how often
 the market moved to it. Owner Office only. Rules: h2_line.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime, timedelta
 
 import pandas as pd
@@ -41,7 +42,7 @@ with tab1:
                             "H2 says": r.get("side"), "Game": r.get("game"), "Time": r.get("time"),
                             "Kept at (UTC)": str(r.get("first_seen") or "")[11:16]} for r in rows])
         df = df.reindex(df["Gap"].abs().sort_values(ascending=False).index)
-        st.dataframe(df, hide_index=True, width="stretch", column_config={
+        _cl.auto_table(df, hide_index=True, width="stretch", column_config={
             "Gap": st.column_config.NumberColumn(format="%+.1f", help="H2's number minus the book's line")})
         st.caption(f"{len(rows)} props with a view. The biggest gaps are where H2 disagrees most with the book — "
                    "the ones to watch move.")
@@ -65,7 +66,7 @@ with tab2:
                    {"icon": "📏", "value": f"{sc['closed']:.0%}" if sc["closed"] is not None else "—",
                     "label": "Gap closed (moved lines)"}])
         bm = HL.by_market(g)
-        st.dataframe(pd.DataFrame([{"Sport": r["sport"], "Market": r["market"], "Toward": r["toward"],
+        _cl.auto_table(pd.DataFrame([{"Sport": r["sport"], "Market": r["market"], "Toward": r["toward"],
                                     "Away": r["away"], "Held": r["held"], "Beat the move": r["beat"],
                                     "Gap closed": r["closed"]} for r in bm]), hide_index=True, width="stretch",
                      column_config={"Beat the move": st.column_config.NumberColumn(format="percent"),

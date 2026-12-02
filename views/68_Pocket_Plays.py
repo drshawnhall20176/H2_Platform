@@ -1,6 +1,7 @@
 """
 Pocket Plays (Nov 30, owner) -- the small-stake lotto list, Owner Office only. Rules and record: pocket.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime, timezone
 
 import pandas as pd
@@ -92,7 +93,7 @@ with st.expander("📒 Pocket plays' record (last 30 days)"):
         def _rec(d):
             return PK.record(date.fromisoformat(d))
         _r = _rec(_day)
-        st.dataframe(pd.DataFrame([{"Market": k, "Plays": v["n"], "Hits": v["w"],
+        _cl.auto_table(pd.DataFrame([{"Market": k, "Plays": v["n"], "Hits": v["w"],
                                     "Units": round(v["units"], 1),
                                     "Return per play": (v["units"] / v["n"]) if v["n"] else None}
                                    for k, v in _r.items()]), hide_index=True, width="stretch",

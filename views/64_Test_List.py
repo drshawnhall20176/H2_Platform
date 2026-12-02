@@ -4,6 +4,7 @@
 Every 🃏 Bet, 💰 Money pick and 🧪 close-gap pick of the day across every sport, one filterable table, earliest start
 first. Owner only (an Office page). Tap a row for the player or game card.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import pandas as pd
@@ -209,7 +210,7 @@ m4.metric("Boards read at", read_at)
 # numbers
 if _dropped:
     with st.expander(f"↩️ Dropped since earlier today ({len(_dropped)}) — and why", expanded=False):
-        st.dataframe(pd.DataFrame([{"Time": e.get("time") or "", "Pick": e.get("pick"), "Was": e.get("kind"),
+        _cl.auto_table(pd.DataFrame([{"Time": e.get("time") or "", "Pick": e.get("pick"), "Was": e.get("kind"),
                                     "Why it's off": FL.why_dropped(e, winners, props)} for e in _dropped]),
                      hide_index=True, width="stretch")
         st.caption("Picks this list showed earlier today that no longer qualify, before their games start. The list "

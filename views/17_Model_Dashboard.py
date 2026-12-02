@@ -35,6 +35,7 @@ own real sensitivity), and moving the stricter trading-access password check dow
 ONLY element 1, inline, right where the real financial data actually renders.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import pandas as pd
@@ -108,7 +109,7 @@ if sports.require_trading_access("This section"):
             _money = B.money_by_market(real_bets)
             if _money:
                 st.markdown("##### The money, by market")
-                st.dataframe(pd.DataFrame([{
+                _cl.auto_table(pd.DataFrame([{
                     "Market": m["market"], "Settled": m["settled"], "Record": f"{m['wins']}–{m['losses']}",
                     "Staked": m["staked"], "Profit": m["profit"], "ROI": (m["roi"] or 0.0) / 100,
                     "Avg CLV": (m["avg_clv"] / 100) if m["avg_clv"] is not None else None,
@@ -211,7 +212,7 @@ if by_market:
         breakdown = G.grade_accuracy_by_letter(bucket_plays)
         if breakdown:
             with st.expander(f"{m['label']} — by letter grade"):
-                st.dataframe(pd.DataFrame(breakdown).rename(
+                _cl.auto_table(pd.DataFrame(breakdown).rename(
                     columns={"letter": "Grade", "tier": "Label", "n": "Plays", "hit_rate": "Hit rate"})
                     .style.format({"Hit rate": "{:.0%}"}), hide_index=True, width="stretch")
 else:
@@ -252,7 +253,7 @@ else:
                   "\"ban list\" direction.")
         overrated = [r for r in calibration if r["gap"] > 0][:15]
         if overrated:
-            st.dataframe(_cal_df(overrated).style.format(
+            _cl.auto_table(_cal_df(overrated).style.format(
                 {"Model avg": "{:.0%}", "Actual hit rate": "{:.0%}", "Gap": "{:+.0%}"}),
                 hide_index=True, width="stretch")
         else:
@@ -263,7 +264,7 @@ else:
                   "them — the mirror image, an equally real finding.")
         underrated = [r for r in calibration if r["gap"] < 0][::-1][:15]
         if underrated:
-            st.dataframe(_cal_df(underrated).style.format(
+            _cl.auto_table(_cal_df(underrated).style.format(
                 {"Model avg": "{:.0%}", "Actual hit rate": "{:.0%}", "Gap": "{:+.0%}"}),
                 hide_index=True, width="stretch")
         else:

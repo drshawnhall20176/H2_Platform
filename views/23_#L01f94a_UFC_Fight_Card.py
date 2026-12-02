@@ -19,6 +19,7 @@ support -- re-enabling it later is a one-line change in ufc_engine.UFC_MARKETS, 
 Phase 2: conviction scoring from community pick aggregation + historical
 fighter finishing rate will follow once the data layer is proven live.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import os
 from datetime import datetime, timezone
 
@@ -141,7 +142,7 @@ if _card:
                       f"Total rounds ({preferred_label})": E.book_lines(b, preferred_book)["total"],
                       "Books": b["books"]})
     _df = pd.DataFrame(_rows)
-    st.dataframe(_df, hide_index=True, width="stretch",
+    _cl.auto_table(sport="UFC", data=_df, hide_index=True, width="stretch",
                  column_config={"Market chance": st.column_config.NumberColumn(
                      format="percent", help="The books' no-vig chance for the favorite (median across books).")})
     # Nov 14: tick-to-log, like every other page -- each fighter's moneyline and the total rounds, one shared log box
@@ -397,7 +398,7 @@ for i, event in enumerate(events):
                         })
             if method_rows:
                 mdf = pd.DataFrame(method_rows)
-                st.dataframe(mdf, hide_index=True, width="stretch")
+                _cl.auto_table(sport="UFC", data=mdf, hide_index=True, width="stretch")
                 quick_log.render_quick_log(method_plays, date_str, "UFC", key_prefix=f"ufc_method_{event_id}")
 
         # ── Community Pick Helper ──────────────────────────────────────────

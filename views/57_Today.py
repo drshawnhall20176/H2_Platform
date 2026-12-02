@@ -5,6 +5,7 @@ own 30-day record. Commercial layout only (the owner's front page is Home).
 Reads only what the platform already saved (customer_today.py): no Odds API credits, nothing written, nothing from
 anyone's Bet Log.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -509,7 +510,7 @@ if not _past:
         _pk_top = CT.pickem_edges(_pk_legs, _pk_floor, now=_now, parse_time=C._kick_dt)
         if _pk_top and CT.pickem_proven(_pk_rec, _pk_floor):
             C.section_header("🎟️", f"Pick'em edges — {_pk_cfg.get('name', _app)}")
-            st.dataframe(pd.DataFrame([{
+            _cl.auto_table(pd.DataFrame([{
                 "Sport": x.get("sport"), "Player": x.get("player"),
                 "Pick": f"{x.get('side')} {x.get('app_line'):g} {x.get('market')}",
                 "Chance": x.get("chance"), "Needs": max(_pk_floor, x.get("needed") or 0.0),

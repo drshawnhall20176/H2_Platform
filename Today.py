@@ -8,6 +8,7 @@ its game and pick counts, an "Open desk" button (Home on that sport) and up to f
 types with a winning 30-day record (one per player), playable game lines, and college basketball spreads moving our
 way (tested, todays_best.spread_move). The owner's brief sits at the top, under the date (Nov 19). No Odds API credits: everything is already saved.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 from datetime import datetime as _dt
 from datetime import timedelta as _td
@@ -256,7 +257,7 @@ try:
             _fmt = {"Hit rate": "{:.0%}", "Needed": "{:.0%}", "Units ($1 a pick)": "{:+.2f}", "Per $1": "{:+.1%}"}
             for _c, _f in _fmt.items():
                 _mdf[_c] = [_f.format(v) if v is not None and v == v else "—" for v in _mdf[_c]]
-            st.dataframe(_mdf, hide_index=True, width="stretch",
+            _cl.auto_table(_mdf, hide_index=True, width="stretch",
                          column_config={"Needed": st.column_config.TextColumn(help="The hit rate the prices needed "
                                                                                    "to break even"),
                                         "Beat the close": st.column_config.TextColumn(

@@ -2,6 +2,7 @@
 My Coach (Nov 8) — simple tables from your own settled bets that point you toward better choices. Owner only.
 Numbers: coach.py. Updates every morning as the review settles last night's bets.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import pandas as pd
 import streamlit as st
 
@@ -32,7 +33,7 @@ def show(rows, cols=None):
     df = pd.DataFrame(rows)
     if cols:
         df = df[[c for c in cols if c in df]]
-    st.dataframe(df, hide_index=True, width="stretch", column_config=CFG)
+    _cl.auto_table(df, hide_index=True, width="stretch", column_config=CFG)
 
 
 with st.expander("📖 How to read these tables", expanded=False):
@@ -236,7 +237,7 @@ if f_sport in ("NFL", "NCAAF") and _gt:                         # Nov 8: which g
     with st.expander("🌤️ Game weather at kickoff"):
         import football_weather as _FW
         _games_wx = sorted(_gt, key=lambda g: (_gt[g], g))
-        st.dataframe(pd.DataFrame([{"Time": next((c["time"] for c in _c if c.get("game") == g), ""), "Game": g,
+        _cl.auto_table(pd.DataFrame([{"Time": next((c["time"] for c in _c if c.get("game") == g), ""), "Game": g,
                                     "Weather": _FW.label_for(f_sport, f_date, g)} for g in _games_wx]),
                      hide_index=True, width="stretch")
         st.caption("☀️ clear · ⛅ partly cloudy · ☁️ cloudy · 🌧️ rain · 🌨️/❄️ snow · ⛈️ storms · 🌫️ fog · 🏟️ dome. "

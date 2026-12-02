@@ -6,6 +6,7 @@ each starter's expected IP/K/BB/outs computed against the OPPOSING LINEUP (odds-
 matchup), so a strikeout arm vs a whiff-prone lineup projects higher than vs a contact team.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
@@ -260,7 +261,7 @@ if proj_rows:
     cols = ["Time", "Pitcher", "Team", "Opp", "Hand", "Proj IP", "Proj K", "K line", "K Over%",
             "K Fair", "Proj BB", "Proj Outs", "Proj TTO", "ERA", "FIP"]
     show = show[[c for c in cols if c in show.columns]]
-    st.dataframe(
+    _cl.auto_table(sport="MLB", data=
         show.style.format({"K Over%": "{:.1%}", "K line": "{:.1f}", "Proj IP": "{:.1f}",
                            "Proj K": "{:.1f}", "Proj BB": "{:.1f}", "Proj Outs": "{:.1f}",
                            "Proj TTO": "{:.2f}", "ERA": "{:.2f}", "FIP": "{:.2f}"})
@@ -302,7 +303,7 @@ styled = (
     .theme_gradient(cmap="RdYlGn", subset=["Delta", "K/9"])
     .theme_gradient(cmap="RdYlGn_r", subset=["ERA", "FIP", "WHIP", "HR/9"])
 )
-st.dataframe(styled, width="stretch", hide_index=True)
+_cl.auto_table(sport="MLB", data=styled, width="stretch", hide_index=True)
 
 # === Last-start regression signal ==========================================
 st.divider()
@@ -318,7 +319,7 @@ st.caption("A genuinely different, SHORTER-horizon read than the ERA vs FIP tabl
           "number (see the — rows below).")
 trend_cols = ["Time", "Pitcher", "Team", "Opponent", "Hand", "Last Start", "Last ERA", "Last IP", "ERA"]
 trend_df = df.sort_values("Delta", ascending=False)[[c for c in trend_cols if c in df.columns]]
-st.dataframe(
+_cl.auto_table(sport="MLB", data=
     trend_df.style.format({"Last ERA": "{:.2f}", "Last IP": "{:.1f}", "ERA": "{:.2f}"}, na_rep="—"),
     width="stretch", hide_index=True)
 
@@ -369,7 +370,7 @@ if game_options:
             bdf = bdf.rename(columns={"name": "Pitcher", "days_since_last_appearance": "Days Since",
                                       "consecutive_days": "Streak", "total_outs_in_window": "Outs (window)",
                                       "K9": "K/9"})
-            st.dataframe(
+            _cl.auto_table(sport="MLB", data=
                 bdf.style.format({"ERA": "{:.2f}", "FIP": "{:.2f}", "K/9": "{:.1f}"}, na_rep="—")
                 .theme_gradient(cmap="RdYlGn", subset=["K/9"])
                 .theme_gradient(cmap="RdYlGn_r", subset=["ERA", "FIP"]),
