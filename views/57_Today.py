@@ -515,7 +515,7 @@ if not _past:
             _cl.auto_table(pd.DataFrame([{
                 "Sport": x.get("sport"), "Player": x.get("player"),
                 "Pick": f"{x.get('side')} {x.get('app_line'):g} {x.get('market')}",
-                "Chance": x.get("chance"), "Needs": max(_pk_floor, x.get("needed") or 0.0),
+                "Chance": x.get("chance"), "Needs": __import__("pick_gate").pickem_bar(_pk_floor, x.get("needed")),
                 "Game": x.get("game")} for x in _pk_top]),
                 hide_index=True, width="stretch",
                 column_config={"Chance": st.column_config.NumberColumn(format="percent"),

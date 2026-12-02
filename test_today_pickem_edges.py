@@ -19,10 +19,11 @@ def test_rules():
             _leg("F", "g5", 0.52, kickoff=later),                                               # under the floor
             _leg("G", "g6", 0.58, needed=0.60, kickoff=later),                                  # under its own price
             _leg("H", "g7", 0.66, kickoff=started),                                             # started
-            _leg("I", "g8", 0.57, kickoff=later)]
+            _leg("I", "g8", 0.57, kickoff=later),                                               # Dec 2: under 60%
+            _leg("J", "g9", 0.61, kickoff=later)]
     parse = lambda v: datetime.fromisoformat(v)                                                 # noqa: E731
     got = [x["player"] for x in CT.pickem_edges(legs, 0.55, now=now, parse_time=parse)]
-    assert got == ["A", "I"]
+    assert got == ["A", "J"]
 
 
 def test_cap_and_empty():

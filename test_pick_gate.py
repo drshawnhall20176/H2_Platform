@@ -29,8 +29,8 @@ def test_line_pick_needs_a_real_gap():
 
 
 def test_pickem_entry_only_at_break_even():
-    assert not PG.entry_ok(0.45) and not PG.entry_ok(0.51) and PG.entry_ok(0.56)
-    assert not PG.entry_ok(0.56, need=0.585)
+    assert not PG.entry_ok(0.45) and not PG.entry_ok(0.56) and PG.entry_ok(0.61)
+    assert not PG.entry_ok(0.61, need=0.62) and PG.pickem_bar(0.577, 0.55) == 0.60
 
 
 def test_a_losing_lane_stakes_nothing_and_a_lane_never_stakes_past_its_unit():

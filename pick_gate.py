@@ -19,7 +19,10 @@ import time
 from typing import Dict, Optional, Tuple
 
 NO_LEAN = 0.005                 # earned within half a point of 50%: no lean either way
-PICKEM_FLOOR = 0.5425           # a pick'em leg's break-even (5-pick flex / 2-pick power, roughly)
+PICKEM_FLOOR = 0.60             # Dec 2: the chance a pick'em leg needs before any page offers it as an edge. The
+                                # payout break-even alone (~54-58%) wasn't enough: Pick6 / PrizePicks lines as first
+                                # suggested, books-checked, 3-4 days -- said 54-57% hit 48.5%, said 57-60% hit 54.7%,
+                                # said 60-65% hit 64.6% (n 147), 65%+ hit 65.0% (n 117). Revisit with more days.
 LINE_MIN_PTS = 1.0              # a game "Line pick" needs the model this far off the line ...
 LINE_MIN_GOALS = 0.25           # ... in hockey, in goals
 _COLD_TTL = 3600
@@ -153,9 +156,14 @@ def line_pick_ok(w: Dict) -> bool:
     return gap >= (LINE_MIN_GOALS if hockey else LINE_MIN_PTS)
 
 
+def pickem_bar(floor=None, needed=None) -> float:
+    """The one bar a pick'em leg must clear on every page: the entry's break-even, its own price's, and PICKEM_FLOOR."""
+    return max(_f(floor) or 0.0, _f(needed) or 0.0, PICKEM_FLOOR)
+
+
 def entry_ok(chance, need=None) -> bool:
     """A pick'em leg is worth an Entry button only at or above its break-even."""
     c = _f(chance)
     if c is None:
         return False
-    return c >= max(_f(need) or 0.0, PICKEM_FLOOR)
+    return c >= pickem_bar(None, need)
