@@ -20,8 +20,14 @@ import gc
 import os
 import time
 
-LIMIT_MB = 1500                    # Nov 30: both sites sit ~850 MB in normal use after a restart (heartbeat), so
+LIMIT_MB = 2000                    # Nov 30: both sites sit ~850 MB in normal use after a restart (heartbeat), so
                                    # 1000 cleared every cache all day; the outages were the reload leak (fixed)
+                                   # Dec 2: 1500 -> 2000. A page-by-page probe (fresh process per page) found no leak:
+                                   # each page costs 175-400 MB alone, mostly libraries (pandas 120, plotly 128,
+                                   # scipy.stats 93, pyarrow 77, polars 57), and a site that has served the main pages
+                                   # settles at 1.2-1.4 GB with only ~14 MB in Streamlit's caches. Streamlit Community
+                                   # Cloud allows up to 2.7 GB, so 1500 flagged a normal morning red; 2000 still clears
+                                   # with 700 MB to spare.
 DEFAULT_MAX_ENTRIES = 150          # Nov 25: 300 -> 150 after the Nov 24 out-of-memory restart (30+ in-place reloads)
 _STATE = {"last": 0.0, "clears": 0, "trimmed": 0.0, "arenas": None, "beat": 0.0, "peak": 0.0}
 BEAT_EVERY = 60                    # seconds between memory heartbeats saved to the database
