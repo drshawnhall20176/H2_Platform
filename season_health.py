@@ -55,6 +55,31 @@ def _fresh(name: str, at, now: datetime, within: timedelta, what: str) -> Dict:
     return _row(name, "ok" if age <= within else "stale", _parse(at), f"{what} {when}")
 
 
+_SLATES: Dict[str, tuple] = {}
+
+
+def _played_yesterday(sport: str, today, has_games=None) -> bool:
+    """Had the sport a slate yesterday? The injected has_games when given; else the saved prop snapshots' slate dates
+    (cached 10 minutes); unknown counts as yes, so a real miss is never hidden."""
+    from datetime import timedelta as _td
+    import time as _t
+    y = (today - _td(days=1)).isoformat()
+    if has_games is not None:
+        try:
+            return bool(has_games(sport, y))
+        except Exception:                                       # noqa: BLE001
+            return True
+    hit = _SLATES.get(sport)
+    if not hit or _t.time() - hit[0] > 600:
+        try:
+            import model_store as MS
+            hit = (_t.time(), set(MS.snapshot_dates(sport)))
+        except Exception:                                       # noqa: BLE001
+            return True
+        _SLATES[sport] = hit
+    return (y in hit[1]) if hit[1] else True
+
+
 def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, review: Optional[Callable] = None,
            rss: Optional[Callable] = None, in_season: Optional[Callable] = None, has_games: Optional[Callable] = None,
            fit_dates: Optional[Callable] = None, file_mtime: Optional[Callable] = None,
@@ -106,6 +131,10 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
             if not in_season(sp):
                 continue
             rep = review(sp, day)
+            # Dec 2 (owner's screenshot: "NFL morning review not saved yet today" on a Wednesday): the review grades
+            # yesterday's slate, so a football sport that didn't play yesterday has nothing to review
+            if not rep and sp in FOOTBALL_DAYS and not _played_yesterday(sp, et.date(), has_games):
+                continue
             if rep:
                 out.append(_row(f"{sp} morning review", "ok", None, "saved this morning"))
             else:

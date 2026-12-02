@@ -44,3 +44,16 @@ def test_a_morning_before_the_first_scan_and_a_no_football_day_are_not_red():
     by = {r["name"]: r for r in rows}
     assert "NFL long-shot scan" not in by and "NCAAF long-shot scan" in by
     assert by["NBA long-shot scan"]["status"] == "ok" and "not scanned yet" in by["NBA long-shot scan"]["note"]
+
+
+def test_no_football_review_is_expected_the_day_after_no_football():
+    wed_930 = datetime(2026, 12, 2, 14, 30, tzinfo=timezone.utc)     # Wednesday 9:30 AM ET; no NFL on Tuesday
+    rows = SH.checks(now=wed_930, get=lambda k, d=None: d, review=lambda sp, d: sp != "NFL", rss=lambda: 500.0,
+                     in_season=lambda sp: sp in ("NBA", "NFL", "NCAAF"), has_games=lambda sp, d: sp != "NFL",
+                     fit_dates=lambda: [], file_mtime=lambda p: None, pickem_app="pick6")
+    assert "NFL morning review" not in {r["name"] for r in rows}
+    mon_930 = datetime(2026, 11, 30, 14, 30, tzinfo=timezone.utc)    # Monday: NFL played Sunday
+    rows = SH.checks(now=mon_930, get=lambda k, d=None: d, review=lambda sp, d: sp != "NFL", rss=lambda: 500.0,
+                     in_season=lambda sp: sp in ("NBA", "NFL", "NCAAF"), has_games=lambda sp, d: True,
+                     fit_dates=lambda: [], file_mtime=lambda p: None, pickem_app="pick6")
+    assert {r["name"]: r["status"] for r in rows}["NFL morning review"] == "stale"
