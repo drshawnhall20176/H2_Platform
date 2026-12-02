@@ -223,7 +223,8 @@ if _slate != "All upcoming":
 
 checked = [x for x in legs if x["basis"] == "books"]
 def _bar(x):
-    return max(floor, x["needed"]) if x.get("needed") is not None else floor
+    import pick_gate as _PG                                     # Dec 2: one pick'em bar on every page
+    return _PG.pickem_bar(floor, x.get("needed"))
 
 
 _clear = sum(1 for x in checked if x["chance"] >= _bar(x) and not x.get("far") and not x.get("blocked"))
