@@ -22,24 +22,5 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
-          PYTHONPATH=. python - <<'PY'
-          import pocket_sgp as PS
-          day = '2026-12-01'
-          G = ('Cleveland', 'Philadelphia', 'Miami', 'Chicago', 'Houston')
-          M = ('Points', 'Rebounds', 'Assists', 'Threes', '3-Pointers', 'Threes Made')
-          rows = PS.ladder('NBA', day)
-          print('ladder rows', len(rows))
-          keep = []
-          for r in rows:
-              try: px = float(r.get('price'))
-              except Exception: continue
-              if not (380 <= px <= 650): continue
-              if not any(g in str(r.get('game') or '') for g in G): continue
-              if str(r.get('market')) not in M: continue
-              keep.append(r)
-          keep.sort(key=lambda r: -(r.get('EV per $1') or -9))
-          print('kept', len(keep))
-          for r in keep[:45]:
-              print(f"{(r.get('EV per $1') or 0):+.2f} {r.get('player')} | {r.get('market')} {r.get('side')} {r.get('line')} @ {r.get('price')} {r.get('book')} | chance {r.get('chance')} | {r.get('game')} {r.get('time')} | proj {r.get('projection') or r.get('proj')}")
-          PY
+          PYTHONPATH=. python tools/scrub.py
 
