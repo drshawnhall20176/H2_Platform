@@ -1,34 +1,32 @@
-"""Pick'em juice test (Dec 2): do lines the books already favor hit at the books' chance? Model data, counts only."""
-from collections import defaultdict
+"""Beat-the-close audit (Dec 2). The model's own ledger picks, counts + examples. Public log: no bets."""
+from collections import Counter
 from datetime import date, timedelta
-import pickem as PK
-import pickem_slip as PS
+import pick_ledger as PL
 
-days = [(date(2026, 12, 1) - timedelta(days=i)).isoformat() for i in range(14)]
-print("apps", list(PK.APPS))
-agg = defaultdict(lambda: [0, 0, 0.0])
-for app in PK.APPS:
-    for d in days:
-        rec = PS.board(app, d) or {}
-        first = list((rec.get("first") or {}).values())
-        if not first:
-            continue
-        try:
-            g = PS.grade_lines(first, d)
-        except Exception as e:  # noqa: BLE001
-            print("grade fail", app, d, type(e).__name__); continue
-        for r in g:
+d0 = date(2026, 11, 21)
+rows = []
+d = d0
+while d <= date(2026, 12, 1):
+    for kind in ("money", "strong", "hot", "cand"):
+        for sp in ("NBA", "NHL"):
             try:
-                ch = float(r["chance"])
-            except (TypeError, ValueError, KeyError):
-                continue
-            same = r.get("book_line") is not None and float(r["book_line"]) == float(r["app_line"])
-            b = "60%+" if ch >= .60 else "57-60%" if ch >= .57 else "54-57%" if ch >= .54 else "50-54%" if ch >= .50 else "<50%"
-            for k in ((app, b, "same line" if same else "moved line"), ("ALL", b, "same line" if same else "moved line"),
-                      ("ALL", b, r.get("sport") or "?"), ("ALL", b, str(r.get("market")) + " " + str(r.get("side")))):
-                a = agg[k]; a[0] += 1; a[1] += bool(r["hit"]); a[2] += ch
-        print("graded", app, d, len(g))
-for k in sorted(agg):
-    n, h, c = agg[k]
-    if n >= 40:
-        print(f"{k[0]:<11} {k[1]:<8} {k[2]:<32} n={n:<6} hit={h / n:.1%}  said={c / n:.1%}")
+                for r in PL.rows(kind, sp, d.isoformat()) or []:
+                    if r.get("result") in ("win", "loss"):
+                        rows.append(dict(r, _kind=kind, _sp=sp, _d=d.isoformat()))
+            except Exception:  # noqa: BLE001
+                pass
+    d += timedelta(days=1)
+print("graded ledger prop rows", len(rows))
+c = Counter()
+for r in rows:
+    mk = r.get("clv_mark")
+    src = r.get("close_src") or "snapshot"
+    same_line = r.get("close_line") is not None and r.get("line") is not None and float(r["close_line"]) == float(r["line"])
+    c[(src, mk, "same line" if same_line else "line differs", r.get("result"))] += 1
+for k, v in sorted(c.items(), key=lambda kv: -kv[1]):
+    print(v, k)
+reb = [r for r in rows if r.get("market") == "Rebounds" and r["_sp"] == "NBA"]
+print("NBA Rebounds rows", len(reb))
+for r in reb[:25]:
+    print(r["_d"], r["_kind"], r.get("player"), r.get("side"), "line", r.get("line"), "@", r.get("price"), r.get("book"),
+          "| close", r.get("close_line"), "@", r.get("close_price"), r.get("close_src"), "|", r.get("clv_mark"), r.get("result"))
