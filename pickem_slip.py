@@ -208,6 +208,10 @@ def render_card_lines(player: str, sport: str, key: str) -> None:
                         + (f" ({edge * 100:+.1f} pts vs its price)" if need is not None else "")
                         + (" · ⚠️ far from the books" if x.get("far") else "")
                         + (f" · {x['flag']}" if x.get("flag") else ""))
+            import pick_gate as _PG                             # Dec 2: no Entry button below break-even
+            if not _PG.entry_ok(x.get("chance"), need) or x.get("far"):
+                c2.caption("below break-even" if not x.get("far") else "far from books")
+                continue
             if c2.button("➕ Entry", key=f"{key}_pkadd_{i}", help="Add to your pick'em entry (Pick'em page)"):
                 st.toast({"added": "Added to your entry — it's on the Pick'em page.",
                           "already in": "Already in your entry.",

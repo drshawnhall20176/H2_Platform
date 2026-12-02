@@ -122,6 +122,17 @@ def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
                + (f"{st_['won']:.0%} of the time ({st_['n']} {sport} picks)" if st_ else "about 4 times in 10")
                + " — on this pattern the recent games have been right more often than the model.")
         return {"tone": "pass", "text": txt}
+    import pick_gate as PG                                      # Dec 2 (scrub: a card that argues with itself)
+    proj = _f(p.get("Projection"))
+    if PG.against_projection({"side": side, "line": line, "projection": proj}):
+        return {"tone": "caution",
+                "text": (f"**No lean — the pick and the projection disagree.** The board's side is {side} {line:g}, "
+                         f"but the projection ({proj:.1f}) is on the {other} side. The {side} comes from the books' "
+                         f"price, not from the model's own number — not a bet either way.")}
+    if PG.cold(sport, p.get("Market"), side):
+        return {"tone": "caution",
+                "text": (f"**{side} — a cold market, not a bet.** {p.get('Market')} {side} calls have been hitting "
+                         f"well below their stated chance lately; it stays off the picks until its record recovers.")}
     if earned_ is not None and need is not None and earned_ < need:
         # Dec 2 (owner: Ngongba rebounds -- "Lean Over" while the Over's earned chance was 47.6%): the lean follows
         # the EARNED chance, not the projection. Under 50% for the projected side, the lean is the other side;

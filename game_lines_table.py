@@ -226,7 +226,11 @@ def bet(r: Dict) -> str:
         ag = GP.agreement(r.get("_full") or {}, lg) if r.get("_full") else ""
     except Exception:                                           # noqa: BLE001
         ag = ""
-    return GP.game_bet(lg, False, False, ag)
+    out = GP.game_bet(lg, False, False, ag)
+    import pick_gate as PG                                      # Dec 2: a market the owner paused isn't 🧪 Tracking
+    if out == GP.BET_TRACK and PG.paused(lg, "Spread"):
+        return f"{GP.BET_INFO} · ⏸ paused"
+    return out
 
 
 def started(r: Dict, now=None) -> bool:

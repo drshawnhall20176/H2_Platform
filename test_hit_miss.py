@@ -68,7 +68,7 @@ def test_lost_day_rebuilt_from_snapshots():
               "use_tag": PE.USE_PASS, "price": -110, "book": "draftkings", "game": "X @ Y", "ev": 0.0}]
     rows = TB.props_from_snapshots("NBA", "2026-11-18", snaps=snaps)
     assert len(rows) == 1 and rows[0]["pick"] == "A Points Over 19.5" and rows[0]["use"] == PE.USE_SINGLE
-    assert rows[0]["time"] == "7:10 PM"
+    assert rows[0]["time"] == "7:00 PM"                          # Dec 2: the listed tip, not the books' +10
 
 
 def test_combo_markets_find_their_result(monkeypatch):

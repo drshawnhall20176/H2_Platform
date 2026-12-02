@@ -34,3 +34,13 @@ def test_what_went_wrong_on_nov_29_shows_up():
     assert by["Market calibration"]["status"] == "stale"
     assert by["College football stats"]["status"] == "stale" and "quota" in by["College football stats"]["note"]
     assert SH.overall(rows) == "missing"
+
+
+def test_a_morning_before_the_first_scan_and_a_no_football_day_are_not_red():
+    wed_6am = datetime(2026, 12, 2, 11, 0, tzinfo=timezone.utc)      # Wednesday 6 AM ET (Dec 2 scrub: all red)
+    rows = SH.checks(now=wed_6am, get=lambda k, d=None: d, review=lambda sp, d: True, rss=lambda: 500.0,
+                     in_season=lambda sp: sp in ("NBA", "NFL", "NCAAF"), has_games=lambda sp, d: True,
+                     fit_dates=lambda: [], file_mtime=lambda p: None, pickem_app="pick6")
+    by = {r["name"]: r for r in rows}
+    assert "NFL long-shot scan" not in by and "NCAAF long-shot scan" in by
+    assert by["NBA long-shot scan"]["status"] == "ok" and "not scanned yet" in by["NBA long-shot scan"]["note"]

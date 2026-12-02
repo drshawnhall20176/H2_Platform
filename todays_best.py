@@ -52,9 +52,17 @@ def _et_time(iso) -> str:
         e = d.astimezone(pytz.timezone("US/Eastern"))
         if e.hour == 0 and e.minute == 0:                       # Nov 12: ESPN's "no time yet" (tennis order of play)
             return "time TBA"
-        return e.strftime("%I:%M %p").lstrip("0")
+        return listed(e).strftime("%I:%M %p").lstrip("0")
     except (TypeError, ValueError):
         return "TBD"
+
+
+def listed(e):
+    """Dec 2 (scrub: the same game at 7:00 on Schedule and 7:10 on its game card): the books carry the actual tip
+    (7:10), the leagues list the scheduled time (7:00). Every page shows the listed time: a start 1-10 minutes past
+    the hour or half hour is shown at the hour / half hour."""
+    m = e.minute % 30
+    return e.replace(minute=e.minute - m, second=0, microsecond=0) if 1 <= m <= 10 else e
 
 
 # --------------------------------------------------------------------------- player props
@@ -643,9 +651,11 @@ def _line_text(p: Dict) -> Dict:
     try:
         if hs is not None:
             fav_home = float(hs) <= 0
-            out["spread_txt"] = f"{p['home'] if fav_home else p['away']} {-abs(float(hs)):+g}" if float(hs) else "Pick'em"
+            hs_shown = round(float(hs) * 2) / 2                 # Dec 2 (scrub: "-4.75" isn't a line any book posts)
+            out["spread_txt"] = (f"{p['home'] if fav_home else p['away']} {-abs(hs_shown):+g}" if hs_shown
+                                 else "Pick'em")
         if lt is not None:
-            out["total_txt"] = f"{float(lt):g}"
+            out["total_txt"] = f"{round(float(lt) * 2) / 2:g}"
         bits = []
         if mm is not None:
             bits.append(f"{p['home'] if float(mm) >= 0 else p['away']} by {abs(float(mm)):.1f}")

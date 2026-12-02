@@ -388,13 +388,23 @@ def default_selectable(owner: bool = True, day=None, games: Optional[Dict[str, i
     """The sport a fresh visit opens on. Nov 28 (owner: a Saturday visit opened on NFL with no NFL games): the first
     sport, in menu order, with games today by the hourly build's count (`games`); the old default when none is known."""
     keys = [s.key for s in selectable_sports(owner, day)]
+    from datetime import date as _date
+    import datetime as _dt
+    wd = (day if isinstance(day, _date) else _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=-5))).date()).weekday()
+    football = {"NFL": (0, 3, 6), "NCAAF": (1, 2, 3, 4, 5)}   # Dec 2: a weekly football count isn't "games today"
     if games:
-        playing = [k for k in keys if (games.get(k) or 0) > 0]
+        playing = [k for k in keys if (games.get(k) or 0) > 0 and (k not in football or wd in football[k])]
         if DEFAULT_SPORT in playing:
             return DEFAULT_SPORT
         if playing:
             return playing[0]
-    return DEFAULT_SPORT if DEFAULT_SPORT in keys else (keys[0] if keys else DEFAULT_SPORT)
+    if DEFAULT_SPORT in keys:
+        return DEFAULT_SPORT
+    # Dec 2 (scrub: a Wednesday visit opened on NFL before the hourly count existed): football only on its own days
+    for k in keys:
+        if k not in football or wd in football[k]:
+            return k
+    return keys[0] if keys else DEFAULT_SPORT
 
 
 def enabled_sports() -> List[Sport]:

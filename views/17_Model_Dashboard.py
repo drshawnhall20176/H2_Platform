@@ -129,9 +129,9 @@ if sports.require_trading_access("This section"):
 # =========================================================================== element 2: the tool's own picks
 st.divider()
 C.section_header("🎯", "The tool's own picks — how the tool's recommendations graded out")
-st.caption("Rebuilt and graded against real results, filtered to C-or-better graded plays only "
-          "— the same floor Suggested Parlays and Graded Picks already use to mean 'a real "
-          "recommendation,' not every candidate the model ever considered.")
+st.caption("⚠️ Rebuilt, not the live record: past slates re-run with today's season rates and graded against real "
+          "results (C-or-better plays only). Rebuilds read better than what was actually shown — the live record "
+          "is on Track record and Model performance.")
 st.page_link("views/16_#L01f50d_Retrospective.py",
              label="🔍 Want a single night's own conviction-tier breakdown and a calibration "
                   "plot? See Retrospective →", icon="🔍")

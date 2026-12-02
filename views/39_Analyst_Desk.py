@@ -374,7 +374,7 @@ with tab_desk:
                "label": "Hidden gems (2+ angles agree)"}]
     if _all_rec.get("n"):
         _tiles.append({"icon": "🧾", "value": f"{_all_rec['hit_rate']:.0%}",
-                       "label": f"Graded record: {_all_rec['n']} calls"
+                       "label": f"{_active.key} record, every graded call: {_all_rec['n']:,}"
                                 + ("" if _all_rec.get("mean_prob") is None else f" (model said {_all_rec['mean_prob']:.0%})")})
     else:
         _tiles.append({"icon": "🧾", "value": "—", "label": "Graded record: none graded yet"})

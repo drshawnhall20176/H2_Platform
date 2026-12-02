@@ -279,7 +279,7 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
     "68": ("Tonight's pocket plays: small-stake long shots still worth their price on a normal night.",
            "Chance is the honest chance after the long shots' own record; Book says is the price's chance. ✅ Proven "
            "market = long shots there have made money; 🧪 Unproven = a value read in a market that hasn't yet.",
-           "A few dollars each, one per player; expect most to miss. Tap a row for his card, and check the price first."),
+           "A few dollars each, one per player; expect most to miss. Tick the box at the left of a row for his card, and check the price first."),
     "66": ("Every book price that pays more than the market says the bet is worth.",
            "Fair chance is the no-vig chance from the other books at the same line. Edge is what each dollar bet is worth "
            "above that. The model's own chance shows beside it but plays no part in the edge.",

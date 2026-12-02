@@ -69,7 +69,7 @@ if _scope in (_SCP.ALL, _SCP.MANY):
         with st.expander(f"All {len(_rows_all)} value long shots from today's scans ({', '.join(_want)})"):
             _CLA.table(pd.DataFrame(_rows_all), key="ls_all_sports", items=_items_all,
                        open_fn=lambda it: _CLA.open_player_named(it["sport"])(it), hide_index=True, width="stretch",
-                       caption="Tap a row to open the player's card.", column_config={
+                       caption="Tick the box at the left of a row to open the player's card.", column_config={
                            "Price": st.column_config.NumberColumn(format="%+d"),
                            "Honest chance": st.column_config.NumberColumn(format="percent"),
                            "Book says": st.column_config.NumberColumn(format="percent"),
@@ -407,7 +407,7 @@ if _cards:
                                 for r, it in zip(_all, _items_all)]), key=f"ls_all_{SPORT}",
                   items=_items_all,
                   open_fn=_CL.open_player_named(SPORT), hide_index=True, width="stretch",
-                  caption="Tap a row to open the player's card — his alt lines are on it too.", column_config={
+                  caption="Tick the box at the left of a row to open the player's card — his alt lines are on it too.", column_config={
             "Price": st.column_config.NumberColumn(format="%+d"),
             "Honest chance": st.column_config.NumberColumn(format="percent"),
             "Book says": st.column_config.NumberColumn(format="percent"),
@@ -515,7 +515,7 @@ df = pd.DataFrame([{**_lead(r), **({"Coach": _grade(r)} if _grade else {}), "Tim
                                          "EV per $1", "Projection", "Main line", "Flags")}} for r in show])
 import card_links as _CLd
 _CLd.table(df, f"ls_dig_{SPORT}", show, _CLd.open_player_named(SPORT), hide_index=True, width="stretch",
-           caption="Tap a row to open the player's card.", column_config={
+           caption="Tick the box at the left of a row to open the player's card.", column_config={
     "Price": st.column_config.NumberColumn(format="%+d"),
     "Book says": st.column_config.NumberColumn(format="percent"),
     "Honest chance": st.column_config.NumberColumn(format="percent"),

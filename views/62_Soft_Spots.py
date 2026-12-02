@@ -19,7 +19,7 @@ import soft_spots as SS
 import todays_best as TB
 
 C.base_css()
-C.page_header("🎯", "Soft Spots",
+C.page_header("🎯", "Weak defenses",
               "Tonight's defenses that give up the most to a position, and who lines up there. Context, not a call: "
               "each player shows his H2 pick (if any) with its earned chance and Bet? verdict.")
 eastern = pytz.timezone("US/Eastern")
@@ -105,7 +105,8 @@ def _load(day: str):
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=4)
 def _picks(day: str):
-    return TB.load_all_props("NBA", day)
+    # Dec 2 (scrub: "No H2 pick on him" for players the Players page showed picks for): every read, like Players
+    return TB.load_reads("NBA", day) or TB.load_all_props("NBA", day)
 
 
 try:
@@ -187,6 +188,13 @@ for i, s in enumerate(rows[:24]):
                 if inj:
                     st.caption(IC.chip(inj))
                     pk = dict(pk, _inj=inj) if pk else pk
+                import pick_gate as _PG
+                if pk and not _PG.lean_ok(pk, "NBA"):
+                    st.caption(f"{pk.get('market') or ''} {pk.get('line') if pk.get('line') is not None else ''} · "
+                               f"no lean ({_PG.why_not(pk, 'NBA')})")
+                    if player_dlg and st.button("Open →", key=f"ss_open_nl_{i}_{j}"):
+                        player_dlg(pk, "NBA")
+                    continue
                 if pk:
                     use = ("💰 " if pk.get("money") else "") + ("🔒 " if pk.get("lock") else "") + str(pk.get("use") or "")
                     bet = GP.prop_bet("NBA", use, pk)
@@ -196,6 +204,6 @@ for i, s in enumerate(rows[:24]):
                     if player_dlg and st.button("Open →", key=f"ss_open_{i}_{j}"):
                         player_dlg(pk, "NBA")
                 else:
-                    st.caption("No H2 pick on him tonight")
+                    st.caption("No line on him tonight")
 st.caption("A soft spot is a tendency, not a pick: the model already prices each defense into its projections. "
            "🃏 Bet / 🧪 Tracking / Info only is the model's verdict on the player's own line.")

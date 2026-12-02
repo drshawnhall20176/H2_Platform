@@ -1,0 +1,148 @@
+"""
+pick_gate.py -- one rule for "is this a pick we show as a lean?" across every page (Dec 2 extreme scrub).
+
+The scrub found the same read shown as a pick on one page and not on another, picks shown at a side below 50%, picks
+against their own projection, "Line pick" on 0.2-point edges and on markets the owner paused, Pick6 "Entry" buttons
+under break-even, and the Analyst's cold markets kept off one card only. Every page now asks this module.
+
+  * lean_ok(r, sport)        -- a player read worth showing as a lean: earned chance clear of 50%, not against its own
+                                projection by a real margin, not a cold market, and its market not paused.
+  * line_pick_ok(w)          -- a game's "Line pick": the model 1+ point (hockey: 0.25 goal) off the line, market not
+                                paused by the owner.
+  * entry_ok(chance, need)   -- a pick'em leg worth an "Entry" button: at or above the app's break-even.
+  * cold(sport, market, side)-- the Analyst's cold markets (graded calls running clearly below their stated chance).
+"""
+from __future__ import annotations
+
+import time
+from typing import Dict, Optional, Tuple
+
+NO_LEAN = 0.005                 # earned within half a point of 50%: no lean either way
+PICKEM_FLOOR = 0.5425           # a pick'em leg's break-even (5-pick flex / 2-pick power, roughly)
+LINE_MIN_PTS = 1.0              # a game "Line pick" needs the model this far off the line ...
+LINE_MIN_GOALS = 0.25           # ... in hockey, in goals
+_COLD_TTL = 3600
+_cold_cache: Dict[str, Tuple[float, Dict]] = {}
+
+
+def _f(x) -> Optional[float]:
+    try:
+        return None if x is None else float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def earned_of(r: Dict) -> Optional[float]:
+    for k in ("earned", "_earned", "chance"):
+        v = _f(r.get(k))
+        if v is not None:
+            return v
+    return None
+
+
+def against_projection(r: Dict) -> bool:
+    """The pick's side disagrees with its own projection by a real margin (1+ unit, or 15% of the line)."""
+    side = r.get("side") or r.get("Side")
+    proj, line = _f(r.get("projection") if r.get("projection") is not None else r.get("Projection")), \
+        _f(r.get("line") if r.get("line") is not None else r.get("Line"))
+    if side not in ("Over", "Under") or proj is None or line is None:
+        return False
+    margin = max(1.0, 0.15 * abs(line))
+    return (side == "Over" and proj <= line - margin) or (side == "Under" and proj >= line + margin)
+
+
+def paused(sport: Optional[str], market: Optional[str]) -> bool:
+    """The owner paused this sport x market (Morning orders)."""
+    if not sport or not market:
+        return False
+    try:
+        import shutoff as SO
+        return f"{sport}|{market}" in (SO.owner_paused() or {})
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
+def cold_markets(sport: str, fetch=None) -> Dict[Tuple[str, str], Dict]:
+    """(market, side) -> {"n", "hit", "said"}: the Analyst's cold markets for the sport, cached an hour."""
+    hit = _cold_cache.get(sport)
+    if fetch is None and hit and time.time() - hit[0] < _COLD_TTL:
+        return hit[1]
+    try:
+        import analyst as A
+        if fetch is None:
+            import analyst_ledger as AL
+            fetch = AL.fetch_calls
+        rows = [r for r in (fetch(sport=sport) or []) if r.get("hit") is not None]
+        out = A.cold_markets(rows)
+    except Exception:                                           # noqa: BLE001
+        out = {}
+    if fetch is None:
+        _cold_cache[sport] = (time.time(), out)
+    return out
+
+
+def cold(sport: Optional[str], market: Optional[str], side: Optional[str], table: Optional[Dict] = None) -> bool:
+    if not sport or not market or not side:
+        return False
+    t = cold_markets(sport) if table is None else table
+    return (market, side) in t
+
+
+def why_not(r: Dict, sport: Optional[str] = None, cold_table: Optional[Dict] = None) -> Optional[str]:
+    """None when the read is a lean worth showing; else the plain reason it isn't."""
+    sp = sport or r.get("sport")
+    e = earned_of(r)
+    if e is not None and e < 0.5 + NO_LEAN:
+        return "no lean (a coin flip or the other side is likelier)"
+    if against_projection(r):
+        return "against its own projection"
+    mk, sd = r.get("market") or r.get("Market"), r.get("side") or r.get("Side")
+    if cold(sp, mk, sd, cold_table):
+        return "a cold market (its calls have been running well below their stated chance)"
+    if paused(sp, mk):
+        return "a market you paused"
+    return None
+
+
+def lean_ok(r: Dict, sport: Optional[str] = None, cold_table: Optional[Dict] = None) -> bool:
+    return why_not(r, sport, cold_table) is None
+
+
+def line_gap_pts(w: Dict) -> Optional[float]:
+    """How far the model is from the line of the game's line pick, in points (goals in hockey)."""
+    best = str(w.get("best") or "")
+    if not best:
+        return None
+    market = "Total" if best.split(" ")[0] in ("Over", "Under") else "Spread"
+    z = (w.get("_gaps") or {}).get(market)
+    if z is None:
+        return None
+    try:
+        import pick_records as PR
+        msd, tsd = PR._sd(w.get("league") or w.get("sport"))
+    except Exception:                                           # noqa: BLE001
+        return None
+    return float(z) * (msd if market == "Spread" else tsd)
+
+
+def line_pick_ok(w: Dict) -> bool:
+    """Show "📏 Line pick" only when the model is a real distance off the line and the owner hasn't paused it."""
+    best = str(w.get("best") or "")
+    if not best:
+        return False
+    market = "Total" if best.split(" ")[0] in ("Over", "Under") else (w.get("bet_market") or "Spread")
+    if paused(w.get("league") or w.get("sport"), market):
+        return False
+    gap = line_gap_pts(w)
+    if gap is None:
+        return True                                             # no gap on record: leave the page's own rules
+    hockey = (w.get("league") or w.get("sport")) == "NHL"
+    return gap >= (LINE_MIN_GOALS if hockey else LINE_MIN_PTS)
+
+
+def entry_ok(chance, need=None) -> bool:
+    """A pick'em leg is worth an Entry button only at or above its break-even."""
+    c = _f(chance)
+    if c is None:
+        return False
+    return c >= max(_f(need) or 0.0, PICKEM_FLOOR)

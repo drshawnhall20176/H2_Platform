@@ -29,7 +29,7 @@ ed = st.data_editor(df, hide_index=True, width="stretch", key="rg_ed", disabled=
 
 st.markdown("#### 🦶 Members' footer")
 footer = st.toggle("Show the responsible-gaming line at the bottom of every members' page",
-                   value=bool(s.get("footer_on")), key="rg_footer")
+                   value=RG.footer_on(s), key="rg_footer")
 hl = st.text_input("Helpline", value=RG.helpline(s), key="rg_hl",
                    help="NCPG's National Problem Gambling Helpline is 1-800-MY-RESET (1-800-697-3738); "
                         "1-800-522-4700 also stays active.")

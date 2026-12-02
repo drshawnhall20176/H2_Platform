@@ -191,8 +191,8 @@ if _short:
             st.metric("Chance", "—" if _r["chance"] is None else f"{_r['chance']:.0%}", label_visibility="collapsed")
             st.caption(f"{_r['price']}  \n{_r['game']}" + (f" · {_r['time']}" if _r["time"] else ""))
             st.caption(_r["standing"] + (f"  \n{_r['record']}" if _r["record"] else ""))
-    st.caption("Chance is the model's chance the bet wins. The record is how that kind of pick has done over the last "
-               "30 days; pick types that have been losing are left out.")
+    st.caption("Chance is the earned chance — the same number every page and card shows. The record is how that kind "
+               "of pick has done over the last 30 days; pick types that have been losing are left out.")
     st.divider()
     C.section_header("📋", "The full board")
 
@@ -305,7 +305,7 @@ if _gl_pick:                                                    # Nov 24: the ga
     _glr = [r for r in _glr if r["Bet?"] in _glk]
     if _glr:
         _CLB.show_table(_glr, key="bb_gl_tbl", day=date_str)
-        st.caption(_CLB.ICON_KEY + " Tick and log game lines on the game board (Home, or the sport's Game Lab).")
+        st.caption(_CLB.ICON_KEY + " Tick the box at the left of a row for the game card.")
     else:
         st.caption("No game lines match these filters.")
     if not [m for m in mkt_pick if m not in _CLB.GL_MARKETS]:
@@ -571,28 +571,28 @@ _CL.table(df.style.format({"Model %": "{:.0%}", "Earned %": "{:.0%}", "Convictio
                            "Money score": "{:+.1%}"}, na_rep="—")
           .theme_gradient(cmap="Greens", subset=["Model %"]),
           key=f"bb_table_{_active.key}", items=view, open_fn=_CL.open_player(_active.key),
-          caption="Tap a row to open the player's card — every prop he has tonight, his games, the matchup.",
+          caption="Tick the box at the left of a row to open the player's card — every prop he has tonight, his games, the matchup.",
           width="stretch", hide_index=True, height=400)
 if "Blowout risk" in df.columns or "Model & market agree?" in df.columns:
     st.caption("**Blowout risk**: the game's chance of a lopsided finish (🟩 low · 🟨 medium · 🟥 high) — starters can "
                "sit late, which hurts Overs and helps Unders. **Model & market agree?**: whether the book's price leans "
                "the same way as the model (✅ yes · ⚠️ the price says the other side · ➖ about even).")
 if _props_model:
-    st.caption("🧭 Same model as **Position Matchups → Player props**: Projection, Model % (its Chance) and Side match "
-               "that page at the book's line. Only priced plays it leans on are listed. A price with a book name in "
+    st.caption("🧭 Projection, Model % and Side are the same numbers every player card shows, at the book's line. "
+               "Only priced plays it leans on are listed. A price with a book name in "
                "brackets is the best price elsewhere — your book doesn't post that player. **L5 / L10**: how many of "
                "his last 5 / 10 games cleared tonight's line on the pick's side. **Matchup**: how much tonight's "
                "defense gives up in this stat to his role, A+ (the most in the league) to F — a description, not a "
                "chance (the projection already counts it). **Money score**: what the price pays "
                "per $1, from a chance that trusts the model only as far as its record against the books has earned "
-               "(refit every morning). Shown beside 💰 while it builds a live record; in testing NBA picks scoring "
-               "+4% to +12% returned +3.5% per $1 over 1,131. **Earned %**: the model's chance corrected to its track "
+               "(refit every morning). Shown beside 💰 while it builds a live record — see Track record for how 💰 picks "
+               "have actually done. **Earned %**: the model's chance corrected to its track "
                "record (the books' chance plus the part of the model's disagreement that has paid off) — the model's "
                "60–80% picks have hit about 55%, and Earned % says so. Judge a pick by Earned %, not Model %.")
     if _held:
         with st.expander(f"⚠️ Model vs the books — check the news before betting ({len(_held)})"):
             st.caption("The book's line is far from the projection — usually minutes, a role change or an injury the "
-                       "box scores don't show yet. Not ranked until the news is checked on Position Matchups.")
+                       "box scores don't show yet. Not ranked until the news is checked — open the player's card.")
             _cl.auto_table(pd.DataFrame([{"Player": p["Player"], "Team": p["Team"], "Market": p["Market"],
                                         "Line": p["Line"], "Projection": p.get("Projection"),
                                         "Why": p.get("Why")} for p in _held]),
@@ -623,8 +623,7 @@ if any(p.get("_bullpen_blended") for p in view):
               "starter-only read, which is usually the same number anyway when a hitter has "
               "little or no real bullpen exposure to begin with.")
 if any(p.get("LineSource") == "book" for p in view):
-    st.caption("📊 = a real, live sportsbook number (from The Odds API, the same source Edge "
-              "Board already uses), shown in BOTH the Line and Fair columns independently — a "
+    st.caption("📊 = a real, live sportsbook number, shown in BOTH the Line and Fair columns independently — a "
               "real line doesn't guarantee a real price, and vice versa, so each is marked on "
               "its own. **Line:** the probability and grade are computed against this real "
               "number, not a generic placeholder. **Fair:** this is the real captured price a "

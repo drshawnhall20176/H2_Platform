@@ -161,7 +161,8 @@ def _check(r) -> str:
 
 def _kick(r) -> str:
     try:
-        return C.kickoff_label(datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")).astimezone(ET))
+        import todays_best as _TBk
+        return C.kickoff_label(_TBk.listed(datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")).astimezone(ET)))
     except (TypeError, ValueError, KeyError):
         return ""
 
@@ -294,14 +295,16 @@ def _board():
         st.info("Every game on this board has started. New edges show up as books post tomorrow's lines.")
         return
     df = pd.DataFrame([{
+        # Dec 2 (scrub: on a phone the bet, price and edge sat off the right edge): what to bet first
+        "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Price": int(r["price"]),
+        "Book": BBD.O.book_label(r["book"]), "Edge per $1": r["ev"],
         **({"Coach": _coach(r)} if _cg else {}), "Time": _kick(r), "Game": r["game"],
-        "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Book": BBD.O.book_label(r["book"]),
-        "Price": int(r["price"]), "Fair price": r["fair_price"], "Fair chance": r["fair"], "Edge per $1": r["ev"],
+        "Fair price": r["fair_price"], "Fair chance": r["fair"],
         "Books": r["n_books"], "Model": _model(r), "Stake (u)": _stake(r),
         "Check": _check(r)} for r in live])
     items = [dict(r, Player=r["player"], Market=r["market"], Game=r["game"]) for r in live]
     CL.table(df, "pe_tbl", items, _open_row, hide_index=True, width="stretch",
-             caption="Tap a row to open the player card. The card shows this row's exact bet and grade at the top; its "
+             caption="Tick the box at the left of a row to open the player card. The card shows this row's exact bet and grade at the top; its "
                      "own grade is his main line at your book's price.", column_config={
                  "Price": st.column_config.NumberColumn(format="%+d"),
                  "Fair price": st.column_config.NumberColumn(format="%+d"),

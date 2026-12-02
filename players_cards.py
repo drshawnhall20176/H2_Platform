@@ -46,6 +46,9 @@ def render(sport: str) -> None:
         row = next(r for r in sorted(rows, key=TV._rank) if TV.player_of(r) == pick)
         TV._player_dialog(row, sport, rows)
 
+    import pick_gate as PG
+    cold_t = PG.cold_markets(sport)
+
     @st.fragment
     def cards():                                                # a tap reruns only this list
         for gi, (game, when, teams) in enumerate(by_game(rows)):
@@ -59,12 +62,18 @@ def render(sport: str) -> None:
                                     f"{str(team).upper()}</div>", unsafe_allow_html=True)
                         for i, r in enumerate(lst):
                             ch = TV._chance(r.get("earned") if r.get("earned") is not None else r.get("chance"))
-                            label = (f"{TV._bet_mark(r)}{TV.ls_mark(sport, TV.player_of(r))}"
-                                     f"{TV.player_of(r)} — {TV.market_label(r)} · {ch}"
-                                     f"{'' if r.get('earned') is not None else ' model'}")
+                            if PG.lean_ok(r, sport, cold_t):
+                                label = (f"{TV._bet_mark(r)}{TV.ls_mark(sport, TV.player_of(r))}"
+                                         f"{TV.player_of(r)} — {TV.market_label(r)} · {ch}"
+                                         f"{'' if r.get('earned') is not None else ' model'}")
+                            else:                               # Dec 2: never a side below 50% or against its projection
+                                ln = r.get("line")
+                                label = (f"{TV.ls_mark(sport, TV.player_of(r))}{TV.player_of(r)} — "
+                                         f"{r.get('market') or ''}{'' if ln is None else f' {float(ln):g}'} · no lean")
                             if st.button(label, key=f"pl_{sport}_{gi}_{TV._norm(team)}_{i}", width="stretch",
                                          type="primary" if TV._bet_mark(r).startswith("🃏") else "secondary"):
                                 TV._player_dialog(r, sport, rows)
         st.caption("💎 a value long shot tonight · 🃏 a bet (highlighted) · 🧪 tracking · no mark = the model's read only. Each player shows his bet if "
-                   "he has one, else his main stat; his card has every prop he has tonight.")
+                   "he has one, else his main stat; his card has every prop he has tonight. \"No lean\" = the read is a coin "
+                   "flip, against its own projection, or in a cold or paused market.")
     cards()

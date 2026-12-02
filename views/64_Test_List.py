@@ -2,7 +2,7 @@
 64_Test_List.py -- the owner's test list (focus_list.py), in the Owner Office (Nov 26).
 
 Every 🃏 Bet, 💰 Money pick and 🧪 close-gap pick of the day across every sport, one filterable table, earliest start
-first. Owner only (an Office page). Tap a row for the player or game card.
+first. Owner only (an Office page). Tick the box at the left of a row for the player or game card.
 """
 import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
@@ -322,7 +322,7 @@ _order = (["Time", "Sport", "Game", "Pick", "Why it's here", "Type", "Stage", "B
 _df = _df[[c for c in _order if c in _df.columns] + [c for c in _df.columns if c not in _order]]
 _view_df = _df if _all else _df[[c for c in _core if c in _df.columns]]
 CL.table(_view_df, key=f"tl_table_{day}", items=rows, open_fn=_open, hide_index=True,
-         width="stretch", caption="Tap a row for its card — the read, the recent games and the line history.",
+         width="stretch", caption="Tick the box at the left of a row for its card — the read, the recent games and the line history.",
          column_config={"Pick": st.column_config.TextColumn("Pick", width="medium"),
                         "Game": st.column_config.TextColumn("Game", width="medium"),
                         "Why it's here": st.column_config.TextColumn("Why it's here", width="medium"),

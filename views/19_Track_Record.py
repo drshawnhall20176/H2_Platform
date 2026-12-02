@@ -163,7 +163,7 @@ h2.metric("Bets tracked (with closing lines)", clv_n,
                "openly; it tells you exactly how much to trust the numbers.")
 h3.metric("Beat-close rate", f"{summ['beat_close_rate']:.0f}%" if summ["beat_close_rate"] is not None else "—",
           help="Share of bets that beat the closing line.")
-h4.metric("Record (settled)", f"{summ['wins']}–{summ['losses']}",
+h4.metric("Record (settled, every bet)", f"{summ['wins']}–{summ['losses']}",
           help="Wins–losses on settled bets. Win-rate is noisier than CLV over small samples, so "
                "we lead with CLV.")
 

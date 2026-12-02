@@ -421,7 +421,9 @@ adh = B.stake_adherence(view_bets)
 # --- Summary ----------------------------------------------------------------
 C.section_header("📈", "Performance")
 m1, m2, m3, m4, m5, m6 = st.columns(6)
-m1.metric("Record", f"{s['wins']}-{s['losses']}", help=f"{s['open']} open, {s['settled']} settled")
+m1.metric("Record · " + (", ".join(_cats) if _cats else "every bet"), f"{s['wins']}-{s['losses']}",
+          help=f"{s['open']} open, {s['settled']} settled. Dec 2: the categories picked above — Track record and Model "
+               "performance count every bet, so their totals differ.")
 m2.metric("Profit", f"${s['profit']:,.2f}")
 m3.metric("ROI", f"{s['roi']:+.1f}%" if s["roi"] is not None else "—")
 # Headline CLV is REAL-PRICE ONLY: a bet whose entry odds were the model's own fair price can't say

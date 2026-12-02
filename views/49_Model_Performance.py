@@ -91,8 +91,11 @@ if money:
 else:
     m2.metric("💰 picks", "—", "no graded slate yet", delta_color="off")
 _b = strong if strong and strong.get("clv_moved") else None
-m3.metric("Beat the closing line", pct(_b["beat_rate"]) if _b else "—",
-          f"{_b['clv_moved']} strongest picks whose price moved" if _b else "no moves graded yet", delta_color="off")
+m3.metric("Price moved our way (from first sighting)", pct(_b["beat_rate"]) if _b else "—",
+          f"{_b['clv_moved']} strongest picks whose price moved" if _b else "no moves graded yet", delta_color="off",
+          help="Dec 2: measured from the first price the board saw — often a soft opening number that corrects within "
+               "hours. A member who bets later rarely gets that price, so this overstates closing-line value. The "
+               "owner's real-price beat-the-close is on Track record.")
 m4.metric("Analyst calls locked", f"{lc['locked']:,}", f"since {datetime.fromisoformat(I.ANALYST_ERA):%b %-d}",
           delta_color="off")
 
@@ -126,7 +129,10 @@ else:
 st.markdown("### 2 · Beating the closing line")
 st.caption("The closing price is the market's final, sharpest estimate. Since Nov 22 each shown pick's close is captured "
            "in the last minutes before its game. Getting a better number than the close, consistently, is the standard "
-           "early proof of an edge — it shows up long before profit does. 50% = no edge.")
+           "early proof of an edge — it shows up long before profit does. 50% = no edge. Read with care: these are "
+           "measured from the first price the board saw, often a soft opener that corrects within hours (NBA Rebounds "
+           "'beat the close' 90% while going 7–22). The real-price measure — what a member could actually bet — is "
+           "the owner's Bet Log figure below.")
 crow = []
 for name, r in (("Strongest list", strong), ("💰 picks", money)):
     if r and r.get("clv_moved"):
@@ -166,6 +172,9 @@ st.caption(f"Since {datetime.fromisoformat(I.ANALYST_ERA):%b %-d} the Desk locks
 if lc["n"]:
     st.markdown(f"**{lc['n']:,} graded** of {lc['locked']:,} locked: hit **{pct(lc['hit'])}** "
                 f"(95% range {rng(lc['lo'], lc['hi'])}) against **{pct(lc['said'])}** stated.")
+    st.caption("Counts only the calls locked on schedule since the date above. The Analyst Record page also counts "
+               "every call the model flagged since tracking began, and the Daily write-up shows one sport — three "
+               "different groups of calls, so the three numbers differ.")
     _cl.auto_table(pd.DataFrame([{"Sport": r["sport"], "Graded": r["n"], "Hit": r["hit"], "Model said": r["said"],
                                 "95% range": rng(r["lo"], r["hi"])} for r in lc["by_sport"]]),
                  hide_index=True, width="stretch",

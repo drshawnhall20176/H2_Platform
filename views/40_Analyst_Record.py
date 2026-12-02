@@ -132,6 +132,8 @@ m2.metric("Graded", overall["n"], help="Hits and misses. A call for a player who
 m3.metric("Hit rate", "—" if overall["hit_rate"] is None else f"{overall['hit_rate']:.0%}")
 m4.metric("Model said", "—" if overall["mean_prob"] is None else f"{overall['mean_prob']:.0%}",
           help="The average chance the model itself gave those calls before they were played.")
+st.caption("Every call since tracking began, for the sport and basis picked above. Model performance counts only the "
+           "calls locked on schedule since Nov 22, and the Daily write-up one sport at a time — so their totals differ.")
 st.markdown(f"**Status: {overall['status']}.** " + (
     f"95% range for the hit rate: {overall['ci_low']:.0%}–{overall['ci_high']:.0%}." if overall["ci_low"] is not None else
     f"A verdict needs {A.STATUS_MIN_N} graded calls — until then this is a record being built, not a result."))

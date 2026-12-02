@@ -235,7 +235,7 @@ def test_nba_pick_pages_render_the_shared_model(monkeypatch, page):
         board = [d.value for d in at.dataframe if "Projection" in getattr(d.value, "columns", [])]
         assert board and list(board[0]["Player"]) == ["Davion Mitchell"]                  # the held play isn't ranked
         assert any("Check the news" in e.label or "check the news" in e.label for e in at.expander)
-        assert any("Same model as" in c.value for c in at.caption)
+        assert any("same numbers every player card shows" in c.value for c in at.caption)   # Dec 2 wording
 
 
 # --------------------------------------------------------------------------- your book doesn't post him (Oct 28)

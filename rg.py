@@ -39,6 +39,12 @@ def settings(get=None) -> Dict:
         return {}
 
 
+def footer_on(s: Dict = None) -> bool:
+    """Dec 2 scrub: the members' footer is ON unless the owner switched it off (it never showed while it waited on him)."""
+    s = settings() if s is None else s
+    return bool(s.get("footer_on", True))
+
+
 def helpline(s: Dict = None) -> str:
     s = settings() if s is None else s
     return str(s.get("helpline") or HELPLINE)
@@ -52,7 +58,7 @@ def line(s: Dict = None) -> str:
 
 def auto_status(s: Dict) -> Dict[str, bool]:
     """What the platform can see for itself."""
-    return {"age": True, "helpline": True, "footer": bool(s.get("footer_on")), "staking": True, "record": True}
+    return {"age": True, "helpline": True, "footer": footer_on(s), "staking": True, "record": True}
 
 
 def checklist(s: Dict) -> List[Dict]:

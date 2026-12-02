@@ -357,7 +357,7 @@ if rows:
         return _CL.open_player_named(row.get("sport") or SPORT_KEY)(row)
     _CL.table(df, key="pk_table", items=_shown, open_fn=_open,
               hide_index=True, width="stretch",
-              caption="Tap a row to open the player's card — the sportsbooks' line and the model's read are on it.",
+              caption="Tick the box at the left of a row to open the player's card — the sportsbooks' line and the model's read are on it.",
               column_config={
         # Nov 27 (owner: 59.35% here, 61% in the entry box): whole percents for chances, points for the edge
         "Chance": st.column_config.NumberColumn(format="%d%%"),

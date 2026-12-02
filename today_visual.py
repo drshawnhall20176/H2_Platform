@@ -745,7 +745,7 @@ def fight_tile_html(w: Dict) -> str:
     return (f'<div class="h2-card" style="min-height:108px;"><div style="color:{HB.INK_SOFT};font-size:11.5px;letter-spacing:.05em;">'
             f'{g.get("time") or ""}</div><div style="color:{HB.INK};font-weight:800;font-size:14px;margin-top:3px;'
             f'line-height:1.25;">{g["game"]}</div><div style="color:{HB.GOLD};font-size:12.5px;margin-top:4px;">'
-            f'{(a["name"] or "").split()[-1]} {px(a)} · {(b["name"] or "").split()[-1]} {px(b)}</div>'
+            f'{last_name(a["name"])} {px(a)} · {last_name(b["name"])} {px(b)}</div>'
             f'<div style="color:{HB.INK_SOFT};font-size:12px;">Market: {fav["name"]} '
             + ("—" if fav.get("market") is None else f'{fav["market"]:.0%}') + '</div>'
             f'<div style="margin-top:6px;">{HB.bet_chip("Info only")}</div></div>')
@@ -757,6 +757,17 @@ MKT_SHORT = {"points": "Pts", "rebounds": "Reb", "assists": "Ast", "threes made"
              "goals": "Goals", "passing tds": "Pass TDs", "rush attempts": "Carries"}
 
 
+_SUFFIX = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
+
+
+def last_name(name) -> str:
+    """Dec 2 (scrub: "Jr. PRA U 14.5"): the surname, skipping Jr./Sr./II/III."""
+    parts = str(name or "").split()
+    while len(parts) > 1 and parts[-1].lower() in _SUFFIX:
+        parts = parts[:-1]
+    return parts[-1] if parts else ""
+
+
 def standouts(props: Sequence[Dict], n_sides: int = 2) -> List[Dict]:
     """Nov 26 (PropSeason pass 3): each side's top read on the board -- the playable prop with the best earned chance
     per team (a 'No edge' read never counts). [{team, player, text, chance}], at most one per team."""
@@ -765,6 +776,9 @@ def standouts(props: Sequence[Dict], n_sides: int = 2) -> List[Dict]:
         if r.get("kind") not in (None, "Prop") or not r.get("player") or not r.get("team"):
             continue
         if str(r.get("use") or "").startswith("⚪"):
+            continue
+        import pick_gate as _PG                                 # Dec 2: one rule for a lean, every page
+        if not _PG.lean_ok(r):
             continue
         ch = r.get("earned") if r.get("earned") is not None else r.get("chance")
         try:
@@ -776,7 +790,7 @@ def standouts(props: Sequence[Dict], n_sides: int = 2) -> List[Dict]:
             mk = str(r.get("market") or "")
             side = str(r.get("side") or "")[:1].upper()
             line = r.get("line")
-            txt = (f"{str(r['player']).split()[-1]} {MKT_SHORT.get(mk.lower(), mk)} "
+            txt = (f"{last_name(r['player'])} {MKT_SHORT.get(mk.lower(), mk)} "
                    + (f"{side} {float(line):g}" if line is not None and side else str(r.get("pick") or "")[:24]))
             best[t] = {"team": t, "player": r["player"], "text": txt.strip(), "chance": ch}
     return sorted(best.values(), key=lambda x: -x["chance"])[:n_sides]
@@ -814,8 +828,9 @@ def game_tile_html(w: Dict, props: Optional[Sequence[Dict]] = None) -> str:
             f'{w.get("game") or ""}</div>'
             f'<div style="color:{HB.GOLD};font-size:12.5px;margin-top:4px;">{lines}</div>'
             f'<div style="color:{HB.BLUE_SOFT};font-size:12px;">Model: {w.get("model_txt") or w.get("best") or _win_txt(w)}</div>'
-            + (f'<div style="color:{HB.INK};font-size:12px;margin-top:3px;">📏 Line pick: <b>{w["best"]}</b></div>'
-               if w.get("best") and w.get("sport") not in ("SOCCER", "UFC", "TENNIS") else "")
+            + (f'<div style="color:{HB.INK};font-size:12px;margin-top:3px;">📏 Model leans: <b>{w["best"]}</b></div>'
+               if w.get("best") and w.get("sport") not in ("SOCCER", "UFC", "TENNIS")
+               and __import__("pick_gate").line_pick_ok(w) else "")
             + (standouts_html(props) if props else "")
             + f'<div style="margin-top:6px;">{HB.bet_chip(bet) if bet else ""}</div></div>')
 
@@ -1001,7 +1016,17 @@ FIXED_SPREAD_SPORTS = ("NHL", "MLB")
 def line_moves(winners: Sequence[Dict], n: int = 8) -> List[Dict]:
     """Today's biggest spread moves (open -> now, 1+ point), biggest first: {"w", "size", "text", "our_way"}."""
     out = []
+    try:
+        import game_lines_table as _GLT
+        _gone = _GLT.started
+    except Exception:                                           # noqa: BLE001
+        _gone = lambda _w: False                                # noqa: E731
     for w in winners or []:
+        try:
+            if _gone(w):                                        # Dec 2 scrub: a finished game's move is history
+                continue
+        except Exception:                                       # noqa: BLE001
+            pass
         p = w.get("_full") or {}
         try:
             o, l = float(p["open_line"]), float(p["line"])
