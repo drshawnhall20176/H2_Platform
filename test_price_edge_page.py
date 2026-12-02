@@ -27,6 +27,7 @@ def test_best_prices_shows_only_games_not_started(monkeypatch):
     monkeypatch.setattr(LU, "coach_grader", lambda day: None)
     at = AppTest.from_file("views/66_Price_Edge.py", default_timeout=60)
     at.session_state["sport"] = "NBA"
+    at.session_state["cc_all"] = False                          # Dec 2: one sport (a fresh visit opens on All sports)
     at.run()
     assert not at.exception
     players = list(at.dataframe[0].value["Player"])
@@ -53,7 +54,28 @@ def test_market_tools_tabs_render_dec1(monkeypatch):
     monkeypatch.setattr(LU, "coach_grader", lambda day: None)
     at = AppTest.from_file("views/66_Price_Edge.py", default_timeout=60)
     at.session_state["sport"] = "NBA"
+    at.session_state["cc_all"] = False                          # Dec 2: one sport (a fresh visit opens on All sports)
     at.run()
     assert not at.exception
     assert [t.label for t in at.tabs] == ["🧠 Sharp vs retail", "🔀 Arbs & middles"]
     assert any("Arb Guy" in list(d.value.get("Player", [])) for d in at.dataframe)
+
+
+def test_all_sports_view_lists_every_sport(monkeypatch):
+    """Dec 2 (owner: "when I try to look at all sports I am not allowed")."""
+    import best_bets_data as BBD
+    import ev_board as EV
+    import sports
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(BBD, "get_odds_api_key", lambda: "k")
+    monkeypatch.setattr(BBD, "fetch_generic_offers", lambda *a, **k: [])
+    monkeypatch.setattr(BBD, "fetch_pickem_extra_offers", lambda *a, **k: [])
+    monkeypatch.setattr(BBD, "merge_offers", lambda a, b: a)
+    monkeypatch.setattr(sports, "in_season", lambda k, day=None: k in ("NBA", "NCAAMB"))
+    monkeypatch.setattr(EV, "find", lambda offs, sk, *a, **k: [_row(f"{sk} Guy", 30), _row(f"{sk} Gone", -5)])
+    at = AppTest.from_file("views/66_Price_Edge.py", default_timeout=60)
+    at.session_state["cc_all"] = True
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    df = next(d.value for d in at.dataframe if "Sport" in d.value.columns)
+    assert set(df["Sport"]) == {"NBA", "NCAAMB"} and set(df["Player"]) == {"NBA Guy", "NCAAMB Guy"}

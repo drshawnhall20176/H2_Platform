@@ -23,9 +23,11 @@ _active = sports.active()
 C.page_header("💲", "Price Edge", "Every book price that beats the market's own fair price — the bets that pay more "
                                  "than they should, whatever the model thinks")
 SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")
-if not sports.require_sport(list(SPORTS), "Price Edge"):
+import sport_scope as _SC
+_ALL = _SC.current() == _SC.ALL                                 # Dec 2 (owner): "All sports" on Best prices
+if not _ALL and not sports.require_sport(list(SPORTS), "Price Edge"):
     st.stop()
-SK = _active.key
+SK = _active.key if _active.key in SPORTS else "NBA"
 api = BBD.get_odds_api_key()
 if not api:
     st.info("No odds key on this build, so there are no prices to compare.")
@@ -50,10 +52,73 @@ hide_stale = c3.toggle("Hide likely-stale prices", value=True, key="pe_stale",
                             "for a minute, then gone, and often voided. Off shows them, flagged.")
 
 
-def _load():
-    main = BBD.fetch_generic_offers(SK, date_str, api)
+def _load(sk=None):
+    sk = sk or SK
+    main = BBD.fetch_generic_offers(sk, date_str, api)
     ids = tuple(sorted({o["event_id"] for o in main if o.get("event_id")}))
-    return BBD.merge_offers(main, BBD.fetch_pickem_extra_offers(SK, date_str, api, ids))   # the exchanges' prices
+    return BBD.merge_offers(main, BBD.fetch_pickem_extra_offers(sk, date_str, api, ids))   # the exchanges' prices
+
+
+def _all_sports_board():
+    """Dec 2 (owner: "when I try to look at all sports I am not allowed"): the best prices across every sport playing
+    today, one table, the same toggles. The full board for one sport (model check, coach, sharp vs retail, arbs) opens
+    when a sport is picked in the sidebar."""
+    _now = datetime.now(pytz.utc)
+    out = []
+    for sk in SPORTS:
+        try:
+            if not sports.in_season(sk):
+                continue
+            offs = _load(sk)
+        except Exception:                                       # noqa: BLE001
+            continue
+        nm = {v: k for k, v in (sports.get(sk).market_map or {}).items()}
+        bks = None
+        if mine_only:
+            try:
+                import my_books as MB
+                bks = [MB.book()]
+            except Exception:                                   # noqa: BLE001
+                bks = None
+        for r in EV.find(offs, sk, nm, min_ev=min_ev, books=bks,
+                         exclude=(() if with_ex else EV.EXCHANGES) + (() if with_off else EV.OFFSHORE)):
+            try:
+                if datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00")) <= _now:
+                    continue
+            except (TypeError, ValueError, KeyError):
+                pass
+            if hide_stale and r.get("stale"):
+                continue
+            out.append(dict(r, _sport=sk))
+    if not out:
+        st.info("No price beats the market's fair price by that much in any sport right now. Edges come and go as "
+                "books move — check back, or lower the smallest edge.")
+        return
+    out.sort(key=lambda r: -(r.get("ev") or 0))
+    _bk = BBD.O.book_label
+
+    def _when(r):
+        try:
+            import todays_best as _TBk
+            return C.kickoff_label(_TBk.listed(datetime.fromisoformat(str(r["kickoff"]).replace("Z", "+00:00"))
+                                               .astimezone(ET)))
+        except (TypeError, ValueError, KeyError):
+            return ""
+    _cl.auto_table(pd.DataFrame([{                              # each row's Sport opens the right player card
+        "Sport": r["_sport"], "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}",
+        "Price": f"{float(r['price']):+.0f}", "Book": _bk(r["book"]), "Edge per $1": r["ev"],
+        "Fair chance": r["fair"], "Starts": _when(r), "Game": r.get("game")} for r in out[:150]]),
+        hide_index=True, width="stretch",
+        column_config={"Edge per $1": st.column_config.NumberColumn(format="percent"),
+                       "Fair chance": st.column_config.NumberColumn(format="percent")})
+    st.caption(f"{len(out)} prices across every sport playing today, best edge first. Pick one sport in the sidebar for "
+               "its full board: the model's check on each row, My Coach's grade, sharp vs retail, and arbs.")
+
+
+if _ALL:
+    with st.spinner("Comparing every book's prices in every sport…"):
+        _all_sports_board()
+    st.stop()
 
 
 with st.spinner("Comparing every book's prices…"):
