@@ -64,6 +64,12 @@ def headline(s: Dict) -> str:
             f"({s['allowed']:.1f} a game, {s['pct']:+.0%} vs the average defense, of {s['of']} teams)")
 
 
+def stat_word(stat: Optional[str]) -> str:
+    return {"pts": "point", "reb": "rebound", "ast": "assist", "fg3m": "three", "pass_yds": "pass", "pass_td": "pass",
+            "rush_yds": "rush", "rush_td": "rush", "rec": "reception", "rec_yds": "receiving",
+            "g": "goal", "a": "assist", "sog": "shot"}.get(stat or "", "")
+
+
 def pick_for(name: str, rows: Sequence[Dict], stat: Optional[str] = None) -> Optional[Dict]:
     """The player's H2 pick on tonight's board: the one in this stat when there is one, else his strongest."""
     import re
@@ -73,7 +79,8 @@ def pick_for(name: str, rows: Sequence[Dict], stat: Optional[str] = None) -> Opt
     if not mine:
         return None
     word = {"pts": "point", "reb": "rebound", "ast": "assist", "fg3m": "three", "pass_yds": "pass", "pass_td": "pass",
-            "rush_yds": "rush", "rush_td": "rush", "rec": "reception", "rec_yds": "receiving"}.get(stat or "", "")
+            "rush_yds": "rush", "rush_td": "rush", "rec": "reception", "rec_yds": "receiving",
+            "g": "goal", "a": "assist", "sog": "shot"}.get(stat or "", "")
     same = [r for r in mine if word and word in str(r.get("market") or "").lower()]
     return max(same or mine, key=lambda r: r.get("chance") or 0)
 
