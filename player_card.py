@@ -127,10 +127,10 @@ def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
         # the EARNED chance, not the projection. Under 50% for the projected side, the lean is the other side;
         # within NO_LEAN of 50%, no lean. The projection itself is still shown below.
         if abs(earned_ - 0.5) <= NO_LEAN:
-            head = (f"**No lean, not a bet.** The projection says {side}, but its earned chance is {earned_:.1%} — "
+            head = (f"**No lean, not a bet.** The pick is {side}, but its earned chance is {earned_:.1%} — "
                     f"a coin flip")
         elif earned_ < 0.5:
-            head = (f"**Lean {other}, not a bet.** The projection says {side}, but the {side}'s earned chance is "
+            head = (f"**Lean {other}, not a bet.** The pick is {side}, but the {side}'s earned chance is "
                     f"{earned_:.1%}, so the {other} is the likelier side (about {1 - earned_:.1%}) — still not enough "
                     f"to bet")
         else:
