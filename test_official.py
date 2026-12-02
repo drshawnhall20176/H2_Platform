@@ -64,7 +64,7 @@ def test_official_record_page_renders(monkeypatch):
          "pick": "C Points Under 20.5 (pick6)", "app": "pick6", "first_seen": "2026-12-02T15:31:00+00:00"}]),
         rows=[{"result": "win", "price": -122, "stake": 1.0, "lane": "pickem", "sport": "NBA", "_day": "2026-12-02",
                "pick": "C Points Under 20.5 (pick6)", "app": "pick6", "first_seen": "2026-12-02T15:31:00+00:00",
-               "player": "C Player", "game": "X @ Y"}]))
+               "player": "C Player", "game": "X @ Y", "kickoff": "2026-12-03T00:10:00Z"}]))
     monkeypatch.setattr(OF, "archive", lambda get=None, save=None: {"from": "2026-11-21", "to": "2026-12-01",
                                                                      "snapped": "2026-12-02", "ledgers": []})
     at = AppTest.from_file("views/82_Official_Record.py", default_timeout=60)
@@ -73,3 +73,4 @@ def test_official_record_page_renders(monkeypatch):
     assert any(m.label == "Record" and m.value == "1–0" for m in at.metric)
     picks = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
     assert list(picks["Player"]) == ["C Player"] and list(picks["Game"]) == ["X @ Y"]   # a tap opens his card
+    assert list(picks["Game time (ET)"]) == ["Wed Dec 2, 7:00 PM"]                  # the listed tip

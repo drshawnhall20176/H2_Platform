@@ -52,9 +52,25 @@ else:
             "60% for a game starting at or after 11 AM ET today.")
 
 st.markdown("#### Every official pick")
-rows = sorted(rec["rows"], key=lambda r: (r.get("_day") or "", r.get("first_seen") or ""), reverse=True)
+def _kick_key(r):                                               # Dec 2 (owner): by game date and time, earliest first
+    k = OF.kickoff(r.get("_day") or OF.BASELINE_DAY, r)
+    return (k.isoformat() if k else f"{r.get('_day') or ''}T99", r.get("first_seen") or "")
+
+
+rows = sorted(rec["rows"], key=_kick_key)
 if rows:
     et = pytz.timezone("US/Eastern")
+
+    def _game_time(r):
+        k = OF.kickoff(r.get("_day") or OF.BASELINE_DAY, r)
+        if k is None:
+            return r.get("_day") or ""
+        try:
+            import todays_best as _TBg
+            k = _TBg.listed(k.astimezone(et))                    # the listed tip, like every other page
+        except Exception:                                       # noqa: BLE001
+            k = k.astimezone(et)
+        return k.strftime("%a %b %-d, %-I:%M %p")
 
     def _when(ts):
         try:
@@ -62,7 +78,7 @@ if rows:
         except (TypeError, ValueError):
             return ""
     df = pd.DataFrame([{
-        "Captured (ET)": _when(r.get("first_seen")), "Sport": r.get("sport"),
+        "Game time (ET)": _game_time(r), "Captured (ET)": _when(r.get("first_seen")), "Sport": r.get("sport"),
         "Lane": names.get(f"lane:{r.get('lane')}", r.get("lane")), "Player": r.get("player"),
         "Pick": r.get("pick"), "Game": r.get("game"),
         "Price": None if r.get("price") is None else f"{float(r['price']):+.0f}",
