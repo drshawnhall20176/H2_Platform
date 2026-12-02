@@ -8,6 +8,7 @@ and a fingerprint anyone can recompute. It is read-only — nothing here writes,
 it is safe for the public build. See analyst.py / analyst_ledger.py / analyst_tools.py for the rules.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import pandas as pd
@@ -58,7 +59,7 @@ try:                                                            # Nov 24: the ga
         _gl = _GLR.window(sport_pick, (datetime.now(pytz.timezone("US/Eastern")) - _td(days=1)).date().isoformat())
         st.markdown("#### 📏 Game lines — last 7 days")
         if _gl:
-            st.dataframe(pd.DataFrame(_gl), width="stretch", hide_index=True)
+            _cl.auto_table(pd.DataFrame(_gl), width="stretch", hide_index=True)
             st.caption("The model's game-line board, graded: 💰 Money picks (the tested tag), ✅ Model & market agree "
                        "(a candidate rule being tracked), the Pick column and the Likely winner. 1 unit per pick at "
                        "the price on the board.")
@@ -146,7 +147,7 @@ with st.expander("📬 Grading status — which calls are still waiting for a re
         st.warning(f"{x['sport']}: {x['waiting']} locked call(s) from {x['waiting_days']} earlier day(s) have no result yet "
                    f"(oldest {x['oldest_waiting']}). The game is over, so this means the stats for that sport haven't come back — "
                    "the calls are not losses, they just aren't counted until results arrive.")
-    st.dataframe(pd.DataFrame([{
+    _cl.auto_table(pd.DataFrame([{
         "Sport": x["sport"], "Locked": x["locked"], "Graded": x["graded"], "Void (didn't play)": x["void"],
         "Today / upcoming": x["open_today"], "Waiting for results": x["waiting"], "Days waiting": x["waiting_days"],
         "Oldest waiting": x["oldest_waiting"] or ""} for x in _status]), width="stretch", hide_index=True)
@@ -161,7 +162,7 @@ with tab_angle:
     if not shown:
         st.info("No call has been graded yet in this view.")
     else:
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Angle": r["label"], "Graded": r["n"], "Hit rate": r["hit_rate"], "Model said": r["mean_prob"],
             "95% range": "" if r["ci_low"] is None else f"{r['ci_low']:.0%}–{r['ci_high']:.0%}", "Status": r["status"],
         } for r in shown]), width="stretch", hide_index=True, column_config={
@@ -171,7 +172,7 @@ with tab_angle:
     clv = _D["clv"]
     if clv:
         st.markdown("##### Did the market agree before the game?")
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Angle": r["label"], "Tracked": r["marked"], "Moved toward": r["toward"], "Moved away": r["away"],
             "Toward rate": r["toward_rate"], "Status": r["status"]} for r in clv]),
             width="stretch", hide_index=True, column_config={"Toward rate": st.column_config.NumberColumn(format="percent")})
@@ -181,7 +182,7 @@ with tab_market:
     if not mkts:
         st.info("No call has been graded yet in this view.")
     else:
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Market": r["market"], "Graded": r["n"], "Hit rate": r["hit_rate"], "Model said": r["mean_prob"],
             "Gap": r["gap"], "95% range": "" if r["ci_low"] is None else f"{r['ci_low']:.0%}–{r['ci_high']:.0%}",
             "Status": r["status"]} for r in mkts]), width="stretch", hide_index=True, column_config={
@@ -198,7 +199,7 @@ with tab_cal:
         st.info("Calibration appears once calls have been graded.")
     else:
         df = pd.DataFrame(rel).rename(columns={"bucket": "Model said", "n": "Calls", "stated": "Avg stated", "actual": "Actual hit rate"})
-        st.dataframe(df, width="stretch", hide_index=True,
+        _cl.auto_table(df, width="stretch", hide_index=True,
                      column_config={"Avg stated": st.column_config.NumberColumn(format="percent"),
                                     "Actual hit rate": st.column_config.NumberColumn(format="percent")})
         st.bar_chart(df.set_index("Model said")[["Avg stated", "Actual hit rate"]])
@@ -213,7 +214,7 @@ with tab_cal:
             if ev["status"] != "ok":
                 return f"Not enough yet (needs {CAL.MIN_TRAIN}+ older and {CAL.MIN_TEST}+ recent graded calls)"
             return "Yes — the correction beat the stated chance on recent calls" if ev["helps"] else "No — the stated chance did as well or better"
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Sport": sp, "Graded": ev["n"], "Fitted on": ev["n_train"], "Tested on (newest)": ev["n_test"],
             "Stated (tested)": ev.get("test_stated"), "Actually hit": ev.get("test_hit"), "Corrected": ev.get("test_adjusted"),
             "Error before": ev.get("brier_raw"), "Error after": ev.get("brier_adj"), "Verdict": _verdict(ev)}
@@ -243,7 +244,7 @@ with tab_calls:
     table = pd.DataFrame(_sel[:SHOW_CALLS])
     st.write(f"{len(_sel)} of {len(rows)} calls" + (f" — the newest {SHOW_CALLS:,} shown here; the CSV below has "
                                                     "every one" if len(_sel) > SHOW_CALLS else ""))
-    st.dataframe(table, width="stretch", hide_index=True,
+    _cl.auto_table(table, width="stretch", hide_index=True,
                  column_config={"Model": st.column_config.NumberColumn(format="percent"),
                                 "Price": st.column_config.NumberColumn(format="%+d")})
     st.download_button("⬇️ Download the full record (CSV)", _W[0],

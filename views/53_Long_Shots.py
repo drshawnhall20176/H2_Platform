@@ -3,6 +3,7 @@ Long Shots (Nov 10) — alternate-line value: the books' price on "8+ assists", 
 chance of it. Owner request after Jeremiah Fears' 8+ assists hit at +1500 (the model had projected 6.0 vs a 4.5 line).
 Logic and the tail-honesty table: long_shots.py. NBA, (Nov 12) NFL and (Nov 14) NHL and college football -- the sports the tail and price tests cover.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import json
@@ -200,7 +201,7 @@ def _look_back():
             "Projection", "Main line"]                          # Nov 29 (owner): the game on the left
     if not any(r["Price"] for r in show):
         cols = [c for c in cols if c not in ("Price", "EV per $1")]
-    st.dataframe(pd.DataFrame([{**_lead(r), **{c: r[c] for c in cols}} for r in show]), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame([{**_lead(r), **{c: r[c] for c in cols}} for r in show]), hide_index=True, width="stretch",
                  column_config={"Honest chance": st.column_config.NumberColumn(format="percent"),
                                 "Fair price": st.column_config.NumberColumn(format="%+d", help=(
                                     "The price that would be a fair bet at the honest chance — a book paying more "

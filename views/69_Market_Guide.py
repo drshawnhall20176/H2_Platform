@@ -1,6 +1,7 @@
 """
 Market Guide (Dec 1, owner: industry item 4) -- play / watch / pass by sport and market. Rules: market_guide.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime
 
 import pandas as pd
@@ -35,7 +36,7 @@ if not rows:
 sports = sorted({r["sport"] for r in rows})
 pick = st.pills("Sport", ["All"] + sports, default="All", key="mg_sport") or "All"
 show = [r for r in rows if pick == "All" or r["sport"] == pick]
-st.dataframe(pd.DataFrame([{
+_cl.auto_table(pd.DataFrame([{
     "Status": r["status"], "Sport": r["sport"], "Market": r["market"], "Record": f"{r['w']}–{r['l']}",
     "Units": round(r["units"], 1), "Return": r["roi"],
     "Beat the close": (r["beat"] / r["moved"]) if r["moved"] else None, "Picks": r["n"]} for r in show]),

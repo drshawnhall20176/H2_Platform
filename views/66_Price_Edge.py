@@ -6,6 +6,7 @@ at the same line, sharper prices weighted up (ev_board.py). The model plays no p
 beside it. Every row shown is kept at its first sighting and graded the next morning, so the board has its own record.
 Reads the same cached props feed the Pick'em board uses -- no new Odds API spend.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -190,7 +191,7 @@ def _market_tools():
         if not sv:
             st.caption(f"No line where the sharp books sit {EV.SHARP_GAP:.0%}+ away from the retail books right now.")
         else:
-            st.dataframe(pd.DataFrame([{
+            _cl.auto_table(sport=SK, data=pd.DataFrame([{
                 "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}",
                 "Sharp chance": r["sharp"], "Retail chance": r["retail"], "Gap": r["gap"],
                 "Sharp books": ", ".join(_bk(b) for b in r["sharp_books"]),
@@ -209,7 +210,7 @@ def _market_tools():
         ab, md = EV.arbs(_live, exclude=ex), EV.middles(_live, exclude=ex)
         if ab:
             st.markdown("**Arbitrage** — the two sides at two books pay more than they cost")
-            st.dataframe(pd.DataFrame([{
+            _cl.auto_table(sport=SK, data=pd.DataFrame([{
                 "Player": r["player"], "Market": names.get(r["market_key"], r["market_key"]), "Line": r["line"],
                 "Over": f"{r['over']:+.0f} at {_bk(r['over_book'])}",
                 "Under": f"{r['under']:+.0f} at {_bk(r['under_book'])}", "Locked": r["margin"],
@@ -218,7 +219,7 @@ def _market_tools():
         if md:
             st.markdown("**Middles** — Over the low line at one book, Under the high line at another: both win if it "
                         "lands between")
-            st.dataframe(pd.DataFrame([{
+            _cl.auto_table(sport=SK, data=pd.DataFrame([{
                 "Player": r["player"], "Market": names.get(r["market_key"], r["market_key"]),
                 "Over": f"{r['low']:g} {r['over']:+.0f} at {_bk(r['over_book'])}",
                 "Under": f"{r['high']:g} {r['under']:+.0f} at {_bk(r['under_book'])}", "Window": r["window"],

@@ -15,6 +15,7 @@ about 55% at -110) and the break-even line at 0. The owner's Bet Log adds his ow
 (owner build only; the public pages show the model's picks alone).
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from datetime import date, timedelta
 from typing import Callable, Dict, List, Optional, Sequence
@@ -214,7 +215,7 @@ def render_group(label: str, what: str, picks: Sequence[Dict], key: str) -> None
             c2.altair_chart(rc, width="stretch", key=f"{key}_r")
         with st.expander(f"Every graded pick ({len(picks)})"):
             import pandas as pd
-            st.dataframe(pd.DataFrame([{"Day": p["day"], "League": p["sport"], "Pick": p["pick"],
+            _cl.auto_table(pd.DataFrame([{"Day": p["day"], "League": p["sport"], "Pick": p["pick"],
                                         "Price": p["price"], "Result": p["result"], "Units": round(p["units"], 2)}
                                        for p in picks]), hide_index=True, width="stretch")
 

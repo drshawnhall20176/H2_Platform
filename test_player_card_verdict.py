@@ -40,3 +40,21 @@ def test_verdict_carries_timing_nov30(monkeypatch):
     monkeypatch.setattr(BT, "load", lambda get=None: {("NBA", "Points"): (30, 10)})
     v = PC.verdict(_p(_values=[12, 13, 11, 16, 10], _earned=0.58, Market="Points"), "NBA")
     assert "Bet early" in v["text"]
+
+
+def test_the_lean_follows_the_earned_side_not_the_projection():
+    # Dec 2 (owner: Patrick Ngongba II rebounds 6.5): projection 7.59 said Over, the Over's earned chance was 47.6%
+    v = PC.verdict({"Side": "Over", "Line": 6.5, "Projection": 7.59, "_earned": 0.476, "RealPrice": -110,
+                    "MarketProb": 0.48, "_values": []}, "NCAAMB")
+    assert v["text"].startswith("**Lean Under, not a bet.**")
+    assert "47.6%" in v["text"] and "Lean Over" not in v["text"]
+
+
+def test_a_coin_flip_has_no_lean():
+    v = PC.verdict({"Side": "Over", "Line": 6.5, "_earned": 0.495, "RealPrice": -110, "_values": []}, "NBA")
+    assert v["text"].startswith("**No lean, not a bet.**")
+
+
+def test_a_real_lean_that_falls_short_of_the_price_keeps_its_side():
+    v = PC.verdict({"Side": "Over", "Line": 6.5, "_earned": 0.515, "RealPrice": -110, "_values": []}, "NBA")
+    assert v["text"].startswith("**Lean Over, not a bet.**")

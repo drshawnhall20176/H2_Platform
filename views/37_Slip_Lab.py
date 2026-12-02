@@ -24,6 +24,7 @@ All the math lives in slip_lab.py / slip_sim.py / slip_suggest.py / book_menu.py
 this file is layout only.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import hashlib
 import json
 import time
@@ -557,6 +558,7 @@ else:
                 "Edge (pts)": st.column_config.NumberColumn(format="%+.1f"),
                 "EV %": st.column_config.NumberColumn(format="%+.1f"),
             })
+        _cl.picker_for(pool_df, key=str(f"slip_lab_pool_{ver}_{pool_sig}") + "__card")   # Dec 2: its rows open their cards
         add_clicked = st.form_submit_button("➕ Add checked legs to slip", type="primary")
     if len(view) > len(shown):
         st.caption(f"Showing the top {len(shown)} of {len(view)} legs — narrow the filters to see the rest.")
@@ -821,6 +823,7 @@ slip_edit = st.data_editor(
                                                  help="Used in Singles mode (one stake per leg)."),
         "Market %": st.column_config.NumberColumn(format="%.1f"),
     })
+_cl.picker_for(slip_df, key=str(f"slip_lab_slip_{ver}") + "__card")   # Dec 2: its rows open their cards
 removed = False
 for i, row in slip_edit.iterrows():
     if row["Remove"]:

@@ -10,6 +10,7 @@ day's game-line plays — 💰 Money picks (tested) and the ✅ close-gap games 
 the books priced props on.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Sequence
@@ -228,7 +229,7 @@ def show_table(rows: Sequence[Dict], key: Optional[str] = None, day: Optional[st
             return
         except Exception:                                       # noqa: BLE001 -- the plain table below
             pass
-    st.dataframe(df, hide_index=True, width="stretch", column_config=cfg)
+    _cl.auto_table(df, hide_index=True, width="stretch", column_config=cfg)
 
 
 def render(league: str, date_str: str, board_plays: Sequence[Dict]) -> None:

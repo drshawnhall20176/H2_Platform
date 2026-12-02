@@ -5,6 +5,7 @@ one button to log the ones he takes. Owner Office only. Rules: owner_card.py.
 Owner: "see all the suggested picks the tool is making labeled appropriately so I can make owner bets easily and
 seamlessly based off what the conductor is stating ... executives do not have much time to do analysis."
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime
 
 import pandas as pd
@@ -195,7 +196,7 @@ else:
 
 if extra and OC.BET in show:
     st.markdown("**Also on tonight's card**")
-    st.dataframe(pd.DataFrame([{"Call": r["call"], "Sport": r["sport"], "Pick": r["pick"],
+    _cl.auto_table(pd.DataFrame([{"Call": r["call"], "Sport": r["sport"], "Pick": r["pick"],
                                 "Price": "—" if r.get("price") is None else f"{float(r['price']):+.0f}",
                                 "Stake": r.get("stake_text") or "", "Why": r["why"]} for r in extra]),
                  hide_index=True, width="stretch")

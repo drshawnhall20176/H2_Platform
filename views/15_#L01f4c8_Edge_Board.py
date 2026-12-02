@@ -10,6 +10,7 @@ The API key is read from st.secrets / env — never hardcoded. Player props are 
 expensive, so the live fetch is behind a button and cached.
 """
  
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import os
 from typing import Optional
 from datetime import datetime
@@ -625,6 +626,7 @@ else:
                                     "Notes", help="Optional one-line pre-game thesis."),
                             },
                         )
+                        _cl.picker_for(_fill, key=str("edge_fill_editor") + "__card")   # Dec 2: its rows open their cards
                     if st.button("Log selected bets", type="primary", disabled=not picks):
                         logged_sigs = st.session_state.setdefault("logged_sigs", set())
                         n = skipped = invalid = no_id = 0

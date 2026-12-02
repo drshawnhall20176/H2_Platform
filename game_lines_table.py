@@ -14,6 +14,7 @@ tick boxes sat at the far right of a wide preview table. This is the sport desk'
   * on past days, Final and the three results, with a pie each (components.hit_miss_pair) and a hits / misses filter.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from typing import Callable, Dict, List, Optional, Sequence
 
@@ -260,7 +261,7 @@ def show_started(gone: Sequence[Dict], label: str = "") -> None:
     if not gone:
         return
     with st.expander(f"⏱️ Started or finished ({len(gone)}){label}", expanded=False):
-        st.dataframe(pd.DataFrame([{"League": league_of(r), "Time": r.get("time") or "", "Game": r.get("game"),
+        _cl.auto_table(pd.DataFrame([{"League": league_of(r), "Time": r.get("time") or "", "Game": r.get("game"),
                                     "Bet?": bet(r), "Line pick": r.get("best") or "—",
                                     "Score": r.get("final") or "in progress"} for r in gone]),
                      hide_index=True, width="stretch")

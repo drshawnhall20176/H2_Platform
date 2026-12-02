@@ -2,6 +2,7 @@
 Risk Desk (Dec 1, owner: industry item 3) -- where tonight's action is stacked: H2's published picks, your open tickets
 and what members played. Owner Office only. Rules: risk_desk.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import pandas as pd
@@ -34,7 +35,7 @@ else:
     C.kpi_row([{"icon": "🎯", "value": str(sum(g["picks"] for g in pub)), "label": "Picks published"},
                {"icon": "🏟️", "value": str(len(pub)), "label": "Games"},
                {"icon": "⚠️", "value": str(len(stacks)), "label": "Stacked games"}])
-    st.dataframe(pd.DataFrame([{"Game": g["game"], "Sport": g["sports"], "Picks": g["picks"], "Overs": g["overs"],
+    _cl.auto_table(pd.DataFrame([{"Game": g["game"], "Sport": g["sports"], "Picks": g["picks"], "Overs": g["overs"],
                                 "Unders": g["unders"], "Stack": f"⚠️ {g['stack']}s" if g["stack"] else "",
                                 "Picks list": " · ".join(g["items"])} for g in pub]),
                  hide_index=True, width="stretch")
@@ -51,7 +52,7 @@ else:
     C.kpi_row([{"icon": "🎟️", "value": str(ob["n"]), "label": "Open bets"},
                {"icon": "💸", "value": f"${ob['risk']:,.2f}", "label": "At risk"},
                {"icon": "💰", "value": f"${ob['to_win']:,.2f}", "label": "To win"}])
-    st.dataframe(pd.DataFrame([{"Game": g["game"], "Sport": g["sport"], "Bets": g["n"], "At risk": g["risk"],
+    _cl.auto_table(pd.DataFrame([{"Game": g["game"], "Sport": g["sport"], "Bets": g["n"], "At risk": g["risk"],
                                 "To win": g["to_win"]} for g in ob["by_game"]]), hide_index=True, width="stretch",
                  column_config={"At risk": st.column_config.NumberColumn(format="$%.2f"),
                                 "To win": st.column_config.NumberColumn(format="$%.2f")})

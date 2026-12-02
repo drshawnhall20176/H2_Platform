@@ -9,6 +9,7 @@ headline counts from the current platform's start (investor.ERA, Nov 21: the pic
 versioned). Everything earlier stays, in a labeled "Earlier builds" section -- a wiped record costs more trust in
 diligence than a weak early number.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -114,7 +115,7 @@ for name, r in (("Strongest list", strong), ("💰 picks (props and game lines)"
                  "Units (1u a pick)": round(r["units"], 2) if r.get("priced") else None,
                  "Reading": I.verdict(r["n"], r["hit_rate"], r.get("needed"), r.get("lo"))})
 if rows:
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={"Hit": st.column_config.NumberColumn(format="percent"),
                                 "Price needed": st.column_config.NumberColumn(format="percent")})
     st.caption("A pick can be on both lists, so the two rows aren't added together.")
@@ -133,7 +134,7 @@ for name, r in (("Strongest list", strong), ("💰 picks", money)):
                      "95% range": rng(r.get("beat_lo"), r.get("beat_hi")),
                      "Average": f"{r['clv_avg']:+.1f}%" if r.get("clv_avg") is not None else "—"})
 if crow:
-    st.dataframe(pd.DataFrame(crow), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame(crow), hide_index=True, width="stretch",
                  column_config={"Beat the close": st.column_config.NumberColumn(format="percent")})
     if max(c["Prices that moved"] for c in crow) < 200:
         st.caption("Early: a few hundred moves are needed before this reads as evidence.")
@@ -147,7 +148,7 @@ st.caption("Reads grouped by the chance the model gave them: when it says 60%, d
            "sport's latest morning review.")
 cal = I.calibration(reports)
 if cal:
-    st.dataframe(pd.DataFrame([{"Sport": c["sport"], "Model said": c["range"], "Reads": c["n"], "Average said": c["said"],
+    _cl.auto_table(pd.DataFrame([{"Sport": c["sport"], "Model said": c["range"], "Reads": c["n"], "Average said": c["said"],
                                 "Actually hit": c["hit"]} for c in cal]),
                  hide_index=True, width="stretch",
                  column_config={"Average said": st.column_config.NumberColumn(format="percent"),
@@ -165,7 +166,7 @@ st.caption(f"Since {datetime.fromisoformat(I.ANALYST_ERA):%b %-d} the Desk locks
 if lc["n"]:
     st.markdown(f"**{lc['n']:,} graded** of {lc['locked']:,} locked: hit **{pct(lc['hit'])}** "
                 f"(95% range {rng(lc['lo'], lc['hi'])}) against **{pct(lc['said'])}** stated.")
-    st.dataframe(pd.DataFrame([{"Sport": r["sport"], "Graded": r["n"], "Hit": r["hit"], "Model said": r["said"],
+    _cl.auto_table(pd.DataFrame([{"Sport": r["sport"], "Graded": r["n"], "Hit": r["hit"], "Model said": r["said"],
                                 "95% range": rng(r["lo"], r["hi"])} for r in lc["by_sport"]]),
                  hide_index=True, width="stretch",
                  column_config={"Hit": st.column_config.NumberColumn(format="percent"),
@@ -197,7 +198,7 @@ with st.expander(f"🗂️ Earlier builds (October – {(_era - timedelta(days=1
     tags = I.use_tags(reports)
     if tags:
         st.markdown("**Recommendations by tag, last 30 days** (the board's reads, not only the picks shown):")
-        st.dataframe(pd.DataFrame([{"Sport": t["sport"], "Use": t["use"], "Graded": t["n"], "Hit": t["hit"],
+        _cl.auto_table(pd.DataFrame([{"Sport": t["sport"], "Use": t["use"], "Graded": t["n"], "Hit": t["hit"],
                                     "Model said": t["said"], "95% range": rng(t["lo"], t["hi"])}
                                    for t in tags if not PE.is_pass(t["use"])]),
                      hide_index=True, width="stretch",

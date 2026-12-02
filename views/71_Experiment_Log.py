@@ -2,6 +2,7 @@
 Experiment Log (Dec 1, owner: industry item 6) -- every model and rule change, dated, and the record before and after
 it. Owner Office only. Rules: experiments.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime, timedelta
 
 import pandas as pd
@@ -46,7 +47,7 @@ if not rows:
 src = sorted({e["source"] for e in rows})
 pick = st.pills("Show", ["All"] + src, default="All", key="ex_src") or "All"
 show = [e for e in rows if pick == "All" or e["source"] == pick]
-st.dataframe(pd.DataFrame([{"Day": e["day"], "Source": e["source"], "Sport": e["sport"] or "All",
+_cl.auto_table(pd.DataFrame([{"Day": e["day"], "Source": e["source"], "Sport": e["sport"] or "All",
                             "Market": e["market"] or "All", "What": e["what"]} for e in show]),
              hide_index=True, width="stretch")
 

@@ -6,6 +6,7 @@ alone, every one invisible until someone opened a page and noticed something loo
 page exists so that noticing happens here, in one place, at a glance — not downstream, by luck.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import pandas as pd
@@ -23,7 +24,7 @@ _ov = SH.overall(_rows)
 st.markdown(f"### {SH.ICON[_ov]} " + {"ok": "Everything today's slates run on is fresh",
                                      "stale": "Something today's slates run on is late",
                                      "missing": "Something today's slates run on is missing"}[_ov])
-st.dataframe(pd.DataFrame([{"": SH.ICON[r["status"]], "Check": r["name"], "Status": r["note"]} for r in _rows]),
+_cl.auto_table(pd.DataFrame([{"": SH.ICON[r["status"]], "Check": r["name"], "Status": r["note"]} for r in _rows]),
              hide_index=True, width="stretch")
 st.caption("Morning reviews and refits run before 9 AM; long-shot scans every few hours on game days; the pick'em "
            "board every 10 minutes while anyone has it open. Memory is this app's own process.")
@@ -107,14 +108,14 @@ try:
         _c1, _c2 = st.columns([1, 2])
         with _c1:
             st.markdown("**Per day**")
-            st.dataframe(_d, hide_index=True, width="stretch")
+            _cl.auto_table(_d, hide_index=True, width="stretch")
         with _c2:
             st.markdown("**Per job, biggest first**")
-            st.dataframe(_j, hide_index=True, width="stretch")
+            _cl.auto_table(_j, hide_index=True, width="stretch")
         with st.expander("By job and feed (sport and kind of call)"):
             _f = pd.DataFrame(sorted(_rows, key=lambda r: (r["day"], r["credits"]), reverse=True)).rename(
                 columns={"day": "Day", "job": "Job", "feed": "Feed", "credits": "Credits", "calls": "Calls"})
-            st.dataframe(_f, hide_index=True, width="stretch")
+            _cl.auto_table(_f, hide_index=True, width="stretch")
 except Exception as _exc:                                       # noqa: BLE001 -- never blocks the rest of the page
     st.caption(f"Usage table unavailable ({type(_exc).__name__}).")
 
@@ -171,7 +172,7 @@ else:
                         count = markets_seen.get(mk, 0)
                         status = "✅" if count > 0 else "❌ MISSING"
                         market_rows.append({"Market key": mk, "Offers": count, "Status": status})
-                    st.dataframe(pd.DataFrame(market_rows), hide_index=True, width="stretch")
+                    _cl.auto_table(pd.DataFrame(market_rows), hide_index=True, width="stretch")
 
                 with col2:
                     st.markdown("**Sportsbooks & pick'em apps in the response:**")

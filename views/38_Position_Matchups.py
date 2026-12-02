@@ -13,6 +13,7 @@ The pure maths is in position_matchups.py, the loading in position_data.py — s
 exactly how a "slot" is defined and the limits of each sport's data.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import pandas as pd
@@ -826,6 +827,7 @@ def render_props_team(team, opp, off_name, def_name, market, mode, tables, g):
                            "Over odds ✏️", step=5, format="%+d", help="The over price at your book (−115, +120)."),
                        "Under odds": st.column_config.NumberColumn(
                            "Under odds ✏️", step=5, format="%+d", help="The under price at your book.")})
+    _cl.picker_for(df, key=str(key) + "__card")   # Dec 2: its rows open their cards
     return rows
 
 

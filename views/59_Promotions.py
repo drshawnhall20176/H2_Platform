@@ -2,6 +2,7 @@
 59_Promotions.py -- the sportsbooks' promotions: what's on today, the tool that plays it, and the full schedule
 (Nov 17). Data and rules live in promos.py; the owner adds one-offs and new recurring promos at the bottom.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime
 
 import pandas as pd
@@ -92,7 +93,7 @@ rows = [{"Book": p["book"], "Promotion": p["name"], "Sports": ", ".join(p.get("s
          "When": PR.schedule_text(p), "Season": " – ".join(p["window"]) if p.get("window") else "—",
          "Model": "yes" if p.get("tool") else "—", "Added by": "you" if p.get("custom") else "platform"}
         for p in PR.all_promos(custom)]
-st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+_cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 if _owner:
     with st.expander("➕ Add a promotion (shows on its days from then on)"):

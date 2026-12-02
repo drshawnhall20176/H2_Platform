@@ -2,6 +2,7 @@
 Best Bets — the model's strongest leans across the whole slate, with reasoning.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import components as C
@@ -592,7 +593,7 @@ if _props_model:
         with st.expander(f"⚠️ Model vs the books — check the news before betting ({len(_held)})"):
             st.caption("The book's line is far from the projection — usually minutes, a role change or an injury the "
                        "box scores don't show yet. Not ranked until the news is checked on Position Matchups.")
-            st.dataframe(pd.DataFrame([{"Player": p["Player"], "Team": p["Team"], "Market": p["Market"],
+            _cl.auto_table(pd.DataFrame([{"Player": p["Player"], "Team": p["Team"], "Market": p["Market"],
                                         "Line": p["Line"], "Projection": p.get("Projection"),
                                         "Why": p.get("Why")} for p in _held]),
                          hide_index=True, width="stretch")
@@ -757,7 +758,7 @@ with st.expander("Diagnostic Inspector", expanded=True):
             log_df = pd.DataFrame([{"Date": _fmt_date(g.get("date")), "Opponent": g.get("opp") or "—",
                                     stat_key.upper(): BM.game_value(g, stat_key) or 0, "Minutes": g.get("min", 0)}
                                    for g in log])
-            st.dataframe(log_df, hide_index=True, width="stretch")
+            _cl.auto_table(log_df, hide_index=True, width="stretch")
             st.caption("Most recent game first. This is the exact data the bootstrap resampled from, before "
                        "the matchup and minutes adjustments shown on the player card.")
 

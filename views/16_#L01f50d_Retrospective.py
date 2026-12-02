@@ -6,6 +6,7 @@ results and shows where the model ranked the players who actually produced. It n
 for new variables to explain a specific surprise after the fact.
 """
  
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import pandas as pd
@@ -270,7 +271,7 @@ def _render_market_review(rep, market, rows_by_pid):
         cols = [c for c in ["Player", "Value", "Line", "ModelProb", "Conviction", "Rank"]
                 if c in cdf.columns]
         st.markdown("**Caught — ranked high and delivered**")
-        st.dataframe(
+        _cl.auto_table(
             cdf[cols].rename(columns={"ModelProb": "Model %", "Value": market}).style.format(
                 {"Model %": "{:.0%}", "Conviction": "{:.2f}×", "Line": "{:g}", market: "{:.1f}"}, na_rep="—"),
             hide_index=True, width="stretch")
@@ -287,7 +288,7 @@ def _render_market_review(rep, market, rows_by_pid):
                 "Reason": _explain_miss(row, market),
             })
         mdf = pd.DataFrame(mrows)
-        st.dataframe(
+        _cl.auto_table(
             mdf.style.format({"Model %": "{:.0%}", "Conviction": "{:.2f}×", market: "{:.1f}"}, na_rep="—"),
             hide_index=True, width="stretch")
  
@@ -330,7 +331,7 @@ m3.metric("Hits", summary["hits"])
  
 if summary["tiers"]:
     st.markdown("**Hit rate by conviction tier** — if the model ranks well, stronger leans hit more often")
-    st.dataframe(pd.DataFrame(summary["tiers"]).rename(
+    _cl.auto_table(pd.DataFrame(summary["tiers"]).rename(
         columns={"tier": "Conviction", "n": "Plays", "hit_rate": "Hit rate"})
         .style.format({"Hit rate": "{:.0%}"}), hide_index=True, width="stretch")
     st.caption("No equivalent of this specific conviction-tier breakdown exists anywhere else on "
@@ -474,7 +475,7 @@ def _render_graded(subset):
               .style.format(fmt, na_rep="—"))
     # Natural width + wide text columns -> horizontal scroll for the two long reason columns.
     try:
-        st.dataframe(
+        _cl.auto_table(
             styler, width="content", hide_index=True, height=480,
             column_config={
                 "Why it missed": st.column_config.TextColumn("Why it missed", width="large"),
@@ -482,7 +483,7 @@ def _render_graded(subset):
                 "Player": st.column_config.TextColumn("Player", width="medium"),
             })
     except (TypeError, AttributeError):
-        st.dataframe(styler, width="content", hide_index=True, height=480)
+        _cl.auto_table(styler, width="content", hide_index=True, height=480)
     if _show_l5_l10:
         st.caption("L5/L10 Hit%: real hit rate over this player's own last 5/10 real games, "
                   "checked against the SAME market and line this specific play was graded "

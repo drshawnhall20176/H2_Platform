@@ -1,3 +1,4 @@
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import sports
 import components as C
@@ -721,7 +722,7 @@ if True:
                                    "Best price (dog)": "—" if r["dog_price"] is None else f"{float(r['dog_price']):+.0f}",
                                    "Spread (DK)": r.get("spread") or "", "Total rounds (DK)": r.get("total") or "",
                                    "Books": r["books"]} for r in _u])
-            st.dataframe(_udf, hide_index=True, width="stretch",
+            _cl.auto_table(_udf, hide_index=True, width="stretch",
                          column_config={"Market chance": st.column_config.NumberColumn(
                              format="percent", help="The books' no-vig chance for the favorite.")})
             st.caption(f"{len(_u)} bouts (priced by a major US sportsbook), earliest first. **Market chance** is the books' "
@@ -762,7 +763,7 @@ if True:
         # Nov 24: Sport stays and reads as League, first
         if not _past:
             _bdf = _bdf.drop(columns=["What happened", "Called it"])
-        st.dataframe(_bdf, hide_index=True, width="stretch",
+        _cl.auto_table(_bdf, hide_index=True, width="stretch",
                      column_config={"Blowout chance": st.column_config.NumberColumn(format="percent",
                                         help="Chance this team wins by the blowout margin, before the game. The list "
                                              "is ranked by it -- the games most likely to get out of hand -- but even "
@@ -821,6 +822,7 @@ if active and current in SB.SUPPORTED_SPORTS:
             C.todays_schedule_board(schedule_result, active.icon, active.label)
     else:
         C.todays_schedule_board(schedule_result, active.icon, active.label)
+    _cl.game_buttons(current, today_str)                       # Dec 2: the schedule's games open their cards
     st.divider()
 
 if active:

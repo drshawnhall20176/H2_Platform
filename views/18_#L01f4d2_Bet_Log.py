@@ -17,6 +17,7 @@ being owner-only means this distinction isn't doing its real job yet -- worth re
 Track Record goes public and the two pages actually serve two different audiences.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
@@ -500,7 +501,7 @@ if open_bets:
                 st.markdown(f"**{len(proposed)} bet(s) ready to settle:**")
                 preview_df = pd.DataFrame(proposed)[["description", "old_result", "new_result"]]
                 preview_df.columns = ["Bet", "Current", "New result"]
-                st.dataframe(preview_df, hide_index=True, width="stretch")
+                _cl.auto_table(preview_df, hide_index=True, width="stretch")
                 if st.button(f"✅ Confirm and apply {len(proposed)} settlement(s)", type="primary"):
                     n = bet_settlement.apply_settlement_plan(proposed)
                     st.session_state.pop("settlement_plan", None)
@@ -512,12 +513,12 @@ if open_bets:
 
             if still_pending:
                 with st.expander(f"⏳ {len(still_pending)} still pending — game not Final yet"):
-                    st.dataframe(pd.DataFrame(still_pending)[["description", "game", "status"]]
+                    _cl.auto_table(pd.DataFrame(still_pending)[["description", "game", "status"]]
                                 .rename(columns={"description": "Bet", "game": "Game", "status": "Status"}),
                                 hide_index=True, width="stretch")
             if unresolved:
                 with st.expander(f"❓ {len(unresolved)} couldn't be auto-settled — needs manual entry"):
-                    st.dataframe(pd.DataFrame(unresolved)[["description", "reason"]]
+                    _cl.auto_table(pd.DataFrame(unresolved)[["description", "reason"]]
                                 .rename(columns={"description": "Bet", "reason": "Why"}),
                                 hide_index=True, width="stretch")
 
@@ -580,7 +581,7 @@ if open_bets:
         if pplan:
             if pplan["proposed"]:
                 st.markdown(f"**{len(pplan['proposed'])} bet(s) ready to settle:**")
-                st.dataframe(pd.DataFrame(pplan["proposed"])[["description", "actual", "new_result"]]
+                _cl.auto_table(pd.DataFrame(pplan["proposed"])[["description", "actual", "new_result"]]
                              .rename(columns={"description": "Bet", "actual": "Actual", "new_result": "Result"}),
                              hide_index=True, width="stretch")
                 if st.button(f"✅ Confirm and apply {len(pplan['proposed'])} settlement(s)", type="primary",
@@ -594,12 +595,12 @@ if open_bets:
                 st.caption("Nothing is settleable right now — see below for why.")
             if pplan["still_pending"]:
                 with st.expander(f"⏳ {len(pplan['still_pending'])} still pending"):
-                    st.dataframe(pd.DataFrame(pplan["still_pending"])[["description", "why"]]
+                    _cl.auto_table(pd.DataFrame(pplan["still_pending"])[["description", "why"]]
                                  .rename(columns={"description": "Bet", "why": "Why"}), hide_index=True,
                                  width="stretch")
             if pplan["unresolved"]:
                 with st.expander(f"❓ {len(pplan['unresolved'])} need a person"):
-                    st.dataframe(pd.DataFrame(pplan["unresolved"])[["description", "why"]]
+                    _cl.auto_table(pd.DataFrame(pplan["unresolved"])[["description", "why"]]
                                  .rename(columns={"description": "Bet", "why": "Why"}), hide_index=True,
                                  width="stretch")
         st.divider()
@@ -644,6 +645,7 @@ if open_bets:
                 "you actually took against what holding would have paid."),
         },
     )
+    _cl.picker_for(pd.DataFrame(open_bets), key=str("settle_editor") + "__card")   # Dec 2: its rows open their cards
     if st.button("💾 Save settlements", type="primary"):
         n = 0
         for _, r in edited.iterrows():
@@ -753,6 +755,7 @@ else:
                 hide_index=True, width="stretch", key=f"pvs_ed_{pick}",
                 disabled=["id", "player", "market", "side", "line", "result", "as single"],
                 column_config={"id": None, "Price": st.column_config.NumberColumn(format="%+d")})
+            _cl.picker_for(pd.DataFrame(cmp["legs"]), key=str(f"pvs_ed_{pick}") + "__card")   # Dec 2: its rows open their cards
             new = {int(r["id"]): float(r["Price"]) for r in ed.to_dict("records")
                    if r.get("Price") is not None and r["Price"] == r["Price"]}
             if st.button("💾 Save leg prices", key=f"pvs_save_{pick}"):
@@ -765,7 +768,7 @@ else:
                 st.success(f"Saved {saved} price(s).")
                 st.rerun()
         else:
-            st.dataframe(
+            _cl.auto_table(
                 legdf[["player", "market", "side", "line", "entry_odds", "result", "as single"]]
                 .rename(columns={"entry_odds": "Price"})
                 .style.format({"line": "{:.1f}", "Price": "{:+.0f}"}, na_rep="—"),
@@ -801,7 +804,7 @@ else:
     else:
         st.caption("A wash so far — cashing out and holding have netted the same across these bets.")
     codf = pd.DataFrame(co_report["rows"])
-    st.dataframe(
+    _cl.auto_table(
         codf[["game", "player", "market", "stake", "cashed_out_amount", "actual_pnl",
              "held_pnl", "difference", "final_result"]]
         .rename(columns={"cashed_out_amount": "Cashed out ($)", "actual_pnl": "Actual P&L",
@@ -821,7 +824,7 @@ df["P&L"] = df.apply(lambda r: B.bet_pnl(r), axis=1)
 cols = ["slate_date", "game", "player", "market", "side", "line", "entry_odds", "model_prob",
         "stake", "book", "close_odds", "CLV%", "result", "P&L", "ticket"]
 show = df[[c for c in cols if c in df.columns]]
-st.dataframe(
+_cl.auto_table(
     show.style.format({"model_prob": "{:.2f}", "CLV%": "{:+.1f}", "P&L": "${:+.2f}",
                        "line": "{:.1f}", "stake": "${:.2f}", "entry_odds": "{:.0f}",
                        "close_odds": "{:.0f}"}, na_rep="—")

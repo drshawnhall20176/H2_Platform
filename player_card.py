@@ -96,6 +96,9 @@ def trend(values: List[float], line, side: str, n: int = 5) -> Optional[Dict]:
 TREND_STUDY = {"NBA": {"n": 173, "won": 0.41, "reads": 9172}}
 
 
+NO_LEAN = 0.01          # within a point of 50%: no lean either way
+
+
 def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
     """One line at the top of the card that reconciles its signals: {"tone": ok / caution / pass, "text"}. The side
     stays the board's; this says whether to trust it, and why when the recent games disagree."""
@@ -120,7 +123,19 @@ def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
                + " — on this pattern the recent games have been right more often than the model.")
         return {"tone": "pass", "text": txt}
     if earned_ is not None and need is not None and earned_ < need:
-        txt = (f"**Lean {side}, not a bet.** Its earned chance is {earned_:.1%}, under the {need:.1%} "
+        # Dec 2 (owner: Ngongba rebounds -- "Lean Over" while the Over's earned chance was 47.6%): the lean follows
+        # the EARNED chance, not the projection. Under 50% for the projected side, the lean is the other side;
+        # within NO_LEAN of 50%, no lean. The projection itself is still shown below.
+        if abs(earned_ - 0.5) <= NO_LEAN:
+            head = (f"**No lean, not a bet.** The projection says {side}, but its earned chance is {earned_:.1%} — "
+                    f"a coin flip")
+        elif earned_ < 0.5:
+            head = (f"**Lean {other}, not a bet.** The projection says {side}, but the {side}'s earned chance is "
+                    f"{earned_:.1%}, so the {other} is the likelier side (about {1 - earned_:.1%}) — still not enough "
+                    f"to bet")
+        else:
+            head = f"**Lean {side}, not a bet.** Its earned chance is {earned_:.1%}"
+        txt = (head + f", under the {need:.1%} "
                + ("this price needs" if p.get("RealPrice") is not None and not p.get("Pickem")
                   else "a pick'em line needs (no sportsbook price yet)") + " to break even.")
         if k is not None and k <= 2:

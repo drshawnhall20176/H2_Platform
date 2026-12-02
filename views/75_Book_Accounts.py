@@ -2,6 +2,7 @@
 Book Accounts (Dec 1, owner: industry item 4) -- balances, limits and each sportsbook's record. Owner Office only.
 Rules: book_accounts.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import pandas as pd
 import streamlit as st
 
@@ -55,7 +56,7 @@ except Exception:                                               # noqa: BLE001
 if not pb:
     st.caption("No bets in the Bet Log yet.")
 else:
-    st.dataframe(pd.DataFrame([{"Book": O.book_label(k), "Bets": v["bets"], "Settled": v["settled"],
+    _cl.auto_table(pd.DataFrame([{"Book": O.book_label(k), "Bets": v["bets"], "Settled": v["settled"],
                                 "Profit": v["pnl"], "Return": v["roi"], "Beat the close": v["beat"],
                                 "Closes logged": v["clv_n"], "Promo bets": v["promo_bets"], "Promo profit": v["promo_pnl"],
                                 "Usable": "✅" if k in BA.usable(acc) else ("⛔ limited" if (acc.get(k) or {}).get("limited")
