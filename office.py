@@ -24,7 +24,7 @@ PAGES = {
     "49": "💼 INVESTOR RELATIONS",
     # Dec 1 (owner: "direct the orchestra rather than be strictly a member"): the conductor's desk
     "70": "🎼 CONDUCTOR", "71": "🎼 CONDUCTOR", "72": "🎼 CONDUCTOR", "73": "🎼 CONDUCTOR", "74": "🎼 CONDUCTOR",
-    "75": "🎼 CONDUCTOR", "79": "🎼 CONDUCTOR", "81": "🎼 CONDUCTOR", "76": "💼 INVESTOR RELATIONS", "77": "💼 INVESTOR RELATIONS", "78": "💼 INVESTOR RELATIONS",
+    "75": "🎼 CONDUCTOR", "79": "🎼 CONDUCTOR", "81": "🎼 CONDUCTOR", "83": "🎼 CONDUCTOR", "76": "💼 INVESTOR RELATIONS", "77": "💼 INVESTOR RELATIONS", "78": "💼 INVESTOR RELATIONS",
 }
 FIRST_IN_SECTION = ("79", "81")   # Dec 1 (owner): Options for you, then the Owner's card, lead the desk
 SECTION_ORDER = ("🔐 OWNER OFFICE", "🎼 CONDUCTOR", "📒 MONEY", "🔍 GRADING & PROOF", "📣 OPS & CONTENT",

@@ -237,6 +237,12 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "book for the same line; side bets are the long-shot finder's best singles and same-game parlays.",
            "Tap a choice and press its button: bets go to your Bet Log at that book and price. Paste capper picks "
            "from Discord to lock them, and copy the members' poll."),
+    "83": ("Where the soft corners are: every entry point the scout found, graded, ranked by kind, venue and timing.",
+           "Every 20 minutes during game windows the scout compares each sportsbook price with the exchanges' and the "
+           "other books' no-vig price, and each pick'em line with the sportsbooks' line. Logged as paper, first "
+           "sighting only; graded each morning from the box scores.",
+           "Look for a ground with a positive ROI over 150+ graded entries: that is the next candidate for the "
+           "Official record. Nothing here is a pick."),
     "82": ("The official record: every pick H2 presents as a bet from Dec 2, 11 AM ET, with its profit and ROI.",
            "Each pick is captured the first time it is shown, before its game, at the price and book (or app) shown "
            "then, at a fixed stake (Core 1 u, Value ½ u, pick'em 1 u), and graded from the box score. Pick'em legs "
