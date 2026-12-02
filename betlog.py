@@ -991,6 +991,14 @@ def parse_leg_lines(text: str, default_game: Optional[str] = None) -> Tuple[List
     return legs, bad
 
 
+def _beat_pct(bets: List[Dict]) -> Optional[float]:
+    """Dec 2: the one beat-the-close rule (clv.price_mark: the close 1+ point of implied chance past your price), over
+    the bets whose price moved -- the same rule and denominator every model page uses. Percent, or None."""
+    import clv as CLV
+    r = CLV.beat_rate(CLV.price_mark(b.get("entry_odds"), b.get("close_odds")) for b in bets)
+    return None if r is None else r * 100
+
+
 def summary(bets: List[Dict]) -> Dict:
     bets = money_bets(bets)
     settled = [b for b in bets if _result(b) in ("win", "loss")]
@@ -1003,7 +1011,7 @@ def summary(bets: List[Dict]) -> Dict:
     clvs = [clv_pct(b.get("entry_odds"), b.get("close_odds")) for b in bets]
     clvs = [c for c in clvs if c is not None]
     avg_clv = (sum(clvs) / len(clvs)) if clvs else None
-    beat = (sum(1 for c in clvs if c > 0) / len(clvs) * 100) if clvs else None
+    beat = _beat_pct(bets)
  
     return {
         "n": len(bets), "settled": len(settled), "wins": wins, "losses": losses,
@@ -1088,7 +1096,7 @@ def real_price_clv_summary(bets: List[Dict]) -> Dict:
     clvs = [clv_pct(b.get("entry_odds"), b.get("close_odds")) for b in real_price_bets]
     clvs = [c for c in clvs if c is not None]
     avg_clv = (sum(clvs) / len(clvs)) if clvs else None
-    beat = (sum(1 for c in clvs if c > 0) / len(clvs) * 100) if clvs else None
+    beat = _beat_pct(real_price_bets)
     return {
         "n_real_price": len(real_price_bets), "n_total": len(bets), "clv_n": len(clvs),
         "n_book": sum(1 for b in real_price_bets if b.get("entry_odds_source") == "book"),

@@ -468,28 +468,17 @@ def close_mark(kind: str, side: Optional[str], line0, price0, line1, price1) -> 
     is a beat, against us a loss; on the same line, the price (implied chance up 1+ point = beat). kind: "prop"
     (side Over / Under), "spread" (our side's line), "ml"."""
     import betlog as B
-    out = {"close_line": line1, "close_price": price1, "clv_mark": None, "clv_pct": None}
-    move = None
-    if kind in ("prop", "spread") and line0 is not None and line1 is not None:
-        l0, l1 = float(line0), float(line1)
-        if kind == "prop":
-            move = (l1 - l0) if side == "Over" else (l0 - l1)
-        else:
-            move = l0 - l1                                      # the market now asks more of our side
-    if move:
-        out["clv_mark"] = "beat" if move > 0 else "lost"
-        return out
-    if price0 is None or price1 is None:
-        return out
-    try:
-        d0, d1 = B.american_to_decimal(price0), B.american_to_decimal(price1)
-    except Exception:                                           # noqa: BLE001
-        return out
-    if not d0 or not d1 or not B.close_is_same_line(d0, d1):
-        return out
-    dp = 1 / d1 - 1 / d0
-    out["clv_mark"] = "beat" if dp >= CLV_STEP else "lost" if dp <= -CLV_STEP else "same"
-    out["clv_pct"] = round((d0 / d1 - 1) * 100, 2)
+    import clv as CLV                                           # Dec 2: the one definition (clv.mark)
+    out = {"close_line": line1, "close_price": price1, "clv_mark": CLV.mark(kind, side, line0, price0, line1, price1),
+           "clv_pct": None}
+    moved_line = (kind in ("prop", "spread") and line0 is not None and line1 is not None
+                  and float(line0) != float(line1))
+    if not moved_line and out["clv_mark"] is not None and price0 is not None and price1 is not None:
+        try:
+            d0, d1 = B.american_to_decimal(price0), B.american_to_decimal(price1)
+            out["clv_pct"] = round((d0 / d1 - 1) * 100, 2)
+        except Exception:                                       # noqa: BLE001
+            pass
     return out
 
 
