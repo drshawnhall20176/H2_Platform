@@ -79,8 +79,15 @@ def _other_sport(sport: str, day: str) -> None:
             if not names_:
                 st.caption("No regular at this position for them lately.")
             import pick_gate as _PGo
+            _w = SS.stat_word(s["stat"])
             for nm in names_:
-                pk = SS.pick_for(nm, picks)
+                pk = SS.pick_for(nm, picks, s["stat"])
+                if pk and _w and _w not in str(pk.get("market") or "").lower():     # Dec 2: say when it's another stat
+                    st.markdown(f"**{nm}** · no {stats_[s['stat']]} line tonight — his {pk.get('market')} read: "
+                                + (f"{pk.get('pick')} · earned {float(pk['chance']):.0%}"
+                                   if _PGo.lean_ok(pk, sport) and pk.get("chance") is not None
+                                   else f"no lean — {_PGo.why_not(pk, sport)}"))
+                    continue
                 if pk and not _PGo.lean_ok(pk, sport):                  # Dec 2: the one lean rule, every sport
                     st.markdown(f"**{nm}** · {pk.get('market') or ''} {pk.get('line') if pk.get('line') is not None else ''}"
                                 f" · no lean — {_PGo.why_not(pk, sport)}")

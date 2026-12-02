@@ -63,7 +63,9 @@ def test_weak_defenses_page_shows_hockey(monkeypatch):
            "summary": summary, "names": {"1": "Leaky D", "2": "Shooters"},
            "depth": {"2": {"F": [{"name": "Sniper", "avg_min": 19.0}], "D": []}}}
     monkeypatch.setattr(HSS, "saved", lambda day, get=None: rec)
-    monkeypatch.setattr(TB, "load_reads", lambda sp, d: [])
+    monkeypatch.setattr(TB, "load_reads", lambda sp, d: [{"kind": "Prop", "player": "Sniper", "market": "Shots on Goal",
+                                                          "side": "Over", "line": 2.5, "chance": 0.56,
+                                                          "pick": "Sniper Shots on Goal Over 2.5"}])
     monkeypatch.setattr(TB, "load_all_props", lambda sp, d: [])
     at = AppTest.from_file("views/62_Soft_Spots.py", default_timeout=60)
     at.session_state["ss_sport"] = "NHL"
@@ -71,3 +73,4 @@ def test_weak_defenses_page_shows_hockey(monkeypatch):
     assert not at.exception, [e.value for e in at.exception]
     md = " ".join(m.value for m in at.markdown)
     assert "points to forwards" in md and "Sniper" in md
+    assert "no points line tonight — his Shots on Goal read" in md          # a points soft spot, a shots pick
