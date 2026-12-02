@@ -1,0 +1,88 @@
+"""
+Official record -- the baseline P/L and ROI from Dec 2, 11 AM ET (official.py), and the archived record before it.
+"""
+from datetime import datetime
+
+import pandas as pd
+import pytz
+import streamlit as st
+
+import card_links as _cl
+import components as C
+import official as OF
+
+C.base_css()
+C.page_header("🏁", "Official record",
+              "Every pick H2 presents as a bet, from Dec 2 at 11 AM ET: captured before its game at the price shown, "
+              "graded from the box score, never edited.")
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _rec(day):
+    return OF.record(day)
+
+
+_today = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+rec = _rec(_today)
+
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Record", f"{rec['w']}–{rec['l']}" + (f"–{rec['p']}" if rec["p"] else ""))
+c2.metric("Profit", f"{rec['units']:+.2f} u", help=f"At ${OF.UNIT_DOLLARS} a unit: ${rec['dollars']:+,.0f}")
+c3.metric("ROI", "—" if rec["roi"] is None else f"{rec['roi']:+.1%}", help="Profit ÷ units staked on settled picks")
+c4.metric("Open / void", f"{rec['open']} / {rec['void']}")
+st.caption(f"Baseline started {OF.BASELINE.astimezone(pytz.timezone('US/Eastern')):%b %-d, %-I:%M %p} ET. "
+           f"Stakes: Core {OF.STAKE['core']:g} u, Value {OF.STAKE['value']:g} u, pick'em {OF.STAKE['pickem']:g} u. "
+           f"Dollars at ${OF.UNIT_DOLLARS} a unit.")
+
+if rec["daily"]:
+    st.markdown("#### Running profit (units)")
+    st.line_chart(pd.DataFrame(rec["daily"]).set_index("day")[["cumulative"]], height=220)
+
+st.markdown("#### By lane and sport")
+by = rec["by"]
+names = {"lane:core": "🛡️ Core", "lane:value": "💲 Value", "lane:pickem": "🎟️ Pick'em"}
+grp = [{"Group": names.get(k, k.split(":", 1)[1]), "Picks": v["n"], "Record": f"{v['w']}–{v['l']}",
+        "Units": round(v["units"], 2), "ROI": v["roi"], "Open": v["open"]}
+       for k, v in by.items()]
+if grp:
+    _cl.auto_table(pd.DataFrame(grp), hide_index=True, width="stretch",
+                   column_config={"ROI": st.column_config.NumberColumn(format="percent")})
+else:
+    st.info("No official picks yet. The first ones are captured when a lane stakes a pick or a pick'em line clears "
+            "60% for a game starting at or after 11 AM ET today.")
+
+st.markdown("#### Every official pick")
+rows = sorted(rec["rows"], key=lambda r: (r.get("_day") or "", r.get("first_seen") or ""), reverse=True)
+if rows:
+    et = pytz.timezone("US/Eastern")
+
+    def _when(ts):
+        try:
+            return datetime.fromisoformat(str(ts)).astimezone(et).strftime("%b %-d %-I:%M %p")
+        except (TypeError, ValueError):
+            return ""
+    df = pd.DataFrame([{
+        "Captured (ET)": _when(r.get("first_seen")), "Sport": r.get("sport"),
+        "Lane": names.get(f"lane:{r.get('lane')}", r.get("lane")), "Pick": r.get("pick"),
+        "Price": None if r.get("price") is None else f"{float(r['price']):+.0f}",
+        "Book / app": r.get("app") or r.get("book"), "Stake (u)": r.get("stake"),
+        "Result": r.get("result") or "open", "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)}
+        for r in rows])
+    _cl.auto_table(df, hide_index=True, width="stretch")
+st.caption("Pick'em legs carry no price of their own: each is scored at the price that makes the app's 3-pick power "
+           "entry break even (Pick6 5× → 58.5% a leg → −141; PrizePicks and Underdog 6× → 55.0% → −122). A player who doesn't play is a void. The rules behind "
+           "each lane are on Today; nothing here is ever removed or re-priced.")
+
+st.divider()
+st.markdown("### Before the baseline (archived)")
+arc = OF.archive()
+st.caption(f"The site's own records for {arc['from']} to {arc['to']}, frozen {str(arc.get('snapped', ''))[:10]}. "
+           "These are the records the platform kept while its rules were still changing — part of the story, not "
+           "the baseline.")
+if arc.get("ledgers"):
+    _cl.auto_table(pd.DataFrame([{
+        "Record": x["label"], "Picks": x["n"], "W–L": f"{x['w']}–{x['l']}",
+        "Units": x["units"], "ROI": x["roi"], "Beat the close": x["beat_rate"]} for x in arc["ledgers"]]),
+        hide_index=True, width="stretch",
+        column_config={"ROI": st.column_config.NumberColumn(format="percent"),
+                       "Beat the close": st.column_config.NumberColumn(format="percent")})

@@ -37,7 +37,8 @@ LAYOUT: Dict[str, tuple] = {
     RESEARCH: (("Game Lab", "Games"), ("Players", "Players"), ("Soft Spots", "Weak defenses"), ("Alt Lines", "Alt-line hit rates"), ("Trends Finder", "Trends finder"),
                ("League Schedules", "Schedule"),
                ("Analyst Desk", "Daily write-up"), ("Game Watch", "Game watch"), ("Bullpen Watch", "Bullpens")),
-    RECORD: (("Model Record", "Track record"), ("Market Guide", "Play / watch / pass"), ("Analyst Record", "Analyst record")),
+    RECORD: (("Official Record", "Official record"), ("Model Record", "Track record"), ("Market Guide", "Play / watch / pass"),
+             ("Analyst Record", "Analyst record")),
     BETA: (("Tennis Lab", "Tennis"), ("International Hoops", "International hoops"), ("Soccer Lab", "Soccer")),
 }
 # Dec 1 (owner: "what happened to the promotions page? KOTC is tonight"): pages a customer reaches from a button, not

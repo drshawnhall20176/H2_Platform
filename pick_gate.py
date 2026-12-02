@@ -26,6 +26,10 @@ PICKEM_FLOOR = 0.60             # Dec 2: the chance a pick'em leg needs before a
 LINE_MIN_PTS = 1.0              # a game "Line pick" needs the model this far off the line ...
 LINE_MIN_GOALS = 0.25           # ... in hockey, in goals
 _COLD_TTL = 3600
+# Dec 2 (owner: "fix everything now" -- the edge study's decision 2): sportsbook player props in these sports lost 6-22%
+# at every price since Nov 21 (NFL -11% agreeing with the books, NCAAF -6%, college basketball -16%), so they are
+# paper only: shown with their reason, never a lean or a staked pick. Pick'em lines are judged by the pick'em bar.
+PAPER_PROP_SPORTS = ("NFL", "NCAAF", "NCAAMB")
 _cold_cache: Dict[str, Tuple[float, Dict]] = {}
 
 
@@ -117,6 +121,8 @@ def why_not(r: Dict, sport: Optional[str] = None, cold_table: Optional[Dict] = N
         return "a cold market — its calls have been running well below their stated chance"
     if paused(sp, mk):
         return "a market you paused"
+    if sp in PAPER_PROP_SPORTS and not (r.get("pickem_only") or r.get("Pickem")):
+        return "paper only — this sport's sportsbook props have lost at every price"
     return None
 
 
