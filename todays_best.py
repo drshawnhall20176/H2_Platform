@@ -511,7 +511,7 @@ def best_line(p: Dict, lg: str, home_p: float) -> Dict:
                 price = price if _dec(price) else STD_PRICE
                 ch = p.get("cover_est")
                 hs = p.get("home_spread")
-                label = (f"{p['home']} {hs:+g}" if home else f"{p['away']} {-hs:+g}") if hs is not None else "—"
+                label = (f"{p['home']} {_half(hs):+g}" if home else f"{p['away']} {-_half(hs):+g}") if hs is not None else "—"
             d = _dec(price)
             if p.get("ml_pick"):
                 out.update(bet_market="Moneyline", bet_side="home" if home else "away", bet_line=None, bet_price=price)
@@ -532,11 +532,11 @@ def best_line(p: Dict, lg: str, home_p: float) -> Dict:
         home = z >= 0
         team, line = (p.get("home"), float(hs)) if home else (p.get("away"), -float(hs))
         model_line = -float(mm) if home else float(mm)
-        leans.append((abs(z), f"{team} {line:+g}", f"model {team} {model_line:+.1f}"))
+        leans.append((abs(z), f"{team} {_half(line):+g}", f"model {team} {model_line:+.1f}"))
     lt, mt = p.get("line_total"), p.get("model_total")
     if lt is not None and mt is not None:
         z = (float(mt) - float(lt)) / TOTAL_SD[fam]
-        leans.append((abs(z), f"{'Over' if z >= 0 else 'Under'} {float(lt):g}", f"model total {float(mt):.1f}"))
+        leans.append((abs(z), f"{'Over' if z >= 0 else 'Under'} {_half(lt):g}", f"model total {float(mt):.1f}"))
     if leans:
         z, label, detail = max(leans)
         out.update(best=label, lean_detail=detail, lean_z=z)
@@ -639,6 +639,11 @@ def winner_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
                         "_full": dict(p, sport=p.get("sport") or lg)})        # Nov 20: to log any side (Home ticks)
     out.sort(key=lambda r: -r["chance"])
     return out
+
+
+def _half(x) -> float:
+    """Dec 2 re-scrub: a line as a book posts it -- the nearest half point ("-4.75", an average of books, isn't one)."""
+    return round(float(x) * 2) / 2
 
 
 def _line_text(p: Dict) -> Dict:

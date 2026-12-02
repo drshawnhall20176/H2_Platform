@@ -93,12 +93,12 @@ def why_not(r: Dict, sport: Optional[str] = None, cold_table: Optional[Dict] = N
     sp = sport or r.get("sport")
     e = earned_of(r)
     if e is not None and e < 0.5 + NO_LEAN:
-        return "no lean (a coin flip or the other side is likelier)"
+        return "a coin flip, or the other side is likelier"
     if against_projection(r):
         return "against its own projection"
     mk, sd = r.get("market") or r.get("Market"), r.get("side") or r.get("Side")
     if cold(sp, mk, sd, cold_table):
-        return "a cold market (its calls have been running well below their stated chance)"
+        return "a cold market — its calls have been running well below their stated chance"
     if paused(sp, mk):
         return "a market you paused"
     return None

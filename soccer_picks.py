@@ -300,7 +300,12 @@ def projected(p: Dict) -> str:
         return "not rated yet"
     probs = {"home": p["p_home"], "draw": p["p_draw"], "away": p["p_away"]}
     s = max(probs, key=probs.get)
-    score = "" if p.get("xg_home") is None else f" · most likely score {round(p['xg_home'])}-{round(p['xg_away'])}"
+    score = ""
+    if p.get("xg_home") is not None:                            # Dec 2 re-scrub: the pick's own goals first ("2-1"
+        h, a = round(p["xg_home"]), round(p["xg_away"])         # read as a loss when the pick was the away side)
+        score = f" · most likely score {max(h, a)}-{min(h, a)}" if s != "away" else f" · most likely score {a}-{h}"
+        if s == "home":
+            score = f" · most likely score {h}-{a}"
     return f"{_name(p, s)} {probs[s]:.0%}{score}"
 
 
