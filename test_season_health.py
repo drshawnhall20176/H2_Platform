@@ -24,7 +24,7 @@ def test_fresh_everything_is_green():
 
 def test_what_went_wrong_on_nov_29_shows_up():
     store = {"rules:scoreboard": {"day": "2026-11-28"}, "shutoff:status": {"day": "2026-11-29"}}
-    rows = _checks(store, reviews=("NBA",), rss=1500.0, fits=[(NOW - timedelta(days=14)).isoformat()],
+    rows = _checks(store, reviews=("NBA",), rss=2100.0, fits=[(NOW - timedelta(days=14)).isoformat()],
                    mtime=(NOW - timedelta(days=4)).timestamp())
     by = {r["name"]: r for r in rows}
     assert by["Memory"]["status"] == "missing"

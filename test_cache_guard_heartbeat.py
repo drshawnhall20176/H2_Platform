@@ -15,7 +15,8 @@ def test_heartbeat_saves_once_a_minute(monkeypatch):
 
 
 def test_the_limit_sits_above_normal_use():
-    assert 1000 < CG.limit_mb() <= 1600
+    # Dec 2: above a served site's 1.2-1.4 GB and well under Streamlit Community Cloud's 2.7 GB
+    assert 1600 < CG.limit_mb() <= 2200
 
 
 def test_a_clear_that_does_not_help_backs_off(monkeypatch):
