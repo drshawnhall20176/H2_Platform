@@ -30,7 +30,7 @@ def test_bet_log_books_a_parlay_once_and_shows_the_new_settle_tools(tmp_path, mo
     assert not at.exception, [e.value for e in at.exception]
     header = next(b for b in _real_list(db) if b["id"] == out["header_id"])
     assert header["result"] == "win"                              # the ticket settled itself from its legs
-    record = next(m for m in at.metric if m.label == "Record")
+    record = next(m for m in at.metric if m.label.startswith("Record"))
     profit = next(m for m in at.metric if m.label == "Profit")
     assert record.value == "1-0" and profit.value == "$240.00"     # one $20 bet at +1200, not two -110 bets
     assert any(b.label == "Log parlay ticket" for b in at.button) or "Log parlay ticket" in str(at)

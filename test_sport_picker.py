@@ -36,6 +36,9 @@ def test_one_sport_by_default_and_several_on_request():
     at.run()
     assert not at.toggle(key="desk_multi").value
     opts = [str(o) for o in at.button_group(key="desk_one").options]
-    nba = next(o for o in opts if "NBA" in o)
-    at.button_group(key="desk_one").set_value("NBA").run()
-    assert at.session_state["sport"] == "NBA" and at.session_state["desk_sports"] == ["NBA"], nba
+    # Dec 2: a Wednesday visit may already open on NBA (football's weekday filter), so pick a sport it isn't on
+    cur = at.button_group(key="desk_one").value
+    pick = "NHL" if cur == "NBA" else "NBA"
+    assert any(pick in o for o in opts), opts
+    at.button_group(key="desk_one").set_value(pick).run()
+    assert at.session_state["sport"] == pick and at.session_state["desk_sports"] == [pick]
