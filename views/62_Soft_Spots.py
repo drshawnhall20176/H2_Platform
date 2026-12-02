@@ -191,7 +191,7 @@ for i, s in enumerate(rows[:24]):
                 import pick_gate as _PG
                 if pk and not _PG.lean_ok(pk, "NBA"):
                     st.caption(f"{pk.get('market') or ''} {pk.get('line') if pk.get('line') is not None else ''} · "
-                               f"no lean ({_PG.why_not(pk, 'NBA')})")
+                               f"no lean — {_PG.why_not(pk, 'NBA')}")
                     if player_dlg and st.button("Open →", key=f"ss_open_nl_{i}_{j}"):
                         player_dlg(pk, "NBA")
                     continue

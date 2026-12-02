@@ -195,6 +195,9 @@ if _short:
                "of pick has done over the last 30 days; pick types that have been losing are left out.")
     st.divider()
     C.section_header("📋", "The full board")
+else:                                                           # Dec 2 re-scrub: say so, like Today does
+    st.info("👉 **Nothing on this board earned a pick today** — no read clears its break-even from a pick type with a "
+            "record worth trusting. The full board below is every read, for research; Today shows the same answer.")
 
 # Nov 29 (grades plan 5: on a phone the board sat below a screen of filters): on a phone the full board's filters fold
 # into one closed box ("Start here" above stays open)

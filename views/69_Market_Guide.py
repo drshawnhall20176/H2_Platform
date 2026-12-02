@@ -16,7 +16,7 @@ C.page_header("🧭", "Play / watch / pass", "Which markets have earned a bet �
 st.caption(f"Every pick the boards showed in the last {MG.WINDOW} days, at the price it first showed, one unit each, "
            f"and whether it beat the closing price. **{MG.PLAY}**: {MG.PLAY_N}+ picks, a winning return and the close "
            f"beaten {MG.PLAY_CLV:.0%}+ of the times it moved. **{MG.PASS}**: {MG.PASS_N}+ picks at {MG.PASS_ROI:.0%} or "
-           f"worse, or switched off by its record. **{MG.WATCH}**: not enough picks yet, or a record that hasn't "
+           f"worse, {MG.SEVERE_N}+ at {MG.SEVERE_ROI:.0%} or worse, or switched off by its record. **{MG.WATCH}**: not enough picks yet, or a record that hasn't "
            "settled. Long shots have their own tiers on Long shots.")
 _today = datetime.now(pytz.timezone("US/Eastern")).date().isoformat()
 
@@ -44,5 +44,7 @@ _cl.auto_table(pd.DataFrame([{
         "Return": st.column_config.NumberColumn(format="percent"),
         "Beat the close": st.column_config.NumberColumn(format="percent", help="Of the picks whose price or line "
                                                         "moved before the game, how many moved our way")})
-st.caption("Beating the close is the faster signal: a market that beats it most of the time usually wins over a long "
-           "run even through a losing month; one that wins without beating it is often running hot.")
+st.caption("**Beat the close** here is measured from the price the board first showed — often a soft opening price "
+           "the books fix within hours. A high rate means the model spots soft openers, not that the pick wins — a "
+           "market can beat it 90% of the time and still lose. Judge a market by its record first; beating the close "
+           "only counts if you got the early price.")   # Dec 2 scrub MG1
