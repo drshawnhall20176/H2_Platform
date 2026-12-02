@@ -17,10 +17,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Defect trace (model reads only)
+      - name: Memory heartbeats
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
-          PYTHONPATH=. python tools/scrub.py
-
+          PYTHONPATH=. python - <<'PY'
+          import json, datetime, model_store
+          print('now_utc', datetime.datetime.utcnow().isoformat())
+          for a in ('public', 'owner'):
+              v = model_store.get_setting('memory:' + a)
+              print(a, json.dumps(v, default=str)[:300])
+          PY
