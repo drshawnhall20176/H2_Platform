@@ -1,0 +1,46 @@
+# Dec 2 (owner: "a bot or spider always working in the background to find entry points"): scout.py prices tonight's
+# player props at the sportsbooks, the exchanges (Novig, ProphetX) and the pick'em apps every 20 minutes while games
+# are on the board and logs every entry point as paper; each morning it grades yesterday's and ranks the hunting grounds.
+name: scout
+
+on:
+  schedule:
+    - cron: "3,23,43 15-23 * * *"   # ~10 AM-6:43 PM ET
+    - cron: "3,23,43 0-4 * * *"     # ~7 PM-11:43 PM ET
+    - cron: "37 13 * * *"           # ~8:37 AM ET: grade yesterday, rank the hunting grounds
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "scan or grade"
+        default: "scan"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scout
+  cancel-in-progress: false
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Scan or grade
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          if [ "${{ github.event.schedule }}" = "37 13 * * *" ] || [ "${{ inputs.mode }}" = "grade" ]; then
+            python scout.py grade
+          else
+            python scout.py
+          fi

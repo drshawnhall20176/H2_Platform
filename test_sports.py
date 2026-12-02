@@ -620,7 +620,7 @@ def test_sidebar_sections_match_the_documented_grouping():
         "16": "🔍 SELF-GRADING & PROOF", "17": "🔍 SELF-GRADING & PROOF",
         "18": "🔍 SELF-GRADING & PROOF", "64": "🔍 SELF-GRADING & PROOF", "65": "🔍 SELF-GRADING & PROOF", "68": "🔍 SELF-GRADING & PROOF", "69": "🔍 SELF-GRADING & PROOF", "19": "🔍 SELF-GRADING & PROOF",
         **{k: "🔍 SELF-GRADING & PROOF" for k in ("70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80",
-                                                 "81", "82")}, "40": "🔍 SELF-GRADING & PROOF",
+                                                 "81", "82", "83")}, "40": "🔍 SELF-GRADING & PROOF",
         "41": "🔍 SELF-GRADING & PROOF", "42": "🔍 SELF-GRADING & PROOF", "48": "🔍 SELF-GRADING & PROOF", "51": "🔍 SELF-GRADING & PROOF", "56": "🔍 SELF-GRADING & PROOF", "49": "💼 INVESTOR RELATIONS", "50": "🎯 RECOMMENDATIONS", "53": "🎯 RECOMMENDATIONS", "54": "🛰️ LIVE SIGNALS",
         "20": "📣 OPS & CONTENT", "21": "📣 OPS & CONTENT", "22": "📣 OPS & CONTENT",
     }

@@ -557,6 +557,7 @@ def _run():
         "80": ("Long-shot Finder", "🎰", "long_shot_finder"),
         "81": ("Options for you", "📥", "options_for_you"),   # Dec 1 (owner): the executive assistant's inbox
         "82": ("Official Record", "🏁", "official_record"),   # Dec 2 (owner): the baseline P/L from Dec 2, 11 AM ET
+        "83": ("Scout", "🕷️", "scout"),                 # Dec 2 (owner): the always-on spider's hunting grounds
         "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
@@ -595,7 +596,7 @@ def _run():
     for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63", "67"):
         SECTION_OF[k] = "🔬 DEEP RESEARCH"
     for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65", "68", "69", "82",
-              "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81"):
+              "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "83"):
         SECTION_OF[k] = "🔍 SELF-GRADING & PROOF"
     for k in ("20", "21", "22"):
         SECTION_OF[k] = "📣 OPS & CONTENT"
