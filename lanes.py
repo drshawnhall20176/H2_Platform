@@ -59,6 +59,10 @@ def core_ok(r: Dict, check_trend: bool = True) -> bool:
     need = needed(p)
     if need is None or e < need + CORE_MARGIN:
         return False
+    if check_trend:                                             # Dec 2: a live pick passes the one lean rule too --
+        import pick_gate as PG                                  # the Core lane never stakes a "no lean" read
+        if not PG.lean_ok(r, r.get("sport")):
+            return False
     return not (check_trend and trend_all_against(r))
 
 

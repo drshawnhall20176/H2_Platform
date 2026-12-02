@@ -320,7 +320,8 @@ def _lanes_panel():
                     "page's leads, Nov 1–29 (−16% a pick)")
         if longs:
             for x in longs:
-                st.markdown(f"- **{x['pick']}** {float(x['price']):+.0f} · {(x.get('chance') or 0):.0%} honest chance ({x['sport']})")
+                st.markdown(f"- **{x['pick']}** {float(x['price']):+.0f} · {(x.get('chance') or 0):.0%} honest chance "
+                            f"({x['sport']}) · 📝 tracking — no stake while the lane is losing")
         else:
             st.caption("No long shot is worth its price after the long shots' own record.")
         st.caption("Chances corrected by the long shots' record. Expect long losing runs; a tenth of a unit.")
@@ -331,6 +332,12 @@ if not _past:
         with _PF.timed("Three lanes"):
             _lanes_panel()
     except Exception:                                           # noqa: BLE001 -- never costs the page
+        pass
+    try:                                                        # Dec 2 (owner): the official card's baseline record --
+        import official as _OFF                                 # every staked lane pick and every pick'em line over
+        _cr, _vr, _tev = _lane_records(_day)                    # the bar, whatever this visitor has filtered
+        _OFF.capture_today(_day, rows, _tev, _cr, _vr, parse_time=C._kick_dt)
+    except Exception:                                           # noqa: BLE001
         pass
 
 if not s["picks"] and not _past:                                # Nov 26 (owner): say why, never a bare 0
@@ -510,8 +517,9 @@ if not _past:
         _pk_floor = _PKE.breakeven(_pk_cfg["power"][_pk_n], _pk_n) if _pk_n else 0.5
         _pk_legs = [x for x in _pk_latest if not picked or x.get("sport") in picked]
         _pk_top = CT.pickem_edges(_pk_legs, _pk_floor, now=_now, parse_time=C._kick_dt)
-        if _pk_top and CT.pickem_proven(_pk_rec, _pk_floor):
-            C.section_header("🎟️", f"Pick'em edges — {_pk_cfg.get('name', _app)}")
+        if _pk_top:                                             # Dec 2: the 60% bar replaces the old proven gate
+            C.section_header("🎟️", f"Pick'em edges — {_pk_cfg.get('name', _app)}",
+                             "On the official record from Dec 2, 11 AM — every line here is graded, win or lose.")
             _cl.auto_table(pd.DataFrame([{
                 "Sport": x.get("sport"), "Player": x.get("player"),
                 "Pick": f"{x.get('side')} {x.get('app_line'):g} {x.get('market')}",
@@ -523,9 +531,7 @@ if not _past:
             _cap = (f"Each line is checked against the sportsbooks' own prices, one per game, and clears the "
                     f"{_pk_floor:.1%} a pick needs in a {_pk_n}-pick {_pk_cfg.get('name', _app)} entry"
                     if _pk_n else "Each line is checked against the sportsbooks' prices and clears its own price")
-            if _pk_rec.get("cleared_n"):
-                _cap += (f". Lines like these over the last 30 days: {_pk_rec['cleared_hits']} of "
-                         f"{_pk_rec['cleared_n']} hit ({_pk_rec['cleared_hits'] / _pk_rec['cleared_n']:.0%})")
+            _cap += ". Only lines at 60% or better: lower than that, the boards' lines hit under break-even"
             _at = C._kick_dt(_pk_at) if _pk_at else None
             st.caption(_cap + (f". Lines as of {_at:%-I:%M %p}" if _at else "")
                        + ". Build the entry on the Pick'em board (sidebar).")

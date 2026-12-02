@@ -42,7 +42,8 @@ def clears_break_even(r: Dict) -> bool:
 PICKEM_EDGES = 4
 
 
-def pickem_edges(legs, floor: float, now=None, parse_time=None, n: int = PICKEM_EDGES) -> List[Dict]:
+def pickem_edges(legs, floor: float, now=None, parse_time=None, n: int = PICKEM_EDGES,
+                 one_per_game: bool = True) -> List[Dict]:
     """Nov 30 (pro-desk decision 3: the sportsbook board is thin on many nights while the pick'em board has dozens of
     lines clearing break-even): the strongest pick'em lines for Today. Same rules as the Pick'em board's strongest
     entry (pickem.best_entry) -- checked against the sportsbooks, not far from the books' line, not blocked, clearing both the entry's break-even and its own price, one per game -- and never a started game."""
@@ -52,7 +53,7 @@ def pickem_edges(legs, floor: float, now=None, parse_time=None, n: int = PICKEM_
         if ch is None or x.get("basis") != "books" or x.get("far") or x.get("blocked"):
             continue
         import pick_gate as _PG                                 # Dec 2: one pick'em bar on every page
-        if ch < _PG.pickem_bar(floor, x.get("needed")) or x.get("game") in games:
+        if ch < _PG.pickem_bar(floor, x.get("needed")) or (one_per_game and x.get("game") in games):
             continue
         if now is not None and parse_time is not None and x.get("kickoff"):
             try:

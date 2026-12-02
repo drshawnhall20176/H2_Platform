@@ -137,7 +137,7 @@ def test_page_other_sport(monkeypatch):
     assert not at.exception
     md = " ".join(m.value for m in at.markdown)
     assert "Detroit Lions allows the most passing TDs to QBs" in md and "Caleb Williams" in md
-    assert "Pass Yards Over 230.5" in md and "earned 56%" in md
+    assert "Caleb Williams" in md and "paper only" in md      # Dec 2: football sportsbook props are paper only
 
 
 def test_out_players_leave_and_the_next_man_moves_up():

@@ -54,3 +54,10 @@ def test_a_read_the_books_lean_against_is_no_lean():
     assert PG.why_not(r, "NBA", cold_table={}) == "the books lean the other way"
     assert PG.lean_ok(dict(r, p_market=0.51), "NBA", cold_table={})
     assert PG.lean_ok(dict(r, p_market=0.40, pickem_only=True), "NBA", cold_table={})   # no book behind a pick'em line
+
+
+def test_football_and_college_basketball_props_are_paper_only():
+    r = {"side": "Over", "line": 4.5, "earned": 0.58, "market": "Receptions", "p_market": 0.55}
+    assert PG.why_not(r, "NFL", cold_table={}).startswith("paper only")
+    assert PG.lean_ok(r, "NBA", cold_table={})
+    assert PG.lean_ok(dict(r, pickem_only=True), "NCAAMB", cold_table={})
