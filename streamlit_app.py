@@ -202,6 +202,16 @@ h1 { letter-spacing: -0.02em; } h2, h3, h4 { letter-spacing: -0.01em; }
 /* Nov 25: player-name links in the cards stay left-aligned when a long name wraps */
 div[role="dialog"] [data-testid="stBaseButton-tertiary"] { justify-content: flex-start !important; text-align: left !important; }
 div[role="dialog"] [data-testid="stBaseButton-tertiary"] p { text-align: left !important; }
+/* Dec 2 (owner: "Have to double tap sidebar on iPad when should be single tap"): on a touch screen Safari treats a
+   link whose look changes on hover as "show the hover first, follow on the second tap", and waits to see if a tap is
+   a double-tap zoom. On touch devices the sidebar links keep one look and answer the first tap. */
+@media (hover: none), (pointer: coarse) {
+  [data-testid="stSidebarNav"] a, [data-testid="stSidebarNavLink"], [data-testid="stSidebar"] a,
+  [data-testid="stSidebar"] button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  [data-testid="stSidebarNav"] a:hover, [data-testid="stSidebarNavLink"]:hover,
+  [data-testid="stSidebarNav"] a:hover *, [data-testid="stSidebarNavLink"]:hover * {
+    background-color: inherit !important; color: inherit !important; transition: none !important; }
+}
 /* Nov 23 (owner: "unusable, especially on a phone"): phone-sized spacing. The banner drops its logo and shrinks,
    metric tiles and tick-box rows go two to a row instead of one per line, headings and padding tighten. */
 @media (max-width: 640px) {
