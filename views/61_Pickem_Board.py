@@ -197,6 +197,17 @@ _prev.update({PS.leg_key(x): PS.slim(x) for x in legs})
 st.session_state["pk_board_legs"][app] = list(_prev.values())
 if _pick_sport in (None, SC.ALL):
     PS.save_board(app, date_str, legs)
+try:                                                            # Dec 2 (owner): the official baseline record takes
+    import customer_today as _CTo                               # every line over the one bar the moment a board shows it
+    import official as _OFo
+    _m3 = (cfg.get("power") or {}).get(_OFo.ENTRY_N)
+    if _m3:
+        _now_o = datetime.now(pytz.utc)
+        _OFo.capture(date_str, pickem={app: _CTo.pickem_edges(legs, PK.breakeven(_m3, _OFo.ENTRY_N), now=_now_o,
+                                                               parse_time=C._kick_dt, n=500, one_per_game=False)},
+                     now=_now_o)
+except Exception:                                               # noqa: BLE001 -- the record never costs the page
+    pass
 
 f1, f2 = _opts.columns([1, 1])
 hide_started = f2.toggle("Hide games that have started", value=True, key="pk_hide_started",

@@ -93,6 +93,7 @@ def warm_page(page, url: str, done, wait_s: int = 100):
     return None
 
 
+PICKEM_APPS = ("pick6", "prizepicks", "underdog")
 LOOP_EVERY = 480            # seconds between Pick'em visits in --loop mode (its lines are saved 10 minutes)
 
 
@@ -102,12 +103,17 @@ def visit_pickem(url: str = URL) -> dict:
     (not the site's Today) is enough: its loads are the shared caches."""
     from playwright.sync_api import sync_playwright
     t0 = time.time()
+    out = {}
     with sync_playwright() as p:
         b = p.chromium.launch()
         page = b.new_page()
-        secs = warm_page(page, url.rstrip("/") + "/" + EXTRA[0][0], EXTRA[0][1], wait_s=150)
+        # Dec 2 (owner: the official baseline): every app's board, not only the default one -- the official record
+        # takes each app's lines over the bar, and an app's board is only read when someone opens it
+        for app in PICKEM_APPS:
+            out[app] = warm_page(page, url.rstrip("/") + "/" + EXTRA[0][0] + f"?app={app}", EXTRA[0][1], wait_s=150)
         b.close()
-    return {"pickem_board": secs, "total": round(time.time() - t0, 1)}
+    first = next((v for v in out.values() if v is not None), None)
+    return dict(out, pickem_board=first, total=round(time.time() - t0, 1))
 
 
 def main(argv=None) -> int:
