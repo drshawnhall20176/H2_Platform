@@ -288,7 +288,8 @@ def parse_summary(data: Optional[Dict]) -> Optional[Dict[str, Any]]:
                     g, a_ = _num(m.get("goals")), _num(m.get("assists"))
                     players[pid] = {"team_id": tid, "pos": pos, "role": "skater", "toi": toi,
                                     "g": g, "a": a_, "pts": g + a_, "sog": _num(m.get("shotsTotal")),
-                                    "blk": _num(m.get("blockedShots"))}
+                                    "blk": _num(m.get("blockedShots")),
+                                    "name": ath.get("displayName") or ath.get("shortName")}   # Dec 2: Weak defenses
 
     # Goalie of record per team: most ice time, and at least GOALIE_MIN_TOI minutes.
     best: Dict[int, Tuple[float, int]] = {}

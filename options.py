@@ -34,8 +34,21 @@ LIMIT_N = 20
 NEAR_PAUSE = 0.05            # within this much a pick of the ⛔ Pass return
 SIDE_SINGLES = 3
 SIDE_PARLAYS = 2
-SINGLE_STAKE = 5.0
+SINGLE_STAKE = 5.0             # fallback only when the unit isn't known
 PARLAY_STAKE = 2.0
+SIDE_UNITS = 0.1               # Dec 2 (owner: 1% of bankroll is the unit): side bets are the long-shot lane, 0.1 unit
+MIN_BET = 0.10                 # the smallest bet the big books take (check yours)
+
+
+def side_stake(unit) -> float:
+    """A long-shot side bet's dollars: a tenth of the unit, never under the books' minimum."""
+    try:
+        u = float(unit)
+    except (TypeError, ValueError):
+        return SINGLE_STAKE
+    if u <= 0:
+        return SINGLE_STAKE
+    return max(MIN_BET, round(u * SIDE_UNITS, 2))
 SECTIONS = {"bets": "💵 Bets to place", "side": "🎰 Side bets (long-shot finder)", "books": "🏦 Your books",
             "people": "👥 Cappers & members", "judgment": "🤔 Your call"}
 
@@ -125,8 +138,11 @@ def bet_options(rows: Sequence[Dict], accounts: Dict[str, Dict], unit: float,
 
 # --------------------------------------------------------------------------- 2 side bets
 def side_options(board: Dict, accounts: Dict[str, Dict], prices: Callable[[Dict], List[Dict]],
-                 default_book: str = "draftkings") -> List[Dict]:
-    """board: {"singles": [...], "parlays": [...]} from pocket_sgp.board, best first."""
+                 default_book: str = "draftkings", unit=None) -> List[Dict]:
+    """board: {"singles": [...], "parlays": [...]} from pocket_sgp.board, best first. unit: the owner's unit in dollars
+    (side bets stake a tenth of it, Dec 2)."""
+    single = side_stake(unit) if unit is not None else SINGLE_STAKE
+    parlay = side_stake(unit) if unit is not None else PARLAY_STAKE
     import book_accounts as BA
     usable = BA.usable(accounts) if accounts else None
     out = []
@@ -145,8 +161,8 @@ def side_options(board: Dict, accounts: Dict[str, Dict], prices: Callable[[Dict]
                            + (" · ✅ tested market" if r.get("tested") else ""),
                     "detail": ("Best price: " + ", ".join(f"{_label(p['book'])} {p['price']:+d}" for p in px[:3]))
                     if px else "",
-                    "choices": [{"key": "bet", "label": f"Bet ${SINGLE_STAKE:,.0f} at {_label(b['book'])} "
-                                 f"{b['price']:+d}", "book": b["book"], "price": b["price"], "stake": SINGLE_STAKE},
+                    "choices": [{"key": "bet", "label": f"Bet ${single:,.2f} (0.1 unit) at {_label(b['book'])} "
+                                 f"{b['price']:+d}", "book": b["book"], "price": b["price"], "stake": single},
                                 {"key": "paper", "label": "Paper it"}, {"key": "skip", "label": "Skip"}],
                     "default": "paper", "row": r})
     for t in (board.get("parlays") or [])[:SIDE_PARLAYS]:
@@ -156,8 +172,8 @@ def side_options(board: Dict, accounts: Dict[str, Dict], prices: Callable[[Dict]
                     "why": f"{legs}. Legs multiplied {t['american']:+d}; worth it if your slip pays "
                            f"{t['fair_american']:+d} or more.",
                     "detail": t.get("story") or "",
-                    "choices": [{"key": "bet", "label": f"Bet ${PARLAY_STAKE:,.0f} if the slip pays "
-                                 f"{t['fair_american']:+d}+", "stake": PARLAY_STAKE, "price": t["fair_american"],
+                    "choices": [{"key": "bet", "label": f"Bet ${parlay:,.2f} (0.1 unit) if the slip pays "
+                                 f"{t['fair_american']:+d}+", "stake": parlay, "price": t["fair_american"],
                                  "book": default_book, "parlay": True},
                                 {"key": "paper", "label": "Paper it"}, {"key": "skip", "label": "Skip"}],
                     "default": "paper", "row": t})

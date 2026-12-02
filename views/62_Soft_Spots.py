@@ -25,7 +25,7 @@ C.page_header("🎯", "Weak defenses",
 eastern = pytz.timezone("US/Eastern")
 day = st.date_input("Date", datetime.now(eastern).date(), key="ss_day", format="MM/DD/YYYY").strftime("%Y-%m-%d")
 # Nov 26 (owner, "build all 7"): every sport with a league-wide defense table -- NFL, college football, NBA, college
-# hoops. NHL isn't here: our hockey sample is only the two teams' last 10 games, so there's no league ranking to make.
+# hoops. Dec 2: and NHL, from a league table the warm-slates job builds each morning (hockey_soft_spots.py).
 try:
     import sports as _sports
     _act = _sports.active().key
@@ -41,6 +41,10 @@ def _other_sport(sport: str, day: str) -> None:
         st.warning(f"The league's defensive numbers couldn't be read just now ({type(exc).__name__}). "
                    "Try again shortly.")
         return
+    if sport == "NHL" and data.get("pending"):
+        st.info("The NHL league table builds each morning from every team's last 10 games — it isn't saved for this "
+                "date yet. Check back after 8 AM.")
+        return
     if not data.get("games") or not data.get("summary"):
         st.info(f"No {sport} games for this date (football reads the week the date falls in).")
         return
@@ -50,7 +54,7 @@ def _other_sport(sport: str, day: str) -> None:
     stat = c1.pills("Stat", ["all"] + list(stats_), default="all", key=f"ss_stat_{sport}",
                     format_func=lambda k: "All" if k == "all" else stats_[k].title()) or "all"
     slot = c2.pills("Position", ["all"] + list(slots_), default="all", key=f"ss_slot_{sport}",
-                    format_func=lambda k: "All" if k == "all" else k) or "all"
+                    format_func=lambda k: "All" if k == "all" else (slots_[k].title() if sport == "NHL" else k)) or "all"
     rows = SS.spots_any(sport, data["summary"], SS.tonight_pairs(data["games"]),
                         SS.depth_fn(sport, data, SS.out_tonight(sport, day)),
                         data.get("names") or {}, stats=None if stat == "all" else (stat,),
@@ -66,7 +70,7 @@ def _other_sport(sport: str, day: str) -> None:
     for s in rows[:40]:
         with st.container(border=True):
             st.markdown(f'<span style="color:{HB.BLUE};font-weight:800;font-size:12px;letter-spacing:.06em;">'
-                        f'{s["grade"]} · {s["slot"]} · {stats_[s["stat"]].upper()}</span>'
+                        f'{s["grade"]} · {SS.slots_for(sport).get(s["slot"], s["slot"]).upper()} · {stats_[s["stat"]].upper()}</span>'
                         f'<div style="color:{HB.INK};font-weight:700;margin-top:2px;">{SS.headline_any(s)}</div>'
                         f'<div style="color:{HB.INK_SOFT};font-size:12px;">{s["offense"]} offense · {s["game"]}'
                         f'{" · " + s["time"] if s.get("time") and s["time"] != s["game"] else ""}</div>',
@@ -74,11 +78,16 @@ def _other_sport(sport: str, day: str) -> None:
             names_ = [p.get("name") for p in s["players"] if p.get("name")]
             if not names_:
                 st.caption("No regular at this position for them lately.")
+            import pick_gate as _PGo
             for nm in names_:
                 pk = SS.pick_for(nm, picks)
+                if pk and not _PGo.lean_ok(pk, sport):                  # Dec 2: the one lean rule, every sport
+                    st.markdown(f"**{nm}** · {pk.get('market') or ''} {pk.get('line') if pk.get('line') is not None else ''}"
+                                f" · no lean — {_PGo.why_not(pk, sport)}")
+                    continue
                 st.markdown(f"**{nm}** · " + (f"H2 pick: {pk.get('pick')}"
                                                + ("" if pk.get("chance") is None else f" · earned {float(pk['chance']):.0%}")
-                                               if pk else "no H2 pick on him"))
+                                               if pk else "no line on him tonight"))
     st.caption("A soft spot is a tendency, not a pick: the model already prices each defense into its projections. "
                "The letter is the rank as a grade (A+ = among the softest).")
 

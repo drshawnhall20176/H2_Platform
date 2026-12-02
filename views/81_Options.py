@@ -122,7 +122,7 @@ except Exception:                                               # noqa: BLE001
     judg = []
 
 opts = (OP.bet_options(rows, accounts, _unit(), _prices)
-        + OP.side_options(_side(day), accounts, _prices, MB.book())
+        + OP.side_options(_side(day), accounts, _prices, MB.book(), unit=_unit())
         + OP.book_options(accounts, per_book, promos_today, _now.date())
         + judg)
 answers = OP.load(day)

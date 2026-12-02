@@ -428,7 +428,7 @@ def _run():
         "54": ("NBA", "NCAAMB", "NHL", "WNBA", "INTL", "TENNIS", "NFL", "NCAAF", "SOCCER"),   # Live Games: in-game reads (Nov 12)
         "53": ("NBA", "NFL", "NHL", "NCAAF"),             # Long Shots: tail + price tests cover these (Nov 14)   # Game Script: each sport's own study (Nov 7)
         "41": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL", "UFC"),                    # Postgame Review -- kickoff snapshots graded vs box scores
-        "62": ("NBA", "NFL", "NCAAF", "NCAAMB"),          # Soft Spots: league ranks (NBA Nov 25; the rest Nov 26)
+        "62": ("NBA", "NFL", "NCAAF", "NCAAMB", "NHL"),   # Weak defenses: league ranks (NBA Nov 25; rest Nov 26; NHL Dec 2)
         "63": ("NBA", "NFL", "NHL", "NCAAF"),             # Alt Lines (Nov 25): the long-shot scan's archived alternates
         "66": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"),   # Price Edge (Nov 29): the props sports
         "67": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"),   # Trends Finder (Nov 29)
