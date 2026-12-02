@@ -52,7 +52,7 @@ def _table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional
             st.session_state[flag] = it
     st.dataframe(data, key=key, on_select=_picked, selection_mode="single-row", **kwargs)
     st.session_state[shown] = list(items)                       # what this table shows right now, row for row
-    st.caption(caption or "Tap a row to open its card.")
+    st.caption(caption or "Tick the box at the left of a row to open its card.")
     it = st.session_state.pop(flag, None)
     if it is not None:
         st.session_state.pop("_pc_from_row", None)              # Nov 29: only the opener that sets it shows it
@@ -132,6 +132,7 @@ def game_buttons(sport: str, day: str, title: str = "🃏 Game cards") -> None:
     import todays_best as TB
     try:
         ws = [w for w in TB.winner_rows(day, leagues=[sport]) if w.get("game")]
+        ws.sort(key=lambda w: str((w.get("_rec") or {}).get("kickoff") or w.get("time") or ""))   # Dec 2: in start order
     except Exception:                                           # noqa: BLE001
         ws = []
     if not ws:
@@ -310,7 +311,7 @@ def _records(data):
 
 
 def auto_table(data, key: Optional[str] = None, sport: Optional[str] = None,
-               caption: Optional[str] = "Tap a row to open its card.", **kwargs):
+               caption: Optional[str] = "Tick the box at the left of a row to open its card.", **kwargs):
     """Dec 1 (owner: "this should be a standard function in the tables across the site"): st.dataframe for any table
     whose rows are players or games -- a tap opens that row's player card (a "Player" column) or game card (a "Game"
     column and no player). Any other table is drawn exactly as st.dataframe draws it. `sport`: the page's sport; a

@@ -824,8 +824,8 @@ def _page_extras(audience, slug) -> None:
         pass
     try:
         s = _rg_settings()
-        if s.get("footer_on"):
-            import rg as _RG
+        import rg as _RG
+        if _RG.footer_on(s):
             st.sidebar.caption("🤝 " + _RG.line(s))
     except Exception:                                           # noqa: BLE001
         pass
@@ -834,8 +834,8 @@ def _page_extras(audience, slug) -> None:
 def _rg_footer(audience) -> None:
     try:
         s = _rg_settings()
-        if s.get("footer_on"):
-            import rg as _RG
+        import rg as _RG
+        if _RG.footer_on(s):
             st.caption("🤝 " + _RG.line(s))
     except Exception:                                           # noqa: BLE001
         pass

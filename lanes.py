@@ -24,6 +24,7 @@ CORE_MARGIN = 0.03
 CORE_N = 3
 PROVEN_N = 100
 STAKE = {"core": "1 unit", "value": "½ unit", "longshot": "0.1 unit"}
+LANE_UNITS = {"core": 1.0, "value": 0.5, "longshot": 0.1}     # Dec 2: a lane never stakes more than its header says
 
 
 def _f(x) -> Optional[float]:
@@ -140,6 +141,18 @@ def status(rec: Dict) -> str:
     if n >= 50 and roi is not None and roi < -0.05:
         return "⛔ Losing record"
     return "🧪 Building a record"
+
+
+def losing(rec: Dict) -> bool:
+    return status(rec).startswith("⛔")
+
+
+def stake_for(lane: str, rec: Dict, units) -> Optional[float]:
+    """Dec 2 (scrub: a ⛔ losing Value lane handed out 1 u under a "½ unit" header): no stake while the lane's record
+    is losing (its picks show as tracking), and never more than the lane's own unit."""
+    if losing(rec) or not units:
+        return None
+    return round(min(float(units), LANE_UNITS.get(lane, 1.0)), 2)
 
 
 def record_text(rec: Dict) -> str:

@@ -123,13 +123,14 @@ def board_rows(league: str, day: str, rows: Sequence[Dict], recs: Optional[List[
         if r.get("money") and r.get("money_pick") and not money_same:
             add(r.get("money_market") or "", r["money_pick"], r.get("money_price"), r.get("money_chance"), ["💰"],
                 MONEY)
-        if r.get("best"):
+        import pick_gate as _PG                                 # Dec 2: no line pick under 1 pt or on a paused market
+        if r.get("best") and (r.get("money") or _PG.line_pick_ok(r)):
             m = r.get("bet_market") or "Spread"
             add(m, r["best"], r.get("best_price"), r.get("best_chance"),
                 [("💰" if r.get("money") and money_same else ""), ("🔒" if r.get("lock") else ""), _icon(r.get("use")),
                  ("✅" if m in ("Spread", "Moneyline") and agree.startswith("✅") else "")],
                 MONEY if r.get("money") and money_same else LINE)
-        if cg and cg["pick"] not in seen:
+        if cg and cg["pick"] not in seen and not _PG.paused(league, "Spread"):
             add("Spread", cg["pick"], cg.get("price"), None, ["✅"], CLOSE)
         if r.get("winner"):
             add("Moneyline", f"{r['winner']} ML", r.get("price"), r.get("chance"),
@@ -225,7 +226,7 @@ def show_table(rows: Sequence[Dict], key: Optional[str] = None, day: Optional[st
             import card_links as CL
             items = [dict(r, date=day or r.get("date")) for r in rows]
             CL.table(df, key, items, CL.open_game(lambda r: r.get("League") or r.get("sport")),
-                     caption="Tap a row to open its game card.", hide_index=True, width="stretch", column_config=cfg)
+                     caption="Tick the box at the left of a row to open its game card.", hide_index=True, width="stretch", column_config=cfg)
             return
         except Exception:                                       # noqa: BLE001 -- the plain table below
             pass

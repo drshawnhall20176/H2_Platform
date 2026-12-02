@@ -285,10 +285,11 @@ def _lanes_panel():
         if core:
             for r in core:
                 import staking as _SKt
-                _u = _SKt.units(r.get('earned') or r.get('chance'), r['price'])
+                _u = _LA.stake_for("core", core_rec, _SKt.units(r.get('earned') or r.get('chance'), r['price']))
                 st.markdown(f"- **{r.get('pick')}** {float(r['price']):+.0f} · earned "
                             f"{float(r.get('earned') or r.get('chance')):.0%} vs {_LA.needed(r['price']):.0%} needed"
-                            + (f" · **{_u:g} u**" if _u else ""))
+                            + (f" · **{_u:g} u**" if _u else (" · 📝 tracking — no stake while the lane is losing"
+                                                               if _LA.losing(core_rec) else "")))
                 try:
                     import bet_timing as _BTt
                     _tg = _BTt.tag_for(r.get("sport"), r.get("market"))
@@ -306,10 +307,11 @@ def _lanes_panel():
         if vals:
             for r in vals:
                 import staking as _SKv
-                _u = _SKv.units(r.get('fair'), r['price'])
+                _u = _LA.stake_for("value", value_rec, _SKv.units(r.get('fair'), r['price']))
                 st.markdown(f"- **{r.get('player')} {r.get('side')} {r.get('line')} {r.get('market')}** "
                             f"{float(r['price']):+.0f} at {r.get('book')} · {float(r['ev']):+.0%} edge (first seen)"
-                            + (f" · **{min(_u, 1.0):g} u**" if _u else ""))
+                            + (f" · **{_u:g} u**" if _u else (" · 📝 tracking — no stake while the lane is losing"
+                                                               if _LA.losing(value_rec) else "")))
         else:
             st.caption("No price edge on today's board yet.")
         st.caption("A licensed book paying more than the market's fair price. Prices move — check it on Best prices.")
@@ -467,7 +469,7 @@ if not _cards_ok:
         _CL.table(pd.DataFrame(props), key="today_props_table", items=[_src(d) for d in props],
                   open_fn=lambda r: _CL.open_player(r.get("sport") or r.get("Sport") or "")(r),
                   hide_index=True, width="stretch", column_config=PCT,
-                  caption="Tap a row to open the player's card.")
+                  caption="Tick the box at the left of a row to open the player's card.")
     else:
         st.info("No player picks yet today. Boards are built through the day as the books post their lines."
                 + ("" if include_new else " Switch on the toggle above to include pick types that are too new to "
@@ -478,7 +480,7 @@ if not _cards_ok:
         import card_links as _CL
         _CL.table(pd.DataFrame(lines), key="today_lines_table", items=lines,
                   open_fn=_CL.open_game(lambda d: d.get("Sport")), hide_index=True, width="stretch",
-                  column_config=PCT, caption="Tap a row to open the game card.")
+                  column_config=PCT, caption="Tick the box at the left of a row to open the game card.")
     else:
         st.info("No playable game lines today. A game line is listed only when a tested rule supports it or leans of "
                 "its kind have won 55% or more.")

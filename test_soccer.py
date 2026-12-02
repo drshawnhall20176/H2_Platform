@@ -267,7 +267,7 @@ def test_team_matcher_never_confuses_city_rivals():
 def test_projected_winner_and_market_text():
     p = {"home": "Arsenal", "away": "Chelsea", "p_home": .52, "p_draw": .26, "p_away": .22, "xg_home": 1.8,
          "xg_away": 0.9, "mkt_home": .49, "mkt_draw": .27, "mkt_away": .24, "sharp": True}
-    assert SP.projected(p) == "Arsenal 52% (2-1)" and SP.market(p) == "Arsenal 49%"
+    assert SP.projected(p) == "Arsenal 52% · most likely score 2-1" and SP.market(p) == "Arsenal 49%"
     assert SP.market({"home": "A", "away": "B", "unpriced": True}) == "no odds feed"
     assert SP.projected({"home": "A", "away": "B"}) == "not rated yet"
 
@@ -296,7 +296,7 @@ def test_live_games_soccer_board(monkeypatch):
     at.run()
     assert not at.exception, at.exception
     df = at.dataframe[0].value
-    assert df["Projected winner"].iloc[0] == "Arsenal 50% (2-1)" and df["Market favorite"].iloc[0] == "Arsenal 52%"
+    assert df["Projected winner"].iloc[0] == "Arsenal 50% · most likely score 2-1" and df["Market favorite"].iloc[0] == "Arsenal 52%"
     assert "Scheduled" not in df["Kickoff (ET)"].iloc[0]
 
 

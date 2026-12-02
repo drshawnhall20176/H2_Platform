@@ -52,7 +52,7 @@ else:
                         "Value per $1": r.get("EV per $1"), "Pays on $5": 5 * float(r.get("Price") or 0) / 100,
                         "Game": r.get("game"), "Time": r.get("time")} for r in _plays])
     CL.table(df, key="pocket_tbl", items=_plays, open_fn=lambda it: CL.open_player_named(it["sport"])(it),
-             hide_index=True, width="stretch", caption="Tap a row to open the player's card.", column_config={
+             hide_index=True, width="stretch", caption="Tick the box at the left of a row to open the player's card.", column_config={
                  "Price": st.column_config.NumberColumn(format="%+d"),
                  "Chance": st.column_config.NumberColumn(format="percent", help="The honest chance after the long "
                                                          "shots' own record, sport by sport and market by market"),
@@ -70,7 +70,7 @@ if _watch:
                                 "Chance": r.get("Honest chance"), "Value per $1": r.get("EV per $1"),
                                 "Game": r.get("game"), "Time": r.get("time")} for r in _watch]),
                  key="pocket_watch_tbl", items=_watch, open_fn=lambda it: CL.open_player_named(it["sport"])(it),
-                 caption="Tap a row to open the player's card.", hide_index=True, width="stretch", column_config={
+                 caption="Tick the box at the left of a row to open the player's card.", hide_index=True, width="stretch", column_config={
                          "Price": st.column_config.NumberColumn(format="%+d"),
                          "Chance": st.column_config.NumberColumn(format="percent"),
                          "Value per $1": st.column_config.NumberColumn(format="%+.2f")})

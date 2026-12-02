@@ -60,7 +60,7 @@ if show:
     import card_links as CL                                     # Nov 25: a row opens the player card
     CL.table(pd.DataFrame(AH.table(show, parse_time=C._kick_dt)), key=f"ah_table_{SPORT}",
              items=AH.ordered(show, parse_time=C._kick_dt), open_fn=CL.open_player_named(SPORT),
-             hide_index=True, width="stretch", caption="Tap a row to open the player's card — every rung is on it.",
+             hide_index=True, width="stretch", caption="Tick the box at the left of a row to open the player's card — every rung is on it.",
              column_config={"Hit rate": st.column_config.NumberColumn(format="percent"),
                             "Break-even": st.column_config.NumberColumn(format="percent")})
 st.caption(AH.CAPTION)

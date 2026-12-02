@@ -129,7 +129,7 @@ def test_the_game_card_pop_up_draws_the_card(monkeypatch):
     at = AppTest.from_function(app, default_timeout=60).run()
     assert not at.exception
     html = " ".join(m.value for m in at.markdown)
-    assert "PROJECTED SCORE" in html and "Model vs market" in html and "Line pick" in html
+    assert "PROJECTED SCORE" in html and "Model vs market" in html and "Model leans" in html
 
 
 def test_matchup_chip_in_words_not_letter_grades():
@@ -403,13 +403,16 @@ def test_game_card_extras_render_and_offer_owner_log_boxes(monkeypatch):
 
 
 def test_line_moves_biggest_first_with_direction():
-    a = dict(_game(home="H1", away="A1"), spread_move="📈 our way", spread_move_why="H1 -5 → -7")
+    F = "2099-01-01T00:00:00Z"                                       # not started (started games are left out)
+    a = dict(_game(home="H1", away="A1", kickoff=F), spread_move="📈 our way", spread_move_why="H1 -5 → -7")
     a["_full"] = dict(a["_full"], open_line=5.0, line=7.0)
-    b = dict(_game(home="H2", away="A2"))
+    b = dict(_game(home="H2", away="A2", kickoff=F))
     b["_full"] = dict(b["_full"], open_line=3.0, line=3.5)          # half a point: not a move
-    c = dict(_game(home="H3", away="A3"), spread_move="📉 against")
+    c = dict(_game(home="H3", away="A3", kickoff=F), spread_move="📉 against")
     c["_full"] = dict(c["_full"], open_line=-1.0, line=2.0)
-    mv = TV.line_moves([a, b, c])
+    done = dict(_game(home="H4", away="A4"), spread_move="📈 our way")   # tipped Nov 25: a finished game's move
+    done["_full"] = dict(done["_full"], open_line=1.0, line=9.0)
+    mv = TV.line_moves([a, b, c, done])
     assert [m["size"] for m in mv] == [3.0, 2.0] and mv[0]["our_way"] is False and mv[1]["our_way"] is True
     assert mv[1]["text"] == "H1 -5 → -7" and mv[0]["text"] == "H3 +1 → -2"
 
@@ -438,7 +441,7 @@ def test_today_cards_show_the_moves_and_streak_strips(monkeypatch):
     st.cache_data.clear()
     hot = dict(_p("NBA", "A Points Over 20.5", 0.61), player="A", market="Points", side="Over", line=20.5,
                values=[25, 22, 30, 24, 21, 28])
-    w = dict(_game(sport="NBA", home="B", away="A"), best_tested=True, spread_move="📈 our way",
+    w = dict(_game(sport="NBA", home="B", away="A", kickoff="2099-01-01T00:00:00Z"), best_tested=True, spread_move="📈 our way",
              spread_move_why="B -5 → -7")
     w["_full"] = dict(w["_full"], open_line=5.0, line=7.0)
     monkeypatch.setattr(TB, "collect", lambda day, keys, past=False: {"rows": [hot], "props": {}})

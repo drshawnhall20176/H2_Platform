@@ -62,7 +62,9 @@ with _t1:
     _p = _fp or PCALC.fair_chance(_pr)
     _ev, _np = PCALC.boost_ev(_p, _pr, _bo), PCALC.boosted_price(_pr, _bo)
     if _ev is not None:
-        st.markdown(f"Boosted price **{_np:+d}** · at a {_p:.1%} chance the bet is worth **{_ev:+.1%} per $1** "
+        _ex = (_pr, round(_bo * 100), _fp) == (150, 30, 0.0)    # Dec 2 scrub: untouched inputs are an example, not a verdict
+        st.markdown(("*Example with the starting numbers — enter your own price and boost.* " if _ex else "")
+                    + f"Boosted price **{_np:+d}** · at a {_p:.1%} chance the bet is worth **{_ev:+.1%} per $1** "
                     f"({'a +EV bet — size it like a price edge' if _ev > 0 else 'still a losing bet — skip it'}).")
 with _t2:
     a, b, c = st.columns(3)
@@ -72,7 +74,9 @@ with _t2:
     _p2 = _fp2 or PCALC.fair_chance(_pr2)
     _v = PCALC.bonus_value(_p2, _pr2, _stake)
     if _v is not None:
-        st.markdown(f"Worth about **${_v:.2f}** of your ${_stake:g} ({_v / _stake:.0%} kept). The stake never comes "
+        _ex2 = (_stake, _pr2, _fp2) == (2.0, 400, 0.0)
+        st.markdown(("*Example with the starting numbers — enter your own.* " if _ex2 else "")
+                    + f"Worth about **${_v:.2f}** of your ${_stake:g} ({_v / _stake:.0%} kept). The stake never comes "
                     "back, so longer prices keep more of it — a plus-money parlay (+400 to +1000) of fair-priced "
                     "legs from different games usually keeps 80–90%; a −110 single keeps under 50%.")
         st.caption(" · ".join(f"{o:+d}: {PCALC.bonus_value(PCALC.fair_chance(o), o, 1):.0%} kept"

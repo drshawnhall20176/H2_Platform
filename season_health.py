@@ -24,6 +24,8 @@ from typing import Callable, Dict, List, Optional
 
 ICON = {"ok": "🟢", "stale": "🟡", "missing": "🔴"}
 LONG_SHOT_SPORTS = ("NBA", "NFL", "NHL", "NCAAF")
+FOOTBALL_DAYS = {"NFL": (0, 3, 6), "NCAAF": (1, 2, 3, 4, 5)}   # weekdays (Mon=0) each plays
+FIRST_SCAN_HOUR = 9                                             # ET: the hourly warm-slates job scans from ~7:41 AM
 REVIEW_SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")
 
 
@@ -119,6 +121,14 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
                 continue
             rec = get(f"longshots:{sp}:{day}", None) or {}
             if not rec and has_games is not None and not has_games(sp, day):
+                continue
+            # Dec 2 scrub: NFL on a Wednesday has nothing to scan, and before the first scan a normal morning isn't red
+            if not rec and sp in FOOTBALL_DAYS and et.weekday() not in FOOTBALL_DAYS[sp]:
+                continue
+            if not rec and et.hour < FIRST_SCAN_HOUR:
+                out.append(_row(f"{sp} long-shot scan", "ok", None,
+                                f"not scanned yet today (the first scan runs after {FIRST_SCAN_HOUR % 12 or 12} "
+                                f"{'AM' if FIRST_SCAN_HOUR < 12 else 'PM'})"))
                 continue
             r = _fresh(f"{sp} long-shot scan", rec.get("at"), now, timedelta(hours=4), "scanned")
             if rec and not rec.get("games"):

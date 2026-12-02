@@ -80,7 +80,7 @@ def build(r: Dict) -> Dict:
         "agree": safe(GP.agreement, p, lg) if p else "—",
         "blowout": blow, "blowout_pct": _pct_of(blow),
         "winner": r.get("winner"), "win_chance": _num(r.get("chance")), "win_price": r.get("price"),
-        "line_pick": r.get("best"), "line_chance": _num(r.get("best_chance")), "line_price": r.get("best_price"),
+        "line_pick": r.get("best") if __import__("pick_gate").line_pick_ok(r) else None,   # Dec 2: 1+ pt, not paused "line_chance": _num(r.get("best_chance")), "line_price": r.get("best_price"),
         "line_tested": bool(r.get("best_tested")),
         "money_pick": r.get("money_pick") if r.get("money") else None, "money_chance": _num(r.get("money_chance")),
         "money_price": r.get("money_price"),
@@ -187,7 +187,7 @@ def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc") -> None
         st.markdown("**H2's read**")
         bits = []
         if g.get("line_pick"):
-            bits.append(f"📏 Line pick: **{g['line_pick']}**"
+            bits.append(f"📏 Model leans: **{g['line_pick']}**"
                         + (f" · {g['line_chance']:.0%}" if g.get("line_chance") is not None and g.get("line_tested")
                            else "") + (_price(g.get("line_price")) if g.get("line_tested") else ""))
         if g.get("money_pick"):

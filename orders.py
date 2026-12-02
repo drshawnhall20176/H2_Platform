@@ -201,7 +201,9 @@ def conductor_call(o: Dict, lane: Optional[str] = None, taken: Optional[Dict[str
     clv = beat / moved if moved else None
     roi_t = f"{roi:+.0%} a pick" if roi is not None else "no return yet"
     if kind == "pause":
-        if moved >= CLV_HOLD_N and clv is not None and clv >= CLV_HOLD:
+        # Dec 2 (scrub): "beating the close" is measured from the first price the board saw (often a soft opener), so
+        # it never holds a market that's losing a quarter of every stake
+        if moved >= CLV_HOLD_N and clv is not None and clv >= CLV_HOLD and (roi is None or roi > MG.SEVERE_ROI):
             return ("override",
                     f"Not pausing yet. It's losing ({roi_t} over {n} picks), but the line moved our way {_pct(clv)} of "
                     f"the {moved} times it moved — the market agrees with our read, so the losses look more like bad "

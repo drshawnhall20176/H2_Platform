@@ -150,7 +150,8 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
         except Exception:                                       # noqa: BLE001
             pass
         import pytz
-        t = "" if not ko else ko.astimezone(pytz.timezone("US/Eastern")).strftime("%-I:%M %p")
+        import todays_best as _TBl
+        t = "" if not ko else _TBl.listed(ko.astimezone(pytz.timezone("US/Eastern"))).strftime("%-I:%M %p")
         rows = LS.finder({k: v for k, v in reads.items() if v.get("game") == g["label"]}, quotes, PE.norm_name,
                          PE.prob_over, sport=sport)
         # Nov 30: the same rungs as before are kept (worth it at the chance before the long shots' own record), so the

@@ -5,7 +5,8 @@ One answer per market from what the boards actually showed (pick_ledger: 💰 pr
 the game-line picks and the close-gap spreads; first sighting, at the price shown, one unit each) over the last WINDOW
 days, and whether those picks beat the closing price:
   ✅ Play  -- PLAY_N+ graded picks, a winning return, and the close beaten PLAY_CLV+ of the times it moved
-  ⛔ Pass  -- PASS_N+ graded picks and a return of PASS_ROI or worse, or the market is switched off (shutoff.py)
+  ⛔ Pass  -- PASS_N+ graded picks and a return of PASS_ROI or worse (or SEVERE_N+ at SEVERE_ROI or worse), or the
+              market is switched off (shutoff.py)
   👀 Watch -- everything else: too few picks, or a record that hasn't settled
 The long-shot markets have their own tiers (Pocket plays, long_shots_scan.TESTED).
 """
@@ -17,6 +18,7 @@ from typing import Callable, Dict, List, Optional
 WINDOW = 45
 PLAY_N, PLAY_CLV = 50, 0.55
 PASS_N, PASS_ROI = 30, -0.10
+SEVERE_N, SEVERE_ROI = 20, -0.25      # Dec 2 (scrub: NBA Rebounds 7-22, -50.8% stayed on at 29 picks): 20+ at -25% pauses
 PLAY, WATCH, PASS = "✅ Play", "👀 Watch", "⛔ Pass"
 LINE_KINDS = (("games", ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB")), ("cand", ("NCAAMB", "NCAAF")))
 
@@ -53,7 +55,8 @@ def status(rec: Dict, off: bool = False) -> str:
     n, roi = rec.get("n") or 0, rec.get("roi")
     moved = (rec.get("beat") or 0) + (rec.get("lost") or 0)
     clv = (rec.get("beat") or 0) / moved if moved else None
-    if off or (n >= PASS_N and roi is not None and roi <= PASS_ROI):
+    if off or (n >= PASS_N and roi is not None and roi <= PASS_ROI) or \
+            (n >= SEVERE_N and roi is not None and roi <= SEVERE_ROI):
         return PASS
     if n >= PLAY_N and roi is not None and roi > 0 and clv is not None and clv >= PLAY_CLV:
         return PLAY

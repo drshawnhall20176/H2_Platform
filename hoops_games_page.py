@@ -753,7 +753,7 @@ def render(league: str, search: bool = False) -> None:
             _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch")
     rec = IP.record(done)
     if not rec:
-        st.caption("Nothing graded yet.")
+        st.caption("No priced line picks graded yet by market — the line above counts every graded game.")  # Dec 2 scrub G6
     else:
         names = {"ml": "Moneyline", "spread": "Spread (vs the close)", "total": "Total"}
         _cl.auto_table(pd.DataFrame([{"Market": names.get(k, k), "Record": f"{r['w']}-{r['l']}" + (f"-{r['p']}" if r["p"] else ""),
