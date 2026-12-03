@@ -52,8 +52,8 @@ else:
             "60% for a game starting at or after 11 AM ET today.")
 
 st.markdown("#### Every official pick")
-# Dec 3 (owner): "color code ... Win Green Loss Red Void Grey" -- the whole row lightly, the result cell strongly, and
-# an icon too, so it reads on any screen and for color-blind members.
+# Dec 3 (owner): "color code ... Win Green Loss Red Void Grey" -- only the Result cell (Dec 3: "just the result
+# column"), with an icon for color-blind members, and Result is the first column so a phone shows it without scrolling.
 _RES = {"win": "✅ Win", "loss": "❌ Loss", "void": "⚪ Void", "push": "⚪ Push", "open": "Open"}
 _TINT = {"✅ Win": "34, 160, 80", "❌ Loss": "220, 50, 50", "⚪ Void": "140, 140, 140", "⚪ Push": "140, 140, 140"}
 
@@ -62,8 +62,7 @@ def _tint(row):
     rgb = _TINT.get(row.get("Result"))
     if not rgb:
         return [""] * len(row)
-    return [f"background-color: rgba({rgb}, 0.45); font-weight: 700" if c in ("Result", "P/L (u)")
-            else f"background-color: rgba({rgb}, 0.15)" for c in row.index]
+    return [f"background-color: rgba({rgb}, 0.45); font-weight: 700" if c == "Result" else "" for c in row.index]
 
 def _kick_key(r):                                               # Dec 2 (owner): by game date and time, earliest first
     k = OF.kickoff(r.get("_day") or OF.BASELINE_DAY, r)
@@ -91,12 +90,13 @@ if rows:
         except (TypeError, ValueError):
             return ""
     df = pd.DataFrame([{
+        "Result": _RES.get(r.get("result") or "open", r.get("result")),
         "Game time (ET)": _game_time(r), "Captured (ET)": _when(r.get("first_seen")), "Sport": r.get("sport"),
         "Lane": names.get(f"lane:{r.get('lane')}", r.get("lane")), "Player": r.get("player"),
         "Pick": r.get("pick"), "Game": r.get("game"),
         "Price": None if r.get("price") is None else f"{float(r['price']):+.0f}",
         "Book / app": r.get("app") or r.get("book"), "Stake (u)": r.get("stake"),
-        "Result": _RES.get(r.get("result") or "open", r.get("result")), "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)}
+        "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)}
         for r in rows])
     _cl.auto_table(df.style.apply(_tint, axis=1).format({"P/L (u)": "{:+.2f}", "Stake (u)": "{:g}"}, na_rep=""), hide_index=True, width="stretch",   # Dec 2: a tap opens the card
                    caption="Tick the box at the left of a row to open the player's card.")
