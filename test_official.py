@@ -78,3 +78,20 @@ def test_official_record_page_renders(monkeypatch):
     assert list(picks["Player"]) == ["C Player"] and list(picks["Game"]) == ["X @ Y"]   # a tap opens his card
     assert "Market" in picks.columns                                     # Dec 3: ... on this pick's prop
     assert list(picks["Game time (ET)"]) == ["Wed Dec 2, 7:00 PM"]                  # the listed tip
+
+
+def test_official_record_filters_by_the_sidebar_sport(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    rows = [{"result": "win", "price": -122, "stake": 1.0, "lane": "pickem", "sport": "NBA", "_day": "2026-12-02",
+             "pick": "C Points Under 20.5", "player": "C", "game": "X @ Y", "kickoff": "2026-12-03T00:10:00Z"},
+            {"result": "loss", "price": -141, "stake": 1.0, "lane": "pickem", "sport": "NHL", "_day": "2026-12-02",
+             "pick": "D SOG Under 2", "player": "D", "game": "X @ Y", "kickoff": "2026-12-03T00:10:00Z"}]
+    monkeypatch.setattr(OF, "record", lambda day=None, get=None: dict(OF.summarize(rows), rows=rows))
+    monkeypatch.setattr(OF, "archive", lambda get=None, save=None: {"from": "2026-11-21", "to": "2026-12-01",
+                                                                     "snapped": "2026-12-02", "ledgers": []})
+    at = AppTest.from_file("views/82_Official_Record.py", default_timeout=60)
+    at.session_state["cc_all"] = False
+    at.session_state["sport"] = "NBA"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(m.label == "Record" and m.value == "1–0" for m in at.metric)

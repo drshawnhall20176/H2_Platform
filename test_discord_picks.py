@@ -124,3 +124,19 @@ def test_record_by_trend_label():
                       {"result": "loss", "action": "keep", "flag": "🪙 Coin flip"}])
     assert s["label"]["coin"]["l"] == 2 and s["label"]["coin"]["hit"] == 0.0
     assert s["label"]["few"]["w"] == 1 and s["label"]["backed"]["n"] == 1
+
+
+def test_a_sidebar_sport_filters_the_page(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    rows = [{"result": "win", "action": "keep", "player": "A Guy", "pick": "A Guy Points Over 10.5", "sport": "NBA",
+             "game": "X @ Y", "market": "Points", "_day": "2026-12-02", "kickoff": "2026-12-03T00:10:00Z"},
+            {"result": "loss", "action": "keep", "player": "B Guy", "pick": "B Guy SOG Under 2", "sport": "NHL",
+             "game": "X @ Y", "market": "Shots on Goal", "_day": "2026-12-02", "kickoff": "2026-12-03T00:10:00Z"}]
+    monkeypatch.setattr(DP, "rows_between", lambda a, b, get=None: rows)
+    at = AppTest.from_file("views/86_Discord_Picks.py", default_timeout=60)
+    at.run()
+    assert any(m.label == "Record" and m.value == "1–1" for m in at.metric)       # a new visit: All sports
+    at.session_state["cc_all"] = False
+    at.session_state["sport"] = "NHL"
+    at.run()
+    assert any(m.label == "Record" and m.value == "0–1" for m in at.metric)

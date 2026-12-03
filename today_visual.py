@@ -242,6 +242,23 @@ def _game_dialog(w: Dict, props: List[Dict]):
         _game_dialog_body(w, props)
 
 
+def _scroll_dialog_top(tag: str) -> None:
+    """Dec 3 (owner: "when a player is selected, the player card opens at the bottom of the card instead of at the
+    top"): a player tapped in the game card's Players & props list (at its foot) swaps the dialog to his card, but the
+    dialog keeps its scroll, so the card opened at its bottom. This scrolls the open dialog back to its top once per
+    player shown (`tag` changes -> the snippet runs again). Never raises."""
+    try:
+        import json
+        import streamlit.components.v1 as _cv1
+        _cv1.html("<script>/*" + json.dumps(str(tag)).replace("*/", "").replace("<", "") + "*/"
+                  "(function(){try{var d=window.parent.document;var g=d.querySelector('[role=dialog]');"
+                  "if(!g)return;var n=g;while(n){if(n.scrollTop)n.scrollTop=0;n=n.parentElement;}"
+                  "g.querySelectorAll('*').forEach(function(e){if(e.scrollTop)e.scrollTop=0;});"
+                  "}catch(e){}})();</script>", height=0)
+    except Exception:                                           # noqa: BLE001
+        pass
+
+
 def _game_dialog_body(w: Dict, props: List[Dict]):
     import game_card as GC
     if w.get("sport") == "SOCCER":                              # Nov 25: soccer's own card (three results)
@@ -257,6 +274,7 @@ def _game_dialog_body(w: Dict, props: List[Dict]):
     game_props = players_in_game(all_props(w.get("sport") or ""), w) or list(props or [])
     who = _st.session_state.get(f"{k}_player")
     if who:                                                     # Nov 25: a player opened from this game card
+        _scroll_dialog_top(f"{who}|{_st.session_state.get(f'{k}_player_mk')}")
         if _st.button("← Back to the game", key=f"{k}_back"):
             _st.session_state.pop(f"{k}_player", None)
             _st.session_state.pop(f"{k}_player_mk", None)

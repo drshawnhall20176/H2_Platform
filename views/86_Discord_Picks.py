@@ -73,6 +73,11 @@ def _show(rs, key):
 
 start = OF.BASELINE_DAY
 everything = _rows(start, _today)
+import sport_scope as _SS  # noqa: E402                         Dec 3 (owner): All sports by default; a sport filters
+_want = _SS.wanted()
+if _want:
+    everything = [r for r in everything if r.get("sport") in _want]
+    st.caption(f"Showing {', '.join(sorted(_want))} only. Pick 🌐 All sports in the sidebar for every 📣 pick.")
 open_ = sorted([r for r in everything if not r.get("result")], key=_kick)
 done = sorted([r for r in everything if r.get("result")], key=_kick, reverse=True)
 

@@ -24,6 +24,12 @@ def _rec(day):
 
 _today = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
 rec = _rec(_today)
+import sport_scope as _SS  # noqa: E402                         Dec 3 (owner): All sports by default; a sport filters
+_want = _SS.wanted()
+if _want:
+    _mine = [r for r in rec["rows"] if r.get("sport") in _want]
+    rec = dict(OF.summarize(_mine), rows=_mine)
+    st.caption(f"Showing {', '.join(sorted(_want))} only. Pick 🌐 All sports in the sidebar for the whole record.")
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Record", f"{rec['w']}–{rec['l']}" + (f"–{rec['p']}" if rec["p"] else ""))
