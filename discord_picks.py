@@ -30,6 +30,7 @@ FLIP_RATE = 0.6
 FLIP_ALL_RATE = 0.55
 SWAP_CHANCE = 0.60
 SWAP_RATE = 0.6
+COIN_HI = 0.6                     # Dec 3 (owner): a keep backed by 50-59% of his games is a coin flip -- a suggested pass
 SPORTS = ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB")
 CAPTURE_EVERY = 300
 _last = {"t": 0.0}
@@ -62,6 +63,28 @@ def rate(values: Sequence, line, side: str, n: Optional[int] = TREND_N) -> Optio
     return sum((v > ln) if side == "Over" else (v < ln) for v in vals) / len(vals)
 
 
+def games(values: Sequence, line, n: Optional[int] = TREND_N) -> int:
+    """How many of his recent games count for the trend (ties on a whole-number line left out)."""
+    try:
+        ln = float(line)
+    except (TypeError, ValueError):
+        return 0
+    vals = [float(v) for v in (values or []) if v is not None]
+    vals = vals[:n] if n else vals
+    return len([v for v in vals if not (ln == int(ln) and v == ln)])
+
+
+def flag(trend: Optional[float], n_games: int) -> Optional[str]:
+    """Dec 3 (owner): label what the trend can't vouch for -- few recent games (just back from injury, a new role), or
+    a keep his games split nearly evenly on (a coin flip: a suggested pass)."""
+    if trend is None:
+        return (f"🩹 Only {n_games} recent game{'s' if n_games != 1 else ''} -- just back or a new role; this is the "
+                "model alone")
+    if trend < COIN_HI:
+        return f"🪙 Coin flip on his recent games ({round(trend * n_games)} of {n_games}) -- suggested pass"
+    return None
+
+
 def _other(side: str) -> str:
     return "Under" if side == "Over" else "Over"
 
@@ -87,14 +110,16 @@ def decide(pick: Dict, reads: Sequence[Dict]) -> Dict:
     r10 = rate(values, line, side)
     if r10 is None or r10 >= KEEP_RATE:                         # no trend to argue with, or it agrees: the record stands
         why = WHY["keep"] if r10 is not None else "Official pick (no recent games to check)"
+        g = games(values, line)
         row = dict(base, market=pick.get("market"), side=side, line=line, price=pick.get("price"),
-                   chance=pick.get("chance"), action="keep", why=why,
+                   chance=pick.get("chance"), action="keep", why=why, trend=r10, games=g, flag=flag(r10, g),
                    pick=f"{pick.get('player')} {pick.get('market')} {side} {float(line):g}")
         return {"action": "keep", "row": row, "why": why, "trend": r10}
     o10, oall = rate(values, line, _other(side)), rate(values, line, _other(side), None)
     if o10 is not None and oall is not None and o10 >= FLIP_RATE and oall >= FLIP_ALL_RATE:
+        g = games(values, line)
         row = dict(base, market=pick.get("market"), side=_other(side), line=line, price=None, chance=None,
-                   action="flip", why=WHY["flip"],
+                   action="flip", why=WHY["flip"], trend=o10, games=g, flag=flag(o10, g),
                    pick=f"{pick.get('player')} {pick.get('market')} {_other(side)} {float(line):g}")
         return {"action": "flip", "row": row, "why": WHY["flip"], "trend": o10}
     best = None
@@ -107,8 +132,10 @@ def decide(pick: Dict, reads: Sequence[Dict]) -> Dict:
             best = (ch, t, r)
     if best:
         ch, t, r = best
+        g = games(r.get("values") or [], r.get("line"))
         row = dict(base, market=r.get("market"), side=r.get("side"), line=r.get("line"), price=r.get("price"),
-                   book=r.get("book"), app=None, chance=ch, action="swap", why=WHY["swap"],
+                   book=r.get("book"), app=None, chance=ch, action="swap", why=WHY["swap"], trend=t, games=g,
+                   flag=flag(t, g),
                    pick=f"{pick.get('player')} {r.get('market')} {r.get('side')} {float(r['line']):g}")
         return {"action": "swap", "row": row, "why": WHY["swap"], "trend": t}
     return {"action": "skip", "row": None, "why": "His recent games don't back the pick, the other side or another prop",

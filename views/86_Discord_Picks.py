@@ -58,6 +58,8 @@ def _table(rs):
     return pd.DataFrame([{
         "Result": _RES.get(r.get("result"), "Open"), "Game time (ET)": _when(r), "Sport": r.get("sport"),
         "📣": ACT.get(r.get("action"), r.get("action")), "Player": r.get("player"), "Pick": r.get("pick"),
+        "Trend note": r.get("flag") or ("" if r.get("trend") is None else
+                                       f"{round(r['trend'] * (r.get('games') or 0))} of {r.get('games')} recent games"),
         "Game": r.get("game"), "Market": r.get("market"), "Why": r.get("why"),
         "From the official pick": r.get("from_pick")} for r in rs])
 
@@ -106,4 +108,6 @@ st.caption(f"Rules: a pick is kept when the player cleared its line in at least 
            f"{DP.TREND_N} games; flipped when he cleared the other side in {DP.FLIP_RATE:.0%}+ of his last "
            f"{DP.TREND_N} and {DP.FLIP_ALL_RATE:.0%}+ of all his games; swapped to his best other prop the model has "
            f"at {DP.SWAP_CHANCE:.0%}+ that he's cleared in {DP.SWAP_RATE:.0%}+ of his last {DP.TREND_N}. Otherwise "
-           "he's skipped. Beta: tracking only, not proven. 21+, bet with your head.")
+           "he's skipped. 🪙 a keep his recent games split on (50-59%) is a coin flip -- a suggested pass. 🩹 fewer than "
+           f"{DP.MIN_GAMES} recent games (just back from injury, a new role): the model alone, no trend to check. Beta: "
+           "tracking only, not proven. 21+, bet with your head.")

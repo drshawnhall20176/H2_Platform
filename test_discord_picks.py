@@ -102,3 +102,16 @@ def test_a_whole_number_line_leaves_ties_out():
     seth = [1, 1, 1, 3, 0, 1, 2, 4, 2, 0]
     assert DP.rate(seth, 2.0, "Under") == 6 / 8                        # Seth Jones: a keep either way
     assert DP.rate([1.0, 3.0, 2.0], 2.5, "Over") is None                # half lines unchanged; too few games -> None
+
+
+def test_coin_flips_and_few_games_are_labelled():
+    watson = [22, 14, 15, 21, 22, 18]                                  # PRA Under 19.5: 3 of 6
+    pick = dict(PICK, player="Peyton Watson", market="Pts+Reb+Ast", side="Under", line=19.5)
+    d = DP.decide(pick, [{"player": "Peyton Watson", "market": "Pts+Reb+Ast", "values": watson}])
+    assert d["action"] == "keep" and d["row"]["flag"].startswith("🪙") and "suggested pass" in d["row"]["flag"]
+    assert "3 of 6" in d["row"]["flag"]
+    morant = dict(PICK, player="Ja Morant", market="Reb+Ast", line=8.5)
+    d = DP.decide(morant, [{"player": "Ja Morant", "market": "Reb+Ast", "values": [7, 13]}])
+    assert d["action"] == "keep" and d["row"]["flag"].startswith("🩹 Only 2 recent games")
+    d = DP.decide(PICK, [_read("Pts+Ast", [12, 14, 9, 11, 13, 8, 15, 12, 7, 11])])
+    assert d["row"]["flag"] is None and d["row"]["games"] == 10 and d["row"]["trend"] == 0.7
