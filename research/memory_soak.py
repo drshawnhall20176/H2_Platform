@@ -29,8 +29,9 @@ PAGES = ["", "best_bets", "pickem_board", "live_games", "long_shots", "price_edg
 RELOAD_PAGES = ["", "pickem_board", "live_games", "long_shots"]
 SOAK_PAGES = ["", "price_edge", "live_games"]
 SETTLE = int(os.environ.get("SOAK_SETTLE", "30"))
-SOAK_MIN = int(os.environ.get("SOAK_MINUTES", "15"))
-RELOADS = int(os.environ.get("SOAK_RELOADS", "4"))
+SOAK_MIN = int(os.environ.get("SOAK_MINUTES", "0"))
+RELOADS = int(os.environ.get("SOAK_RELOADS", "0"))
+TOURS = int(os.environ.get("SOAK_TOURS", "3"))
 TRACE_OUT = "/tmp/h2_trace.txt"
 
 SITECUSTOMIZE = textwrap.dedent(f'''
@@ -85,6 +86,17 @@ def mark(server, label):
 
 
 def main() -> int:
+    try:
+        return _main()
+    finally:
+        print("\n=== tracemalloc")
+        try:
+            print(open(TRACE_OUT).read()[:30000])
+        except OSError:
+            print("(no trace)")
+
+
+def _main() -> int:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright==1.48.0"], check=True)
     subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True,
                    stdout=subprocess.DEVNULL)
@@ -136,32 +148,33 @@ def main() -> int:
                 print(f"  ({path or 'today'}: {type(e).__name__})")
             ctx.close()
 
-        for rnd in (1, 2):
+        for rnd in range(1, TOURS + 1):
             for path in PAGES:
                 visit(path)
                 note(f"tour {rnd}", path or "today")
             time.sleep(10)
             note(f"tour {rnd}", "idle 10s")
-            if rnd == 1:
-                mark(server, "end of tour 1 (baseline)")
-        mark(server, "end of tour 2")
+            mark(server, f"end of tour {rnd}" + (" (baseline)" if rnd == 1 else ""))
+            note(f"tour {rnd}", "after snapshot")
         for i in range(1, RELOADS + 1):
             os.utime(os.path.join(HERE, "views", "57_Today.py"))  # what a merge looks like to deploy_reload
             time.sleep(25)
             for path in RELOAD_PAGES:
                 visit(path)
             note("reloads", f"after reload {i}")
-        mark(server, f"after {RELOADS} reloads")
+        if RELOADS:
+            mark(server, f"after {RELOADS} reloads")
         ctx = b.new_context(viewport={"width": 1280, "height": 900})
         tabs = []
-        for path in SOAK_PAGES:
+        for path in (SOAK_PAGES if SOAK_MIN else []):
             pg = ctx.new_page()
             pg.goto(f"{BASE}/{path}", wait_until="domcontentloaded", timeout=120000)
             tabs.append(pg)
         for m in range(1, SOAK_MIN + 1):
             time.sleep(60)
             note("soak", f"minute {m} (3 tabs open)")
-        mark(server, f"after {SOAK_MIN}-minute soak")
+        if SOAK_MIN:
+            mark(server, f"after {SOAK_MIN}-minute soak")
         ctx.close()
         b.close()
     time.sleep(15)
@@ -171,11 +184,6 @@ def main() -> int:
     first = rows[0][2] or 0
     for phase, what, r in rows:
         print(f"  {phase:10s} {what:28s} {r:7.0f} MB  ({r - first:+.0f})")
-    print("\n=== tracemalloc")
-    try:
-        print(open(TRACE_OUT).read()[:20000])
-    except OSError:
-        print("(no trace)")
     print("\n=== server log (errors only)")
     for line in open("/tmp/h2_server.log"):
         if any(w in line for w in ("Error", "Traceback", "MemoryError", "Killed")):
