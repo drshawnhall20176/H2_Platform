@@ -84,11 +84,15 @@ c3.metric("Open", s["open"])
 c4.metric("Kept / flipped / swapped", " / ".join(str(s["by"][a]["n"]) for a in ("keep", "flip", "swap")))
 by = [{"How it was chosen": ACT[a], "Picks": s["by"][a]["n"], "Record": f"{s['by'][a]['w']}–{s['by'][a]['l']}",
        "Hit rate": s["by"][a]["hit"]} for a in ("keep", "flip", "swap") if s["by"][a]["n"]]
+by += [{"How it was chosen": DP.LABELS[c], "Picks": s["label"][c]["n"],               # Dec 3: how each label does
+        "Record": f"{s['label'][c]['w']}–{s['label'][c]['l']}", "Hit rate": s["label"][c]["hit"]}
+       for c in DP.LABELS if s["label"][c]["n"]]
 if by:
     _cl.auto_table(pd.DataFrame(by), hide_index=True, width="stretch",
                  column_config={"Hit rate": st.column_config.NumberColumn(format="percent")})
-    st.caption("Kept picks are the official record's own; flips and swaps are the trend check's calls. This table is "
-               "how we learn whether those calls beat the record.")
+    st.caption("Kept picks are the official record's own; flips and swaps are the trend check's calls. The last rows "
+               "split the same picks by their trend note -- whether passing on 🪙 coin flips, or trusting the model "
+               "alone on 🩹 few-games picks, was the right call. This table is how we learn.")
 
 st.markdown(f"#### 📣 Today's Discord picks ({len(open_)})")
 if open_:

@@ -115,3 +115,12 @@ def test_coin_flips_and_few_games_are_labelled():
     assert d["action"] == "keep" and d["row"]["flag"].startswith("🩹 Only 2 recent games")
     d = DP.decide(PICK, [_read("Pts+Ast", [12, 14, 9, 11, 13, 8, 15, 12, 7, 11])])
     assert d["row"]["flag"] is None and d["row"]["games"] == 10 and d["row"]["trend"] == 0.7
+
+
+def test_record_by_trend_label():
+    s = DP.summarize([{"result": "win", "action": "keep", "flag": None},
+                      {"result": "loss", "action": "keep", "flag": "🪙 Coin flip on his recent games (3 of 6)"},
+                      {"result": "win", "action": "keep", "flag": "🩹 Only 2 recent games"},
+                      {"result": "loss", "action": "keep", "flag": "🪙 Coin flip"}])
+    assert s["label"]["coin"]["l"] == 2 and s["label"]["coin"]["hit"] == 0.0
+    assert s["label"]["few"]["w"] == 1 and s["label"]["backed"]["n"] == 1
