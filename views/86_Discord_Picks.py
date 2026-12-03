@@ -1,0 +1,109 @@
+"""
+📣 Discord picks (beta) -- the official record's picks, checked against each player's recent games the way the owner and
+Deezy did it by hand (discord_picks.py): kept, flipped or swapped, one per player, with their own graded record --
+winners and losers, the same as the official record.
+"""
+from datetime import datetime, timedelta
+
+import pandas as pd
+import pytz
+import streamlit as st
+
+import card_links as _cl
+import components as C
+import discord_picks as DP
+import official as OF
+
+C.base_css()
+C.page_header("📣", "Discord picks (beta)",
+              "Every pick starts on the official record. Each player's pick is checked against his recent games: kept "
+              "when they back it, flipped to the other side when they clearly back that, or swapped to another prop "
+              "the model likes that his games also back. One pick per player, graded like everything else.")
+ET = pytz.timezone("US/Eastern")
+_today = datetime.now(ET).strftime("%Y-%m-%d")
+ACT = {"keep": "✅ Kept", "flip": "🔁 Flipped", "swap": "🔀 Swapped"}
+_RES = {"win": "✅ Win", "loss": "❌ Loss", "void": "⚪ Void", "push": "⚪ Push"}
+_TINT = {"✅ Win": "34, 160, 80", "❌ Loss": "220, 50, 50", "⚪ Void": "140, 140, 140", "⚪ Push": "140, 140, 140"}
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _rows(start, end):
+    return DP.rows_between(start, end)
+
+
+def _tint(row):
+    rgb = _TINT.get(row.get("Result"))
+    return [f"background-color: rgba({rgb}, 0.45); font-weight: 700" if rgb and c == "Result" else ""
+            for c in row.index]
+
+
+def _when(r):
+    k = OF.kickoff(r.get("_day") or _today, r)
+    if k is None:
+        return r.get("_day") or ""
+    try:
+        import todays_best as TB
+        k = TB.listed(k.astimezone(ET))
+    except Exception:                                           # noqa: BLE001
+        k = k.astimezone(ET)
+    return k.strftime("%a %b %-d, %-I:%M %p")
+
+
+def _kick(r):
+    k = OF.kickoff(r.get("_day") or _today, r)
+    return k.isoformat() if k else f"{r.get('_day')}T99"
+
+
+def _table(rs):
+    return pd.DataFrame([{
+        "Result": _RES.get(r.get("result"), "Open"), "Game time (ET)": _when(r), "Sport": r.get("sport"),
+        "📣": ACT.get(r.get("action"), r.get("action")), "Player": r.get("player"), "Pick": r.get("pick"),
+        "Game": r.get("game"), "Market": r.get("market"), "Why": r.get("why"),
+        "From the official pick": r.get("from_pick")} for r in rs])
+
+
+def _show(rs, key):
+    df = _table(rs)
+    _cl.auto_table(df.style.apply(_tint, axis=1), key=key, hide_index=True, width="stretch",
+                   column_order=[c for c in df.columns if c != "Market"],   # the card opens on this prop
+                   caption="Tick the box at the left of a row to open the player's card.")
+
+
+start = OF.BASELINE_DAY
+everything = _rows(start, _today)
+open_ = sorted([r for r in everything if not r.get("result")], key=_kick)
+done = sorted([r for r in everything if r.get("result")], key=_kick, reverse=True)
+
+s = DP.summarize(everything)
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Record", f"{s['w']}–{s['l']}")
+c2.metric("Hit rate", "—" if s["hit"] is None else f"{s['hit']:.0%}")
+c3.metric("Open", s["open"])
+c4.metric("Kept / flipped / swapped", " / ".join(str(s["by"][a]["n"]) for a in ("keep", "flip", "swap")))
+by = [{"How it was chosen": ACT[a], "Picks": s["by"][a]["n"], "Record": f"{s['by'][a]['w']}–{s['by'][a]['l']}",
+       "Hit rate": s["by"][a]["hit"]} for a in ("keep", "flip", "swap") if s["by"][a]["n"]]
+if by:
+    _cl.auto_table(pd.DataFrame(by), hide_index=True, width="stretch",
+                 column_config={"Hit rate": st.column_config.NumberColumn(format="percent")})
+    st.caption("Kept picks are the official record's own; flips and swaps are the trend check's calls. This table is "
+               "how we learn whether those calls beat the record.")
+
+st.markdown(f"#### 📣 Today's Discord picks ({len(open_)})")
+if open_:
+    _show(open_, "discord_open")
+else:
+    st.info("No 📣 picks yet today. They're chosen as the day's official picks are set, before each game starts.")
+
+st.markdown(f"#### 🏆 Winning plays — every graded pick ({len(done)})")
+st.caption("Winners and losers, newest first. Nothing is removed: the full record is what makes a green slip worth "
+           "trusting.")
+if done:
+    _show(done, "discord_past")
+else:
+    st.caption("Nothing graded yet.")
+
+st.caption(f"Rules: a pick is kept when the player cleared its line in at least {DP.KEEP_RATE:.0%} of his last "
+           f"{DP.TREND_N} games; flipped when he cleared the other side in {DP.FLIP_RATE:.0%}+ of his last "
+           f"{DP.TREND_N} and {DP.FLIP_ALL_RATE:.0%}+ of all his games; swapped to his best other prop the model has "
+           f"at {DP.SWAP_CHANCE:.0%}+ that he's cleared in {DP.SWAP_RATE:.0%}+ of his last {DP.TREND_N}. Otherwise "
+           "he's skipped. Beta: tracking only, not proven. 21+, bet with your head.")

@@ -129,7 +129,13 @@ def capture_today(day: str, rows: Sequence[Dict], today_ev: Sequence[Dict], core
             latest = (PKS.board(app, day) or {}).get("latest") or []
             pk[app] = CT.pickem_edges(latest, PK.breakeven(mult, ENTRY_N), now=now, parse_time=parse_time, n=500,
                                       one_per_game=False)
-        return capture(day, core, value, pk, now)
+        n = capture(day, core, value, pk, now)
+        try:                                                    # Dec 3: the 📣 Discord picks grow from the record
+            import discord_picks as DP
+            DP.capture_today(day, now)
+        except Exception:                                       # noqa: BLE001
+            pass
+        return n
     except Exception:                                           # noqa: BLE001 -- the record never costs a page
         return 0
 
