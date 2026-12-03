@@ -93,7 +93,7 @@ if rows:
             "Result": _RES.get(r.get("result") or "open", r.get("result")),
             "Game time (ET)": _game_time(r), "Captured (ET)": _when(r.get("first_seen")), "Sport": r.get("sport"),
             "Lane": names.get(f"lane:{r.get('lane')}", r.get("lane")), "Player": r.get("player"),
-            "Pick": r.get("pick"), "Game": r.get("game"),
+            "Pick": r.get("pick"), "Game": r.get("game"), "Market": r.get("market"),
             "Price": None if r.get("price") is None else f"{float(r['price']):+.0f}",
             "Book / app": r.get("app") or r.get("book"), "Stake (u)": r.get("stake"),
             "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)} for r in rs])
@@ -102,6 +102,8 @@ if rows:
         _cl.auto_table(_table(rs).style.apply(_tint, axis=1).format({"P/L (u)": "{:+.2f}", "Stake (u)": "{:g}"},
                                                                      na_rep=""),
                        key=key, hide_index=True, width="stretch",   # Dec 2: a tap opens the card
+                       column_order=[c for c in _table(rs[:1]).columns if c != "Market"],   # Dec 3: the card opens on
+                       # this prop (card_links reads the hidden Market), not on his first prop of the night
                        caption="Tick the box at the left of a row to open the player's card.")
 
     # Dec 3 (owner: "show just the current items and those that have already completed in a separate table"):
