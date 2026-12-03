@@ -71,6 +71,8 @@ def test_official_record_page_renders(monkeypatch):
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert any(m.label == "Record" and m.value == "1–0" for m in at.metric)
+    assert any("Past official picks (1)" in m.value for m in at.markdown)
+    assert any("Open picks (0)" in m.value for m in at.markdown)
     picks = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
     assert list(picks["Result"]) == ["✅ Win"] and list(picks.columns)[0] == "Result"   # Dec 3: first, colored
     assert list(picks["Player"]) == ["C Player"] and list(picks["Game"]) == ["X @ Y"]   # a tap opens his card
