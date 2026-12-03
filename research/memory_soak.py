@@ -37,7 +37,7 @@ TRACE_OUT = "/tmp/h2_trace.txt"
 SITECUSTOMIZE = textwrap.dedent(f'''
     import os, signal, tracemalloc, gc
     if os.environ.get("H2_TRACE") == "1":
-        tracemalloc.start(1)
+        tracemalloc.start(int(os.environ.get("H2_TRACE_FRAMES", "1")))
         _base = {{}}
         def _dump(signum, frame):
             gc.collect()
@@ -79,6 +79,8 @@ def threads(pid):
 
 
 def mark(server, label):
+    if os.environ.get("H2_TRACE", "1") != "1":
+        return
     with open("/tmp/h2_trace_label", "w") as f:
         f.write(label)
     server.send_signal(signal.SIGUSR1)
@@ -112,7 +114,8 @@ def _main() -> int:
     os.makedirs(sc, exist_ok=True)
     with open(os.path.join(sc, "sitecustomize.py"), "w") as f:
         f.write(SITECUSTOMIZE)
-    env = dict(os.environ, PYTHONPATH=sc, H2_TRACE="1")
+    env = dict(os.environ, PYTHONPATH=sc, H2_TRACE=os.environ.get("H2_TRACE", "1"),
+               H2_TRACE_FRAMES=os.environ.get("H2_TRACE_FRAMES", "12"))
     for k in ("DATABASE_URL", "ODDS_API_KEY", "CFBD_API_KEY"):
         env.pop(k, None)                                        # the app reads them from secrets, like the cloud
     log = open("/tmp/h2_server.log", "w")
