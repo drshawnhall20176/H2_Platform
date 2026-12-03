@@ -96,6 +96,8 @@ def test_today_page_renders_with_no_data_and_with_picks(monkeypatch):
     st.cache_data.clear()
     monkeypatch.setattr(TB, "collect", lambda day, keys, past=False: {"rows": [], "props": {}})
     monkeypatch.setattr(TB, "winner_rows", lambda day, leagues=None, past=False: [])
+    import promos as PROMO
+    monkeypatch.setattr(PROMO, "on_today", lambda *a, **k: [])   # Dec 1: the promo banner shows on its own days
     at = AppTest.from_file("views/57_Today.py", default_timeout=60).run()
     assert not at.exception and len(at.info) == 3 and not at.dataframe
     assert any("No pick clears the bar" in i.value for i in at.info)       # Nov 26: an empty day says why
@@ -273,3 +275,18 @@ def test_today_date_selector_and_sports_with_games_only(monkeypatch):
     at.button(key="today_back").click().run()                                  # back to today (cached: no reload)
     import datetime as _d
     assert not at.exception and at.session_state["today_day"] > _d.date.today() - _d.timedelta(days=1)
+
+
+def test_today_shows_the_promo_banner(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    import promos as PROMO
+    import todays_best as TB
+    import streamlit as st
+    st.cache_data.clear()
+    monkeypatch.setattr(TB, "collect", lambda day, keys, past=False: {"rows": [], "props": {}})
+    monkeypatch.setattr(TB, "winner_rows", lambda day, leagues=None, past=False: [])
+    monkeypatch.setattr(PROMO, "on_today", lambda *a, **k: [{"name": "👑 King of the Court", "book": "DraftKings",
+                                                             "sports": ["NBA"]}])
+    at = AppTest.from_file("views/57_Today.py", default_timeout=60).run()
+    assert not at.exception
+    assert any("King of the Court" in i.value for i in at.info)

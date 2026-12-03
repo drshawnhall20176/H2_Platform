@@ -9,6 +9,7 @@ up" notice (the labs). Each of these sports already has its day's slate: the lab
 (ufc_engine.get_card). This desk shows that slate, the sport's Bet Log record, and the way to the full page.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 import os
 from datetime import datetime
@@ -102,7 +103,7 @@ def render(sport, day: str) -> None:
                          "Best price, 1st named": "—" if b["best_a"] is None else f"{float(b['best_a']):+.0f}",
                          "Best price, 2nd named": "—" if b["best_b"] is None else f"{float(b['best_b']):+.0f}",
                          "Books": b.get("books")})
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+        _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch",
                      column_config={"Market chance": st.column_config.NumberColumn(format="percent")})
         st.caption("No UFC model: the chances are the books' own, with the margin removed (the median across books). "
                    "Methods, rounds and logging are on the Fight Card page.")

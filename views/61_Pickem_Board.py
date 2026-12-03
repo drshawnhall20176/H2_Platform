@@ -48,10 +48,12 @@ c1, c2, c3 = _opts.columns([1.2, 1, 1])
 # Nov 25 (owner): site-wide "My pick'em app" (my_books.py) -- this board opens on it, and a change here changes it
 try:
     import my_books as _MB
-    _last = st.session_state.get("_pk_app_synced")
-    if _last is None and st.session_state.get("pk_app") in PK.APPS:
+    # Nov 30 (pro-desk test: the board opened on PrizePicks with DK Pick6 saved): Streamlit drops this page's
+    # selector when you leave the page, so on every return visit the saved app is put back
+    _cur, _last = st.session_state.get("pk_app"), st.session_state.get("_pk_app_synced")
+    if _last is None and _cur in PK.APPS:
         st.session_state["_pk_app_synced"] = _MB.app()           # a choice already made on this page stands
-    elif _last != _MB.app():                                    # first visit, or changed in the sidebar
+    elif _cur not in PK.APPS or _last != _MB.app():             # a return visit, or changed in the sidebar
         st.session_state["pk_app"] = _MB.app()
         st.session_state["_pk_app_synced"] = _MB.app()
 except Exception:                                               # noqa: BLE001
@@ -168,7 +170,6 @@ for _sk in {x["sport"] for x in legs}:
         _inj[_sk] = {}
 
 
-@st.cache_data(ttl=600, show_spinner=False, max_entries=8)
 def _snapshots(sk, d):
     """Today's hourly line snapshots for the sport (line_history): a book that posted a prop earlier and not in the
     latest capture has pulled it (Nov 27)."""
@@ -196,6 +197,17 @@ _prev.update({PS.leg_key(x): PS.slim(x) for x in legs})
 st.session_state["pk_board_legs"][app] = list(_prev.values())
 if _pick_sport in (None, SC.ALL):
     PS.save_board(app, date_str, legs)
+try:                                                            # Dec 2 (owner): the official baseline record takes
+    import customer_today as _CTo                               # every line over the one bar the moment a board shows it
+    import official as _OFo
+    _m3 = (cfg.get("power") or {}).get(_OFo.ENTRY_N)
+    if _m3:
+        _now_o = datetime.now(pytz.utc)
+        _OFo.capture(date_str, pickem={app: _CTo.pickem_edges(legs, PK.breakeven(_m3, _OFo.ENTRY_N), now=_now_o,
+                                                               parse_time=C._kick_dt, n=500, one_per_game=False)},
+                     now=_now_o)
+except Exception:                                               # noqa: BLE001 -- the record never costs the page
+    pass
 
 f1, f2 = _opts.columns([1, 1])
 hide_started = f2.toggle("Hide games that have started", value=True, key="pk_hide_started",
@@ -222,7 +234,8 @@ if _slate != "All upcoming":
 
 checked = [x for x in legs if x["basis"] == "books"]
 def _bar(x):
-    return max(floor, x["needed"]) if x.get("needed") is not None else floor
+    import pick_gate as _PG                                     # Dec 2: one pick'em bar on every page
+    return _PG.pickem_bar(floor, x.get("needed"))
 
 
 _clear = sum(1 for x in checked if x["chance"] >= _bar(x) and not x.get("far") and not x.get("blocked"))
@@ -356,7 +369,7 @@ if rows:
         return _CL.open_player_named(row.get("sport") or SPORT_KEY)(row)
     _CL.table(df, key="pk_table", items=_shown, open_fn=_open,
               hide_index=True, width="stretch",
-              caption="Tap a row to open the player's card — the sportsbooks' line and the model's read are on it.",
+              caption="Tick the box at the left of a row to open the player's card — the sportsbooks' line and the model's read are on it.",
               column_config={
         # Nov 27 (owner: 59.35% here, 61% in the entry box): whole percents for chances, points for the edge
         "Chance": st.column_config.NumberColumn(format="%d%%"),

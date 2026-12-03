@@ -392,8 +392,32 @@ def load_odds(sport: str, slate_date: str, home: str, away: str, markets,
 
 
 # --------------------------------------------------------------------------- morning reports (daily_review.py)
+# --------------------------------------------------------------------------- Nov 30: short-lived kept reads
+_READ_MEMO: Dict[tuple, tuple] = {}
+
+
+def _kept(key: tuple, ttl: float, read):
+    """A read kept `ttl` seconds per process (callers get their own copy); an empty answer isn't kept."""
+    import copy as _copy
+    import time as _t
+    hit = _READ_MEMO.get(key)
+    if hit and _t.time() - hit[0] < ttl:
+        return _copy.deepcopy(hit[1])
+    v = read()
+    if v:
+        if len(_READ_MEMO) > 256:
+            _READ_MEMO.clear()
+        _READ_MEMO[key] = (_t.time(), v)
+    return _copy.deepcopy(v)
+
+
+def _read_changed() -> None:
+    _READ_MEMO.clear()
+
+
 def save_daily_review(sport: str, morning: str, report: Dict, db_path: Optional[str] = None) -> bool:
     """Keep one sport's 3:30 AM report (re-running a morning replaces it)."""
+    _read_changed()
     if _test_run(db_path):
         return False
     try:
@@ -408,10 +432,17 @@ def save_daily_review(sport: str, morning: str, report: Dict, db_path: Optional[
 
 
 def load_daily_review(sport: str, morning: str, db_path: Optional[str] = None) -> Optional[Dict]:
+    """Nov 30 (owner's Office pages): kept 600 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _load_daily_review_read(sport=sport, morning=morning, db_path=db_path)
+    return _kept(("load_daily_review", sport, morning), 600.0, lambda: _load_daily_review_read(sport=sport, morning=morning, db_path=db_path))
+
+
+def _load_daily_review_read(sport: str, morning: str, db_path: Optional[str] = None) -> Optional[Dict]:
     if db_path is None and not available():
         return None
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             cur.execute(f"SELECT report FROM daily_reviews WHERE sport={ph} AND morning={ph}", [sport, morning])
             row = cur.fetchone()
@@ -426,10 +457,17 @@ def load_daily_review(sport: str, morning: str, db_path: Optional[str] = None) -
 
 
 def daily_review_mornings(sport: str, db_path: Optional[str] = None) -> List[str]:
+    """Nov 30 (owner's Office pages): kept 600 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _daily_review_mornings_read(sport=sport, db_path=db_path)
+    return _kept(("daily_review_mornings", sport,), 600.0, lambda: _daily_review_mornings_read(sport=sport, db_path=db_path))
+
+
+def _daily_review_mornings_read(sport: str, db_path: Optional[str] = None) -> List[str]:
     if db_path is None and not available():
         return []
     try:
-        with _conn(db_path) as (con, ph):
+        with _conn(db_path, read=True) as (con, ph):
             cur = con.cursor()
             cur.execute(f"SELECT morning FROM daily_reviews WHERE sport={ph} ORDER BY morning DESC", [sport])
             return [r["morning"] if isinstance(r, (dict, sqlite3.Row)) else r[0] for r in cur.fetchall()]
@@ -542,15 +580,21 @@ def rewrite_game_pick_payload(sport: str, game_id: str, payload: Dict, db_path: 
         return False
 
 
-def _load_many(sports, ungraded: bool) -> Optional[Dict[str, List[Dict]]]:
+def _load_many(sports, ungraded: bool, since: Optional[str] = None,
+               until: Optional[str] = None) -> Optional[Dict[str, List[Dict]]]:
     if not available() or not sports:
         return None
     try:
-        with _conn(None) as (con, ph):
+        with _conn(None, read=True) as (con, ph):
             cur = con.cursor()
-            cur.execute(f"SELECT * FROM game_picks WHERE sport IN ({', '.join([ph] * len(sports))})"
-                        + (" AND result IS NULL AND final_home IS NULL" if ungraded else "") + " ORDER BY kickoff",
-                        list(sports))
+            q, args = f"SELECT * FROM game_picks WHERE sport IN ({', '.join([ph] * len(sports))})", list(sports)
+            if ungraded:
+                q += " AND result IS NULL AND final_home IS NULL"
+            if since:
+                q, args = q + f" AND kickoff >= {ph}", args + [since]
+            if until:
+                q, args = q + f" AND kickoff < {ph}", args + [until]
+            cur.execute(q + " ORDER BY kickoff", args)
             out: Dict[str, List[Dict]] = {}
             for r in _rows(cur):
                 p = json.loads(r.get("payload") or "{}")
@@ -561,17 +605,31 @@ def _load_many(sports, ungraded: bool) -> Optional[Dict[str, List[Dict]]]:
         return None
 
 
-def game_picks_by_sport(sports, ungraded: bool = False) -> Dict[str, List[Dict]]:
+def day_window(date_str: str) -> tuple:
+    """(since, until) of UTC kickoffs that can fall on the US/Eastern day `date_str` -- a day either side."""
+    from datetime import date as _d, timedelta as _td
+    d = _d.fromisoformat(str(date_str)[:10])
+    return (d - _td(days=1)).isoformat(), (d + _td(days=2)).isoformat()
+
+
+def game_picks_by_sport(sports, ungraded: bool = False, day: Optional[str] = None) -> Dict[str, List[Dict]]:
+    """`day` (Nov 30, live profile: Today spent ~2 s decoding every game pick ever saved to show one day's games):
+    only games that can kick off on that US/Eastern day."""
+    since, until = day_window(day) if day else (None, None)
     """Nov 26 (owner: speed): every league's game picks in ONE query -- Today's soccer section asked once per league,
     up to 57 connections and ~12 of the page's 15 seconds. Falls back to one league at a time (load_game_picks) when
     the single query can't run."""
     sports = [str(x) for x in sports or []]
-    got = _load_many(sports, ungraded)
+    got = _load_many(sports, ungraded, since, until)
     if got is None:
         out = {}
         for sp in sports:
             try:
-                out[sp] = load_game_picks(sp, ungraded=ungraded)
+                try:
+                    out[sp] = load_game_picks(sp, ungraded=ungraded, since=since, until=until) if since else \
+                        load_game_picks(sp, ungraded=ungraded)
+                except TypeError:                               # a stand-in without the window: read all of it
+                    out[sp] = load_game_picks(sp, ungraded=ungraded)
             except Exception as exc:                            # noqa: BLE001 -- kept, raised by picks_of
                 out[sp] = exc
         return out
@@ -673,6 +731,13 @@ def retire_calibration(cal_id: int, db_path: Optional[str] = None) -> bool:
 
 # --------------------------------------------------------------------------- tuning (approved adjustments)
 def list_tuning(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
+    """Nov 30 (owner's Office pages): kept 120 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _list_tuning_read(active_only=active_only, db_path=db_path)
+    return _kept(("list_tuning", active_only,), 120.0, lambda: _list_tuning_read(active_only=active_only, db_path=db_path))
+
+
+def _list_tuning_read(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
     if db_path is None and not available():
         return []
     try:
@@ -686,6 +751,7 @@ def list_tuning(active_only: bool = True, db_path: Optional[str] = None) -> List
 
 def approve_tuning(sport: str, market: str, factor: float, reason: str, slot: str = "", db_path: Optional[str] = None) -> bool:
     """Turn on a multiplier (replacing any active one for the same sport / market / slot)."""
+    _read_changed()
     if _test_run(db_path):
         return False
     try:
@@ -704,6 +770,7 @@ def approve_tuning(sport: str, market: str, factor: float, reason: str, slot: st
 
 
 def retire_tuning(tuning_id: int, db_path: Optional[str] = None) -> bool:
+    _read_changed()
     try:
         with _conn(db_path) as (con, ph):
             con.cursor().execute(f"UPDATE model_tuning SET active=0 WHERE id={ph}", [tuning_id])
@@ -718,6 +785,7 @@ def retire_tuning(tuning_id: int, db_path: Optional[str] = None) -> bool:
 # How much the model counts against the books' no-vig line, per sport + market, fitted by the weekly tuning report
 # and turned on only by the owner. props_engine.MODEL_WEIGHT is the default where none is approved.
 def approve_blend(sport: str, market: str, w: float, details: Optional[Dict] = None, db_path: Optional[str] = None) -> bool:
+    _read_changed()
     if _test_run(db_path):
         return False
     try:
@@ -734,6 +802,13 @@ def approve_blend(sport: str, market: str, w: float, details: Optional[Dict] = N
 
 
 def list_blend(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
+    """Nov 30 (owner's Office pages): kept 120 s per process; the functions that change it empty the copy."""
+    if db_path is not None:
+        return _list_blend_read(active_only=active_only, db_path=db_path)
+    return _kept(("list_blend", active_only,), 120.0, lambda: _list_blend_read(active_only=active_only, db_path=db_path))
+
+
+def _list_blend_read(active_only: bool = True, db_path: Optional[str] = None) -> List[Dict]:
     if db_path is None and not available():
         return []
     try:
@@ -746,6 +821,7 @@ def list_blend(active_only: bool = True, db_path: Optional[str] = None) -> List[
 
 
 def retire_blend(blend_id: int, db_path: Optional[str] = None) -> bool:
+    _read_changed()
     try:
         with _conn(db_path) as (con, ph):
             con.cursor().execute(f"UPDATE blend_weights SET active=0 WHERE id={ph}", [blend_id])
@@ -812,6 +888,36 @@ def get_settings(keys: List[str], db_path: Optional[str] = None) -> Dict[str, An
         return out
     except Exception:                                           # noqa: BLE001
         return {}
+
+
+def settings_field(keys: List[str], field: str) -> Dict[str, Any]:
+    """Nov 30 (Pick'em's 30-day record downloaded 30 whole saved boards -- megabytes -- to read each day's small
+    "graded" summary): {key: value[field]} for the keys that have it, the field picked out by the database. SQLite
+    and failures fall back to reading each value."""
+    keys = list(dict.fromkeys(k for k in keys or [] if k))
+    if not keys:
+        return {}
+    if _pg():
+        try:
+            out = {}
+            with _conn(None, read=True) as (con, ph):
+                cur = con.cursor()
+                for i in range(0, len(keys), 200):
+                    part = keys[i:i + 200]
+                    cur.execute(f"SELECT key, (value::jsonb) -> {ph} FROM app_settings "
+                                f"WHERE key IN ({','.join([ph] * len(part))})", [field] + part)
+                    for k, v in cur.fetchall():
+                        if v is not None:
+                            out[k] = json.loads(v) if isinstance(v, str) else v
+            return out
+        except Exception:                                       # noqa: BLE001
+            pass
+    out = {}
+    for k in keys:
+        v = get_setting(k)
+        if isinstance(v, dict) and v.get(field) is not None:
+            out[k] = v[field]
+    return out
 
 
 def prefetch_settings(keys: List[str]) -> int:
@@ -897,6 +1003,39 @@ def odds_usage(since_day: str, db_path: Optional[str] = None) -> List[Dict]:
                     for r in cur.fetchall()]
     except Exception:                                           # noqa: BLE001
         return []
+
+
+STAT_TABLES = {"prop_snapshots": ("sport", "slate_date"), "game_picks": ("sport", "kickoff"),
+               "results_archive": ("sport", "date"), "odds_archive": ("sport", "slate_date"),
+               "daily_reviews": ("sport", "morning"), "slate_snapshots": ("sport", "date")}
+
+
+def table_stats(table: str, db_path: Optional[str] = None) -> List[Dict]:
+    """Dec 1 (owner: the data moat): [{"group", "rows", "first", "last"}] per sport for one of STAT_TABLES."""
+    if table not in STAT_TABLES or (db_path is None and not available()):
+        return []
+    grp, day = STAT_TABLES[table]
+    try:
+        with _conn(db_path, read=True) as (con, ph):
+            cur = con.cursor()
+            cur.execute(f"SELECT {grp}, COUNT(*), MIN({day}), MAX({day}) FROM {table} GROUP BY {grp}")
+            return [{"group": r[0], "rows": int(r[1] or 0), "first": str(r[2] or "")[:10], "last": str(r[3] or "")[:10]}
+                    for r in cur.fetchall()]
+    except Exception:                                           # noqa: BLE001
+        return []
+
+
+def settings_count(prefix: str, db_path: Optional[str] = None) -> int:
+    """How many saved settings start with `prefix` (the ledgers: "LEDGER:")."""
+    if db_path is None and not available():
+        return 0
+    try:
+        with _conn(db_path, read=True) as (con, ph):
+            cur = con.cursor()
+            cur.execute(f"SELECT COUNT(*) FROM app_settings WHERE key LIKE {ph}", [prefix + "%"])
+            return int(cur.fetchone()[0] or 0)
+    except Exception:                                           # noqa: BLE001
+        return 0
 
 
 def odds_remaining(db_path: Optional[str] = None) -> Optional[Dict]:

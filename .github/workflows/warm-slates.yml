@@ -46,3 +46,10 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: python long_shots_scan.py
+      # Dec 2 (owner: Weak defenses for hockey): the NHL league table -- every team's last 10 games, what each defense
+      # allows to forwards and defensemen. About 120 ESPN box scores; skips when today's copy is under 6 hours old.
+      - name: Build NHL weak defenses
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python hockey_soft_spots.py

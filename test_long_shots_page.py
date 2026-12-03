@@ -23,6 +23,7 @@ def test_past_date_shows_rungs_and_results(monkeypatch):
     monkeypatch.setattr(BBD, "get_odds_api_key", lambda: None)
     at = AppTest.from_file(str(HERE / "views" / "53_Long_Shots.py"), default_timeout=60)
     at.session_state["sport"] = "NBA"
+    at.session_state["cc_all"] = False
     at.session_state["longshots_date"] = datetime.date(2026, 11, 9)
     at.run()
     assert not at.exception, at.exception
@@ -52,6 +53,7 @@ def test_nfl_past_date_uses_nfl_markets_and_warning(monkeypatch):
     monkeypatch.setattr(BBD, "get_odds_api_key", lambda: None)
     at = AppTest.from_file(str(HERE / "views" / "53_Long_Shots.py"), default_timeout=60)
     at.session_state["sport"] = "NFL"
+    at.session_state["cc_all"] = False
     at.session_state["longshots_date"] = datetime.date(2026, 11, 9)
     at.run()
     assert not at.exception, at.exception
@@ -78,6 +80,7 @@ def test_today_leads_with_the_long_shot_ticket(monkeypatch):
     monkeypatch.setattr(BBD, "get_odds_api_key", lambda: None)
     at = AppTest.from_file(str(HERE / "views" / "53_Long_Shots.py"), default_timeout=60)
     at.session_state["sport"] = "NBA"
+    at.session_state["cc_all"] = False
     at.run()
     assert not at.exception, at.exception
     txt = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
@@ -85,3 +88,23 @@ def test_today_leads_with_the_long_shot_ticket(monkeypatch):
     assert "Anthony Black (ORL)" in txt and "Bigger payout" in txt and "Paper record" in txt
     assert any("Model: about 1 in" in c.value for c in at.code)
     assert any(m.label == "Ticket pays" for m in at.metric)
+
+
+def test_all_sports_lists_every_sports_scan(monkeypatch):
+    """Nov 30 (owner: "how come I cannot choose all sports?")."""
+    import long_shots_scan as LSS
+    scans = {"NBA": {"at": "x", "rows": [{"Player": "A", "Bet": "8+ Assists", "Market": "Assists", "Price": 600,
+                                          "Honest chance": 0.2, "EV per $1": 0.4, "Before record": 0.3, "pick": "A 8+ Assists"}],
+                     "top": [{"Player": "A", "Bet": "8+ Assists", "Market": "Assists", "Price": 600, "Honest chance": 0.2,
+                              "EV per $1": 0.4, "pick": "A 8+ Assists"}]},
+             "NFL": {"at": "x", "rows": [{"Player": "B", "Bet": "120+ Rush Yards", "Market": "Rush Yards", "Price": 900,
+                                          "Honest chance": 0.15, "EV per $1": 0.5, "Before record": 0.2,
+                                          "pick": "B 120+ Rush Yards"}], "top": []}}
+    monkeypatch.setattr(LSS, "load", lambda sp, day, get=None, live=None: scans.get(sp))
+    at = AppTest.from_file(str(HERE / "views" / "53_Long_Shots.py"), default_timeout=60)
+    at.session_state["sport"] = "NCAAMB"                        # not a long-shot sport: All sports still works
+    at.run()
+    assert not at.exception, at.exception
+    txt = " ".join(m.value for m in at.markdown)
+    assert "A 8+ Assists" in txt and "every sport" in txt
+    assert "All 2 value long shots" in " ".join(e.label for e in at.expander)

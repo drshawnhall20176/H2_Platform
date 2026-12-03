@@ -6,6 +6,7 @@ unit size as a share of the bankroll, target ROI and the monthly income goal. Sh
 (Prove -> Scale -> Go), the gates still open, the bankroll path, month-by-month results, discipline checks and the
 math behind the income goal. The Bet Log stays the ledger; nothing is entered twice. Numbers: progression.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import pandas as pd
@@ -115,7 +116,7 @@ with st.expander("⚖️ Balance check — make the plan match your sportsbooks"
                 st.error("Couldn't save it.")
     if _op["rows"]:
         st.caption(f"Open bets ({_op['n']}):")
-        st.dataframe(pd.DataFrame([{"Date": str(b.get("slate_date") or b.get("ts_placed") or "")[:10],
+        _cl.auto_table(pd.DataFrame([{"Date": str(b.get("slate_date") or b.get("ts_placed") or "")[:10],
                                     "Bet": " ".join(str(b.get(k) or "") for k in ("player", "market", "side", "line")).strip(),
                                     "Book": b.get("book") or "", "Stake": float(b.get("stake") or 0)}
                                    for b in _op["rows"]]),
@@ -153,7 +154,7 @@ def _gate_table(gates):
         else:
             show_v, show_n = "—" if v is None else f"{v:,.0f}", f"≥ {need:,}"
         rows.append({"Gate": g["label"], "Now": show_v, "Needed": show_n, "Met": "✅" if g["ok"] else "⬜"})
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
 st.markdown("##### Gates to Stage 2 (Scale)")
@@ -174,7 +175,7 @@ if r["path"]:
 
 st.markdown("##### Month by month")
 if r["months"]:
-    st.dataframe(pd.DataFrame([{"Month": m["month"], "Bets": m["bets"], "Singles": m["singles"],
+    _cl.auto_table(pd.DataFrame([{"Month": m["month"], "Bets": m["bets"], "Singles": m["singles"],
                                 "Staked": f"${m['staked']:,.0f}", "Profit": f"${m['profit']:+,.0f}",
                                 "ROI": _pct(m["roi"], True), "Singles ROI": _pct(m["singles_roi"], True),
                                 "Beat the close": _pct(m["beat_close"]), "Parlay $ share": _pct(m["parlay_money"])}
@@ -198,7 +199,7 @@ st.caption("Each bet's strategy is the tag it was logged under. Legs = the indiv
            "= what those same picks would have made bet one at a time.")
 _strats = P.strategies(bets, str(s["start_date"]))
 if _strats:
-    st.dataframe(pd.DataFrame([{
+    _cl.auto_table(pd.DataFrame([{
         "Strategy": x["strategy"], "Bets": x["bets"], "Parlays": x["parlays"], "Open": x["open"],
         "Staked": f"${x['staked']:,.2f}", "Profit": f"${x['profit']:+,.2f}", "ROI": _pct(x["roi"], True),
         "Legs graded": x["legs"], "Legs won": _pct(x["leg_hit"]), "Implied": _pct(x["leg_implied"]),

@@ -24,6 +24,8 @@ from typing import Callable, Dict, List, Optional
 
 ICON = {"ok": "🟢", "stale": "🟡", "missing": "🔴"}
 LONG_SHOT_SPORTS = ("NBA", "NFL", "NHL", "NCAAF")
+FOOTBALL_DAYS = {"NFL": (0, 3, 6), "NCAAF": (1, 2, 3, 4, 5)}   # weekdays (Mon=0) each plays
+FIRST_SCAN_HOUR = 9                                             # ET: the hourly warm-slates job scans from ~7:41 AM
 REVIEW_SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")
 
 
@@ -53,6 +55,31 @@ def _fresh(name: str, at, now: datetime, within: timedelta, what: str) -> Dict:
     return _row(name, "ok" if age <= within else "stale", _parse(at), f"{what} {when}")
 
 
+_SLATES: Dict[str, tuple] = {}
+
+
+def _played_yesterday(sport: str, today, has_games=None) -> bool:
+    """Had the sport a slate yesterday? The injected has_games when given; else the saved prop snapshots' slate dates
+    (cached 10 minutes); unknown counts as yes, so a real miss is never hidden."""
+    from datetime import timedelta as _td
+    import time as _t
+    y = (today - _td(days=1)).isoformat()
+    if has_games is not None:
+        try:
+            return bool(has_games(sport, y))
+        except Exception:                                       # noqa: BLE001
+            return True
+    hit = _SLATES.get(sport)
+    if not hit or _t.time() - hit[0] > 600:
+        try:
+            import model_store as MS
+            hit = (_t.time(), set(MS.snapshot_dates(sport)))
+        except Exception:                                       # noqa: BLE001
+            return True
+        _SLATES[sport] = hit
+    return (y in hit[1]) if hit[1] else True
+
+
 def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, review: Optional[Callable] = None,
            rss: Optional[Callable] = None, in_season: Optional[Callable] = None, has_games: Optional[Callable] = None,
            fit_dates: Optional[Callable] = None, file_mtime: Optional[Callable] = None,
@@ -66,6 +93,16 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
         if get is None:
             import model_store as MS
             get = MS.get_setting
+            try:                                                # Nov 30 (owner's live profile: ~1 s of Data Health
+                _app = pickem_app                               # was these reads one at a time): one query for all
+                if _app is None:
+                    import my_books as _MB
+                    _app = _MB.app()
+                MS.prefetch_settings([f"longshots:{sp}:{day}" for sp in LONG_SHOT_SPORTS]
+                                     + ["siteaudit:last", "officecheck:last", "rules:scoreboard", "shutoff:status",
+                                        f"pkboard:{_app}:{day}"])
+            except Exception:                                   # noqa: BLE001
+                pass
         if review is None:
             import model_store as MS
             review = lambda sp, d: MS.load_daily_review(sp, d)          # noqa: E731
@@ -94,6 +131,10 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
             if not in_season(sp):
                 continue
             rep = review(sp, day)
+            # Dec 2 (owner's screenshot: "NFL morning review not saved yet today" on a Wednesday): the review grades
+            # yesterday's slate, so a football sport that didn't play yesterday has nothing to review
+            if not rep and sp in FOOTBALL_DAYS and not _played_yesterday(sp, et.date(), has_games):
+                continue
             if rep:
                 out.append(_row(f"{sp} morning review", "ok", None, "saved this morning"))
             else:
@@ -109,6 +150,14 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
                 continue
             rec = get(f"longshots:{sp}:{day}", None) or {}
             if not rec and has_games is not None and not has_games(sp, day):
+                continue
+            # Dec 2 scrub: NFL on a Wednesday has nothing to scan, and before the first scan a normal morning isn't red
+            if not rec and sp in FOOTBALL_DAYS and et.weekday() not in FOOTBALL_DAYS[sp]:
+                continue
+            if not rec and et.hour < FIRST_SCAN_HOUR:
+                out.append(_row(f"{sp} long-shot scan", "ok", None,
+                                f"not scanned yet today (the first scan runs after {FIRST_SCAN_HOUR % 12 or 12} "
+                                f"{'AM' if FIRST_SCAN_HOUR < 12 else 'PM'})"))
                 continue
             r = _fresh(f"{sp} long-shot scan", rec.get("at"), now, timedelta(hours=4), "scanned")
             if rec and not rec.get("games"):
@@ -171,6 +220,11 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
                 import calibration_corrections as CC
                 import sports as S
                 ds = []
+                try:                                            # Nov 30: one query for every pair below
+                    CC.prefetch_latest([(sp, mk) for sp in REVIEW_SPORTS
+                                        for mk in list(getattr(S.get(sp), "market_map", {}) or {})[:6]])
+                except Exception:                               # noqa: BLE001
+                    pass
                 for sp in REVIEW_SPORTS:
                     for mk in list(getattr(S.get(sp), "market_map", {}) or {})[:6]:
                         f = CC.latest_fit(sp, mk)

@@ -56,7 +56,7 @@ def test_the_post_reads_like_a_card_and_carries_the_record_and_disclaimer():
     assert "HOT TICKETS" in t and "TICKET OF THE DAY" in t and "**Alpha Over**" in t and "ALSO HOT" in t
     assert "HOT TICKET PARLAY" in t and "about 38% to hit" in t
     assert "NFL PICK OF THE WEEK:** Kappa Under — on the card above" in t
-    assert "singles 4–2" in t and "1-800-GAMBLER" in t
+    assert "singles 4–2" in t and "1-800-MY-RESET" in t
     assert HT.post_text(DAY, {"singles": [], "parlay": None, "potw": None}) == ""
 
 

@@ -27,6 +27,8 @@ before use.
 import os
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling   # installs theme-proof .theme_gradient
 import pandas as pd
@@ -135,7 +137,7 @@ def _injury_block() -> None:
                 st.caption("No Out/Doubtful/Questionable players on the current injury report.")
                 continue
             inj.sort(key=lambda x: order.get(x.get("status"), 9))
-            st.dataframe(pd.DataFrame([{"Player": x["player"], "Pos": x.get("position", "—"), "Status": x.get("status", "—"),
+            _CL.auto_table(sport=_active.key, data=pd.DataFrame([{"Player": x["player"], "Pos": x.get("position", "—"), "Status": x.get("status", "—"),
                                         "Injury": x.get("comment") or "—"} for x in inj]), hide_index=True, width="stretch")
     st.caption("Out = confirmed out; Doubtful = very likely out; Questionable = uncertain. Injuries are not in the "
                "projection above unless the absence already showed up in recent results.")
@@ -233,7 +235,7 @@ if len(_slate) >= 4 and _tight:                                 # a short slate 
     for r in _tight:
         _who = r["Model's winner"]
         st.markdown(f"- **{r['Game']}** ({r['Kickoff (ET)']}): {_who}, projected {r['Projected score']}.")
-st.dataframe(pd.DataFrame([{k: v for k, v in r.items() if not k.startswith("_")} for r in _slate]),
+_CL.auto_table(sport=_active.key, data=pd.DataFrame([{k: v for k, v in r.items() if not k.startswith("_")} for r in _slate]),
              hide_index=True, width="stretch")
 st.caption("Previews, not picks: nothing in the NFL has tested profitable yet. Projections use last season's scoring "
            "rates (the default below) with a 1.7-point home-field edge (none at international games) and no book lines. Pick a game for the injury report "
@@ -305,7 +307,7 @@ def _render_injuries(team_name: str, injuries: list) -> None:
             return "color: #eab308"
         return ""
 
-    st.dataframe(df.style.applymap(_color_status, subset=["Status"]),
+    _CL.auto_table(sport=_active.key, data=df.style.applymap(_color_status, subset=["Status"]),
                 hide_index=True, width="stretch")
 
 

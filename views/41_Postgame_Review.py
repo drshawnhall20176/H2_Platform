@@ -8,6 +8,7 @@ priced with a line before the game started. This page reads them, pulls ESPN's b
 morning job applies tunings and calibration factors, and the weekly job model weights, when they hold up on days
 they never saw; this page shows what each decided, and anything active can be retired (undone) here.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, timedelta
 
 import pandas as pd
@@ -63,7 +64,7 @@ def _ufc_page():
                  "Rounds line": "—" if b.get("total_point") is None else
                  f"{b['total_point']} · " + {True: "Over", False: "Under"}.get(b.get("over"), "—")}
                 for b in card.get("bouts") or []]
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch")
         if s.get("brier") is not None:
             st.caption(f"Brier score of the favorites' prices: {s['brier']:.3f} (0 = perfect; 0.25 = a coin flip).")
         with st.expander("📣 Discord recap (copy)"):
@@ -73,15 +74,15 @@ def _ufc_page():
     tr = rep.get("trend") or {}
     if tr.get("bands"):
         st.markdown(f"##### Favorites by price, last {tr['days']} days ({tr['bouts']} bouts)")
-        st.dataframe(pd.DataFrame([{"Favorite priced": b["band"], "Bouts": b["bouts"], "Priced at": f"{b['priced_at']:.0%}",
+        _cl.auto_table(pd.DataFrame([{"Favorite priced": b["band"], "Bouts": b["bouts"], "Priced at": f"{b['priced_at']:.0%}",
                                     "Won": f"{b['won']:.0%}"} for b in tr["bands"]]), hide_index=True, width="stretch")
     stl = rep.get("settlement") or {}
     if stl.get("settled"):
         st.markdown("##### Bets settled")
-        st.dataframe(pd.DataFrame(stl["settled"]), hide_index=True, width="stretch")
+        _cl.auto_table(pd.DataFrame(stl["settled"]), hide_index=True, width="stretch")
     if stl.get("unresolved"):
         st.markdown("##### Left for you")
-        st.dataframe(pd.DataFrame(stl["unresolved"]), hide_index=True, width="stretch")
+        _cl.auto_table(pd.DataFrame(stl["unresolved"]), hide_index=True, width="stretch")
 
 
 if SPORT_KEY == "UFC":
@@ -110,16 +111,59 @@ def load_results_many(sport: str, wanted: tuple) -> dict:
 
 
 def graded_for(sport: str, dates: list) -> list:
+    """Nov 30 (owner-page audit: 1.3 s of every repeat visit re-read and re-graded the same saved snapshots): kept
+    10 minutes per sport and set of days."""
+    return [dict(r) for r in _graded_for(sport, tuple(dates or ()))]
+
+
+GRADED_V = 1          # bump when postgame.grade changes, so saved days are graded again
+GRADED_SETTLE_DAYS = 2  # a day's grades are saved only once it is this old and nothing on it is pending
+
+
+def _graded_key(sport: str, d: str) -> str:
+    return f"pg_graded:v{GRADED_V}:{sport}:{d}"
+
+
+@st.cache_data(ttl=600, show_spinner=False, max_entries=16)
+def _graded_for(sport: str, dates: tuple) -> list:
+    """Nov 30 (first visit after a restart: ~22 s live, 8 s on the runner, nearly all ESPN box scores for up to 30
+    past days): a settled day's grades never change, so each is saved once and read back in one query after that.
+    Only the days not saved yet are graded from the box scores."""
+    from datetime import date as _d, timedelta as _td
+    dates = list(dates)
+    if not dates:                                               # as before: no days named reads every saved snapshot
+        return [r for _, rows in sorted(_grade_days(sport, None).items()) for r in rows]
+    settle = (_d.today() - _td(days=GRADED_SETTLE_DAYS)).isoformat()
+    try:
+        saved = MS.get_settings([_graded_key(sport, d) for d in dates if d <= settle]) or {}
+    except Exception:                                           # noqa: BLE001
+        saved = {}
+    out_by = {d: saved[_graded_key(sport, d)] for d in dates if isinstance(saved.get(_graded_key(sport, d)), list)}
+    todo = [d for d in dates if d not in out_by]
+    for d, rows in _grade_days(sport, todo).items():
+        out_by[d] = rows
+        if d <= settle and rows and not any(r.get("result") == "pending" for r in rows):
+            try:
+                MS.save_setting(_graded_key(sport, d), rows)
+            except Exception:                                   # noqa: BLE001
+                pass
+    out = []
+    for d in sorted(out_by):
+        out += out_by[d]
+    return out
+
+
+def _grade_days(sport: str, dates: list) -> dict:
+    """{day: graded rows} straight from the snapshots and the box scores (dates=None: every saved snapshot)."""
+    if dates is not None and not dates:
+        return {}
     snaps = MS.load_snapshots(sport, dates)
     by_day = {}
     for s in snaps:
         by_day.setdefault(s["slate_date"], []).append(s)
     wanted = tuple((d, tuple(sorted({(s["team"], s["opp"]) for s in by_day[d]}))) for d in sorted(by_day))
     res = load_results_many(sport, wanted)
-    out = []
-    for d in sorted(by_day):
-        out += PG.grade(by_day[d], res.get(d) or {})
-    return out
+    return {d: PG.grade(by_day[d], res.get(d) or {}) for d in sorted(by_day)}
 
 
 dates = MS.snapshot_dates(SPORT_KEY)
@@ -193,7 +237,7 @@ with tab_morning:
         cal = rep.get("calibration") or {}
         if cal.get("buckets"):
             with st.expander(f"🎯 How honest the chances have been ({cal.get('n', 0)} graded reads)"):
-                st.dataframe(pd.DataFrame([{"Chance shown": b["range"], "Reads": b["n"], "Avg shown": _pct(b["shown"]),
+                _cl.auto_table(pd.DataFrame([{"Chance shown": b["range"], "Reads": b["n"], "Avg shown": _pct(b["shown"]),
                                             "Hit": _pct(b["hit"]), f"Honest at {cal['s']:.2f}": _pct(b["honest"])}
                                            for b in cal["buckets"]]), hide_index=True, width="stretch")
                 ll = cal.get("log_loss") or (None, None)
@@ -205,7 +249,7 @@ with tab_morning:
         if bs.get("Over") or bs.get("Under"):
             act = (cal or {}).get("side_active") or [1.0, 1.0]
             with st.expander("⚖️ Overs vs Unders — is each side's chance honest?"):
-                st.dataframe(pd.DataFrame([{
+                _cl.auto_table(pd.DataFrame([{
                     "Side": sd, "Reads": v.get("n", 0), "Chance shown": _pct(v.get("said")), "Hit": _pct(v.get("hit")),
                     "Best factor": f"{v['s']:.2f}" if v.get("enough") else "— (needs more reads)",
                     "Active now": f"{act[0 if sd == 'Over' else 1]:.2f}"} for sd, v in bs.items()]),
@@ -261,9 +305,9 @@ with tab_morning:
                                     "Hit rate": _pct(mp.get("hit_rate")), "Model said": _pct(mp.get("chance")),
                                     "Profit per $1": _money(mp.get("profit"))})
             if use_rows:
-                st.dataframe(pd.DataFrame(use_rows), hide_index=True, width="stretch")
+                _cl.auto_table(pd.DataFrame(use_rows), hide_index=True, width="stretch")
             if s.get("markets"):
-                st.dataframe(pd.DataFrame([{"Market": mk["market"], "Graded": mk["graded"], "Hit rate": _pct(mk["hit_rate"]),
+                _cl.auto_table(pd.DataFrame([{"Market": mk["market"], "Graded": mk["graded"], "Hit rate": _pct(mk["hit_rate"]),
                                             "Model side": _pct(mk["model_side"]),
                                             "Results vs projection": "—" if mk["vs_projection"] is None
                                             else f"{mk['vs_projection']:+.0%}"} for mk in s["markets"]]),
@@ -275,14 +319,14 @@ with tab_morning:
                        + (", ".join(f"{k} {v}" for k, v in s["causes"].items()) or "none") + ".")
             if s.get("top_misses"):
                 with st.expander(f"Biggest misses among Use-tagged picks ({len(s['top_misses'])})"):
-                    st.dataframe(pd.DataFrame([{"Player": r["player"], "Game": r["game"], "Market": r["market"],
+                    _cl.auto_table(pd.DataFrame([{"Player": r["player"], "Game": r["game"], "Market": r["market"],
                                                 "Pick": f"{r['side']} {r['line']}", "Proj": r["projection"],
                                                 "Actual": r["actual"], "Use": r["use"], "Cause": r["cause"] or ""}
                                                for r in s["top_misses"]]), hide_index=True, width="stretch")
         tr = rep.get("trend") or {}
         if tr.get("beat"):
             st.markdown(f"##### 📈 Did players beat the model? (last {tr.get('days', 30)} days)")
-            st.dataframe(pd.DataFrame([{
+            _cl.auto_table(pd.DataFrame([{
                 "Market": b["market"], "Graded": b["n"], "Finished above projection": _pct(b["beat_proj"]),
                 "Actual ÷ projection": "—" if b["median_ratio"] is None else f"{b['median_ratio']:.2f}",
                 "Model took Under": _pct(b["under_share"]),
@@ -317,13 +361,13 @@ with tab_morning:
         done_rows += [{"Bet": f"Ticket {t['ticket']} (#{t['id']})", "Actual": None, "Result": t["result"]}
                       for t in stl.get("tickets") or []]
         if done_rows:
-            st.dataframe(pd.DataFrame(done_rows), hide_index=True, width="stretch")
+            _cl.auto_table(pd.DataFrame(done_rows), hide_index=True, width="stretch")
         else:
             st.caption("No open props were settled this morning.")
         left = (stl.get("unresolved") or []) + (stl.get("still_pending") or [])
         if left:
             st.warning(f"{len(left)} left open for a person — settle these in the Bet Log:")
-            st.dataframe(pd.DataFrame([{"Bet": x["description"], "Why": x["why"]} for x in left]),
+            _cl.auto_table(pd.DataFrame([{"Bet": x["description"], "Why": x["why"]} for x in left]),
                          hide_index=True, width="stretch")
 
 with tab_day:
@@ -349,7 +393,7 @@ with tab_day:
         st.markdown("##### Was the Use tag right?")
         ur = _use_table(done)
         if ur:
-            st.dataframe(pd.DataFrame(ur), hide_index=True, width="stretch")
+            _cl.auto_table(pd.DataFrame(ur), hide_index=True, width="stretch")
             st.caption(f"{PE.MOST_PROBABLE} = Best Bets' lock: 60%+ to hit, the projection 15%+ past the line, books "
                        "not far off. Profit is at the price saved before kickoff.")
         st.markdown("##### Why the misses missed")
@@ -359,7 +403,7 @@ with tab_day:
                    "in 10%+ above the call — the bump was too small. A volume swing that favored the bet doesn't count "
                    "against the model.")
         if cc:
-            st.dataframe(pd.DataFrame([{"Cause": k, "Misses": v} for k, v in sorted(cc.items(), key=lambda kv: -kv[1])]),
+            _cl.auto_table(pd.DataFrame([{"Cause": k, "Misses": v} for k, v in sorted(cc.items(), key=lambda kv: -kv[1])]),
                          hide_index=True)
         games = ["All games"] + sorted({r["game"] for r in done})
         gpick = st.selectbox("Game", games, key="pgr_game")
@@ -367,7 +411,7 @@ with tab_day:
         C.hit_miss_breakdown(rows, "result", "chance", key="pgr_hm", title="Props that hit and missed")
         rows = C.show_filter(rows, "result", key="pgr_hm_show")    # Nov 19: all / only the hits / only the misses
         icon = {"hit": "✅", "miss": "❌", "push": "➖", "void": "∅ void", "pending": "⏳"}
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Game": r["game"], "Player": r["player"], "Market": r["market"], "Slot": r.get("slot") or "",
             "Proj": round(r["projection"], 1), "Line": r["line"], "Actual": r["actual"], "Pick": r["side"],
             "Chance": r.get("chance"), "Result": icon.get(r["result"], r["result"]),
@@ -391,11 +435,11 @@ with tab_trend:
     else:
         st.caption(f"{len(graded_all)} graded props across {len(in_window)} slates.")
         st.markdown("##### Was the Use tag right? (whole window)")
-        st.dataframe(pd.DataFrame(_use_table(graded_all)), hide_index=True, width="stretch")
+        _cl.auto_table(pd.DataFrame(_use_table(graded_all)), hide_index=True, width="stretch")
         by_m = {}
         for r in graded_all:
             by_m.setdefault(r["market"], []).append(r)
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Market": m, "Graded": len(rs),
             "Model side": f"{sum(1 for r in rs if r['model_hit']) / max(1, sum(1 for r in rs if r['model_hit'] is not None)):.0%}",
             "Results vs projection": f"{(sum(r['actual'] for r in rs) / max(1e-9, sum(r['projection'] for r in rs))) - 1:+.0%}",

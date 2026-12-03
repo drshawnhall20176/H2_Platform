@@ -80,7 +80,7 @@ def build(r: Dict) -> Dict:
         "agree": safe(GP.agreement, p, lg) if p else "—",
         "blowout": blow, "blowout_pct": _pct_of(blow),
         "winner": r.get("winner"), "win_chance": _num(r.get("chance")), "win_price": r.get("price"),
-        "line_pick": r.get("best"), "line_chance": _num(r.get("best_chance")), "line_price": r.get("best_price"),
+        "line_pick": r.get("best") if __import__("pick_gate").line_pick_ok(r) else None,   # Dec 2: 1+ pt, not paused "line_chance": _num(r.get("best_chance")), "line_price": r.get("best_price"),
         "line_tested": bool(r.get("best_tested")),
         "money_pick": r.get("money_pick") if r.get("money") else None, "money_chance": _num(r.get("money_chance")),
         "money_price": r.get("money_price"),
@@ -187,7 +187,7 @@ def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc") -> None
         st.markdown("**H2's read**")
         bits = []
         if g.get("line_pick"):
-            bits.append(f"📏 Line pick: **{g['line_pick']}**"
+            bits.append(f"📏 Model leans: **{g['line_pick']}**"
                         + (f" · {g['line_chance']:.0%}" if g.get("line_chance") is not None and g.get("line_tested")
                            else "") + (_price(g.get("line_price")) if g.get("line_tested") else ""))
         if g.get("money_pick"):
@@ -592,6 +592,10 @@ def render_extras(g: Dict, w: Dict, day: str, key: str, soft_spots: bool = True)
             FW.render_card(lg, day, g.get("away") or "", g.get("home") or "")
         except Exception:                                       # noqa: BLE001
             pass
+    try:                                                        # Dec 1 (owner: industry item 3)
+        _rest(w.get("sport") or lg, g.get("away") or "", g.get("home") or "", day)
+    except Exception:                                           # noqa: BLE001
+        pass
     try:
         _injuries(w.get("sport") or lg, g.get("away") or "", g.get("home") or "", day, key)
     except Exception:                                           # noqa: BLE001
@@ -619,6 +623,10 @@ def render_extras(g: Dict, w: Dict, day: str, key: str, soft_spots: bool = True)
     if (w.get("sport") or lg) == "NBA":
         try:
             _rotations(g.get("away") or "", g.get("home") or "", day, key=key)
+        except Exception:                                       # noqa: BLE001
+            pass
+        try:                                                    # Dec 1 (owner: capper item 4 on the card)
+            _sgp_tool(g.get("away") or "", g.get("home") or "", day, key)
         except Exception:                                       # noqa: BLE001
             pass
     _log_boxes(g, w, day, key)
@@ -752,6 +760,32 @@ def _officials(sport: str, away: str, home: str, day: str) -> None:
                "worth a few points at most.")
 
 
+def _rest(sport: str, away: str, home: str, day: str) -> None:
+    """Dec 1 (owner: industry item 3): rest, back-to-backs and road trips for each side (rest_travel.py), with the
+    season's measured effect where one stands out."""
+    import streamlit as st
+    import rest_travel as RT
+    if sport not in RT.SPORTS or not away or not home:
+        return
+
+    @st.cache_data(ttl=3600, show_spinner=False, max_entries=4)
+    def _res(sp):
+        import model_store as MS
+        return MS.load_results(sp) or []
+    from datetime import date as _date
+    d = _date.fromisoformat(str(day)[:10])
+    res = _res(sport)
+    lines = []
+    for team, home_t in ((away, False), (home, True)):
+        ch = RT.chips(RT.context(res, team, d, home_t), sport, home_t)
+        if ch:
+            lines.append(f"**{team}:** " + " · ".join(ch))
+    if lines:
+        st.markdown("**Rest & travel**  \n" + "  \n".join(lines))
+        st.caption("Days since each team's last game this season. A 📉 line is what that spot did against the model's "
+                   "own projection this season — shown only where it stood clear of the noise.")
+
+
 def _injuries(sport: str, away: str, home: str, day: str, key: str = "gc") -> None:
     """Nov 25 (PropSeason scrub): who's out on each side tonight, from ESPN's injury report (today's games only). Each
     name opens his player card."""
@@ -798,7 +832,7 @@ def _who_gains(sport: str, away: str, home: str, rep, key: str) -> None:
     outs = [e for t in (away, home) for e in IC.for_team(sport, t, rep) if e["status"] == "out"]
     if not outs:
         return
-    if not st.toggle("📈 Who gains when they sit", key=f"{key}_gains", value=False,
+    if not st.toggle("📈 Who gains when they sit (and lines that haven't caught up)", key=f"{key}_gains", value=False,
                      help="Each teammate's minutes, shots and points per game this season with and without the player "
                           "who is out. The first look takes a few seconds."):
         return
@@ -813,11 +847,97 @@ def _who_gains(sport: str, away: str, home: str, rep, key: str) -> None:
         except Exception:                                       # noqa: BLE001
             rows = []
         gains = WB.gainers(rows, n=4)
+        try:                                                    # Nov 30 (capper item 5): lines that lag the news
+            for a in WB.role_alerts(rows, _points_lines(sport, _day_of(key)), e["name"]):
+                st.warning(a["text"])
+        except Exception:                                       # noqa: BLE001
+            pass
         if gains:
             st.markdown(f"**Without {e['name']}:** " + " · ".join(f"{g['player']} {g['what']}" for g in gains))
         else:
             st.caption(f"Without {e['name']}: not enough games without him this season to say "
                        f"({WB.MIN_WITHOUT}+ needed).")
+
+
+def _sgp_tool(away: str, home: str, day: str, key: str) -> None:
+    """Dec 1 (owner): price two of tonight's legs in this game together -- teammates' legs from how their games moved
+    together this season (sgp.py); opponents as independent. On demand: the first look reads both teams' box scores."""
+    import streamlit as st
+    import sgp as S
+    import today_visual as TV
+    import todays_best as TB
+    import who_benefits as WB
+
+    @st.cache_data(ttl=600, show_spinner=False, max_entries=8)
+    def _props(d):
+        return TB.load_all_props("NBA", d)
+
+    rows = [r for r in _props(day) or [] if r.get("player") and r.get("chance") is not None and r.get("line") is not None
+            and TV.same_game(r.get("game"), home, away)]
+    if len(rows) < 2:
+        return
+    with st.expander("🔗 Same-game pair pricer", expanded=False):
+        st.caption("Pick two of tonight's legs in this game. Teammates' legs are priced from how their games moved "
+                   "together this season; legs on opposite teams are priced as independent. Compare the fair price "
+                   "with the book's same-game price.")
+        labels = {f"{r['pick']} · {float(r['chance']):.0%}": r for r in rows}
+        opts = list(labels)
+        c1, c2 = st.columns(2)
+        la = c1.selectbox("Leg 1", opts, index=0, key=f"{key}_sgp_a")
+        lb = c2.selectbox("Leg 2", opts, index=1, key=f"{key}_sgp_b")
+        price = st.text_input("Book's price for the pair (optional, e.g. +260)", key=f"{key}_sgp_px")
+        if la == lb:
+            st.info("Pick two different legs.")
+            return
+        if not st.toggle("Price this pair", key=f"{key}_sgp_go", value=False,
+                         help="The first look reads both teams' box scores this season (a few seconds)."):
+            return
+
+        @st.cache_data(ttl=6 * 3600, show_spinner="Reading this season's box scores…", max_entries=16)
+        def _boxes(abbr):
+            return WB.team_boxes("NBA", abbr)
+
+        by_team = {}
+        for t in (away, home):
+            ab = S.abbr(t)
+            if ab:
+                try:
+                    by_team[ab] = _boxes(ab)
+                except Exception:                               # noqa: BLE001
+                    by_team[ab] = []
+        try:
+            px = float(str(price).replace("+", "").strip()) if str(price).strip() else None
+        except ValueError:
+            px = None
+            st.caption("Couldn't read that price — use the American format, like +260 or -120.")
+        r = S.price_pair(labels[la], labels[lb], by_team, px)
+        if r is None:
+            st.caption("No earned chance for one of these legs.")
+            return
+        st.markdown("  \n".join(S.summary(r)))
+        st.caption("The legs' chances are their earned chances on tonight's board. A book's same-game price already "
+                   "bakes in its own guess at how the legs move together — an edge here means our measure of that "
+                   "differs from theirs.")
+
+
+def _day_of(key: str) -> str:
+    import props_engine as PE
+    return PE._et_today()
+
+
+def _points_lines(sport: str, day: str) -> Dict[str, float]:
+    """{player: tonight's main Points line} from the saved board (cached 10 minutes)."""
+    import streamlit as st
+
+    @st.cache_data(ttl=600, show_spinner=False, max_entries=8)
+    def _load(sp, d):
+        import todays_best as TB
+        out = {}
+        for r in TB.load_all_props(sp, d) or []:
+            if r.get("market") == "Points" and r.get("line") is not None and r.get("player"):
+                out.setdefault(r["player"], float(r["line"]))
+        return out
+    return _load(sport, day)
 
 
 def _nhl(away: str, home: str, day: str) -> None:
@@ -941,7 +1061,7 @@ def _rotations(away: str, home: str, day: str, sport: str = "NBA", key: str = "g
                 for i, r in enumerate(lst):
                     c1, c2 = st.columns([2, 3], vertical_alignment="center")
                     with c1:
-                        player_link(r["name"], RP.tag(r["name"], inj) + _ls(sport, r["name"]) + r["name"], key,
+                        player_link(r["name"], RP.tag(r["name"], inj) + _ls(sport, r["name"]) + r["name"] + RP.pos_tag(r), key,
                                     f"{key}_rot_{IC._norm(team)}_{label}_{i}")
                     c2.markdown(RP.bar_html(r, top, proj, inj), unsafe_allow_html=True)
     st.caption(RP.CAPTION + " 💎 = a value long shot tonight. Tap a name for his card.")

@@ -25,7 +25,7 @@ def test_four_sections_plain_names_and_no_page_listed_twice():
     assert NL.commercial_section("Game Lab") == NL.RESEARCH and NL.commercial_section("Players") == NL.RESEARCH
     assert NL.commercial_section("Model Record") == NL.RECORD
     assert (NL.label("Game Lab"), NL.label("Best Bets"), NL.label("Model Record"), NL.label("Analyst Desk")) == (
-        "Games", "All picks", "Track record", "Daily write-up")
+        "Games", "All picks", "Pick-type history", "Daily write-up")
     assert NL.label("Something Else") == "Something Else"
     for beta in ("Soccer Lab", "International Hoops", "Tennis Lab"):
         assert NL.commercial_section(beta) == NL.BETA
@@ -73,7 +73,7 @@ def test_model_record_rows_carry_sample_size_range_and_status():
     assert props[0]["Hit rate"] == 0.6 and 0.09 < props[0]["90% range (±)"] < 0.13
     lines = MR.lines_table(["NBA", "NHL"], records_for=lambda lg: {
         "Spread": (24, 50), "Total": (0, 0), "Moneyline": (30, 40), ("Spread", 1): (5, 6)} if lg == "NBA" else {})
-    assert [(r["Pick type"], r["Status"]) for r in lines] == [("Spread", "Holding up"), ("Moneyline", "Holding up")]
+    assert [(r["Pick type"], r["Status"]) for r in lines] == [("Spread", "About break-even"), ("Moneyline", "Holding up")]   # Nov 30: 48% is break-even, not winning
     assert MR.lines_table(["NBA"], records_for=lambda lg: {"Spread": (23, 50)})[0]["Status"] == "Losing"   # under 47.6%
 
 
@@ -107,3 +107,9 @@ def test_the_office_sidebar_has_sport_at_the_top_too():
     # Nov 27 (owner): the Test list's sidebar had Sport at the bottom; one order on every page
     assert "_office_slot" not in SRC and SRC.count("slot=_sport_slot") >= 4      # customer, Office, classic x2
     assert "sports.render_sport_selector()" not in SRC                            # no read-only label anywhere
+
+
+def test_promotions_listed_and_kotc_reachable():
+    assert NL.commercial_section("Promotions") == NL.TODAY
+    assert NL.HIDDEN_PAGES.get("Hot Hand Engine") and NL.commercial_section("Hot Hand Engine") is None
+    assert "title in NL.HIDDEN_PAGES" in SRC and 'visibility="hidden"))' in SRC

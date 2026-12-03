@@ -97,7 +97,14 @@ def sport_cards(sport: str, rows: Sequence[Dict], winners: Sequence[Dict], day: 
     import customer_today as CT
     if sport in CLT.LINE_SPORTS_TODAY:
         lr = (line_rows or (lambda s: CLT.today_rows(s, day, winners)))(sport)
-        return [dict(c, kind="Line") for c in CLT.today_cards(lr, n=CARDS_PER_SPORT)]
+        now = None
+        try:                                                    # Nov 30: today's cards skip games under way
+            from datetime import datetime, timezone
+            if day == _today_et():
+                now = datetime.now(timezone.utc)
+        except Exception:                                       # noqa: BLE001
+            now = None
+        return [dict(c, kind="Line") for c in CLT.today_cards(lr, n=CARDS_PER_SPORT, now=now)]
     out = []
     if sport in CT.PROPS_SPORTS:
         for c in CT.top_cards([r for r in rows or [] if r.get("sport") == sport], records_for=records_for,
@@ -152,6 +159,12 @@ def player_of(row: Dict) -> str:
 
 @_st.dialog("Player card", width="large")
 def _player_dialog(row: Dict, sport: str, siblings: Optional[List[Dict]] = None):
+    import live_profile as _LP                                  # Nov 30: owner + ?profile=1 shows where the card's
+    with _LP.section("player card"):                            # time went
+        _player_dialog_body(row, sport, siblings)
+
+
+def _player_dialog_body(row: Dict, sport: str, siblings: Optional[List[Dict]] = None):
     name = player_of(row)
     if name:
         on = _st.toggle("⭐ Favorite", value=name in favorites(), key=f"fav_{_norm(name).replace(' ', '_')}",
@@ -224,6 +237,12 @@ def all_props(sport: str, day: Optional[str] = None) -> List[Dict]:
 
 @_st.dialog("Game card", width="large")
 def _game_dialog(w: Dict, props: List[Dict]):
+    import live_profile as _LP                                  # Nov 30: owner + ?profile=1 (see _player_dialog)
+    with _LP.section("game card"):
+        _game_dialog_body(w, props)
+
+
+def _game_dialog_body(w: Dict, props: List[Dict]):
     import game_card as GC
     if w.get("sport") == "SOCCER":                              # Nov 25: soccer's own card (three results)
         GC.render_soccer(GC.build_soccer(w, props))
@@ -414,7 +433,7 @@ def team_groups(rows: Sequence[Dict]) -> Dict[str, List[Dict]]:
 def _long_shots_cached(sport: str, day: str) -> List[Dict]:
     try:
         import long_shots_scan as LSS
-        return LSS.sorted_rows(LSS.load(sport, day)) or []
+        return LSS.value_rows(LSS.load(sport, day)) or []
     except Exception:                                           # noqa: BLE001
         return []
 
@@ -443,6 +462,13 @@ def _bet_mark(r: Dict) -> str:
         return ""
 
 
+def _pos_tag(r: Dict) -> str:
+    """Nov 30 (owner): his position beside his name in the game card ("(G)", "(LW)"); "" when unknown."""
+    import player_card as PC
+    p = PC.pos_short(r.get("slot") or r.get("_slot"))
+    return f" ({p})" if p else ""
+
+
 def _players_section(w: Dict, rows: Sequence[Dict], k: str) -> None:
     """Nov 25 (members: PropSeason's game card scrolls down to the players and their props): each team's players with
     a pick tonight; tap one for his card, right here in the game card."""
@@ -460,7 +486,7 @@ def _players_section(w: Dict, rows: Sequence[Dict], k: str) -> None:
                 n_props = sum(1 for x in rows if _norm(player_of(x)) == _norm(player_of(r)))
                 ch = _chance(r.get("earned") if r.get("earned") is not None else r.get("chance"))
                 label = (f"{_bet_mark(r)}{ls_mark(r.get('sport') or w.get('sport') or '', player_of(r))}"
-                         f"{player_of(r)} — {market_label(r)} · "
+                         f"{player_of(r)}{_pos_tag(r)} — {market_label(r)} · "
                          f"{ch}{'' if r.get('earned') is not None else ' model'}"
                          + (f" (+{n_props - 1} more)" if n_props > 1 else ""))
                 # Nov 25 (owner): a pick that passes the board's checks is highlighted, not a gate on who's listed
@@ -581,9 +607,99 @@ def coach_for_card(c: Dict, grade) -> str:
                   "pick": c.get("pick")})
 
 
+# --------------------------------------------------------------------------- past days: how each card did
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+@_st.cache_data(ttl=1800, show_spinner=False, max_entries=64)
+def _graded_props(day: str, legs: tuple) -> Dict[tuple, Dict]:
+    """{leg: {"hit", "actual"}} for (sport, game, player, market, side, line) legs, from the final box scores."""
+    import pickem_slip as PKS
+    lines = [{"sport": sp, "game": g, "player": pl, "market": mk, "side": "More" if sd == "Over" else "Less",
+              "app_line": ln, "_k": (sp, g, pl, mk, sd, ln)} for sp, g, pl, mk, sd, ln in legs]
+    return {x["_k"]: {"hit": bool(x["hit"]), "actual": x.get("actual")} for x in PKS.grade_lines(lines, day)}
+
+
+@_st.cache_data(ttl=1800, show_spinner=False, max_entries=64)
+def _ledger_results(sport: str, day: str) -> Dict[str, Dict]:
+    """{pick text: {"result": win / loss / push / None, "clv_mark", "clv_pct"}} from the day's ledgers (the game lines
+    it kept, and the shown props). Nov 30 (owner, capper item 1): the close too -- did the pick beat the closing price."""
+    import pick_ledger as PL
+    out = {}
+    for kind, sp in (("games", sport), ("cand", sport), ("money", sport), ("strong", "ALL"), ("hot", "ALL")):
+        try:
+            for r in PL.rows(kind, sp, day):
+                if r.get("pick") and (sp != "ALL" or r.get("sport") == sport):
+                    out.setdefault(str(r["pick"]), {"result": r.get("result"), "clv_mark": r.get("clv_mark"),
+                                                    "clv_pct": r.get("clv_pct")})
+        except Exception:                                       # noqa: BLE001
+            continue
+    return out
+
+
+def past_results(sport: str, day: str, cards: Sequence[Dict], rows: Sequence[Dict], graded=None,
+                 ledger=None) -> List[Optional[str]]:
+    """Nov 30 (pro-desk decision 4: a past day's Today showed its cards with no results): each card's result mark --
+    "✅ Won", "❌ Lost", "➖ Push" (with the stat for a player pick) -- or None while it isn't graded. Player picks are
+    graded from the box score at the card's own line; game lines from the day's graded ledgers."""
+    legs, keyed = [], []
+    for c in cards:
+        r = prop_row_for(rows, c) if c.get("kind") == "Prop" else None
+        k = None
+        if r is not None and _num(r.get("line")) is not None and r.get("side") in ("Over", "Under") and r.get("game"):
+            k = (sport, r["game"], r.get("player"), r.get("market"), r["side"], _num(r["line"]))
+            legs.append(k)
+        keyed.append(k)
+    try:
+        g = (graded or _graded_props)(day, tuple(dict.fromkeys(legs))) if legs else {}
+    except Exception:                                           # noqa: BLE001
+        g = {}
+    try:
+        led = ledger if ledger is not None else _ledger_results(sport, day)
+    except Exception:                                           # noqa: BLE001
+        led = {}
+    out = []
+    for c, k in zip(cards, keyed):
+        hit = g.get(k) if k else None
+        entry = led.get(str(c.get("pick") or ""))
+        if isinstance(entry, str):
+            entry = {"result": entry}
+        entry = entry or {}
+        if hit is not None:
+            act = hit.get("actual")
+            stat = f" ({act:g})" if isinstance(act, (int, float)) else ""
+            mark = ("✅ Won" if hit["hit"] else "❌ Lost") + stat
+        else:
+            mark = {"win": "✅ Won", "loss": "❌ Lost", "push": "➖ Push"}.get(entry.get("result"))
+        out.append(mark + clv_text(entry.get("clv_mark"), entry.get("clv_pct")) if mark else None)
+    return out
+
+
+def clv_text(mark: Optional[str], pct=None) -> str:
+    """" · beat the close (+3.1%)" -- did the pick's price or line beat where the market closed; "" when unknown."""
+    if mark == "beat":
+        return " · beat the close" + (f" ({float(pct):+.1f}%)" if pct is not None else "")
+    if mark == "lost":
+        return " · lost to the close" + (f" ({float(pct):+.1f}%)" if pct is not None else "")
+    if mark == "same":
+        return " · matched the close"
+    return ""
+
+
 def pick_card_html(c: Dict) -> str:
+    if c.get("_result"):                                        # Nov 30: a past day's card shows how it did
+        tone = HB.WIN if c["_result"].startswith("✅") else (HB.LOSS if c["_result"].startswith("❌") else HB.INK_SOFT)
+        return _card_html(c, f'<span style="color:{tone};font-size:13px;font-weight:800;">{c["_result"]}</span>')
+    return _card_html(c, None)
+
+
+def _card_html(c: Dict, result_tag: Optional[str]) -> str:
     tag = c.get("bet") or (c.get("record") and f"✅ {c['record']}") or ""
-    top = HB.bet_chip(c["bet"]) if c.get("bet") else (
+    top = result_tag if result_tag else HB.bet_chip(c["bet"]) if c.get("bet") else (
         f'<span style="color:{HB.INK_SOFT};font-size:12px;">{tag}</span>' if tag else "")
     icons = ("💰 " if c.get("money") else "") + ("🔒 " if c.get("lock") else "")
     price = c.get("price") if c.get("price") not in (None, "", "—") else ""
@@ -629,7 +745,7 @@ def fight_tile_html(w: Dict) -> str:
     return (f'<div class="h2-card" style="min-height:108px;"><div style="color:{HB.INK_SOFT};font-size:11.5px;letter-spacing:.05em;">'
             f'{g.get("time") or ""}</div><div style="color:{HB.INK};font-weight:800;font-size:14px;margin-top:3px;'
             f'line-height:1.25;">{g["game"]}</div><div style="color:{HB.GOLD};font-size:12.5px;margin-top:4px;">'
-            f'{(a["name"] or "").split()[-1]} {px(a)} · {(b["name"] or "").split()[-1]} {px(b)}</div>'
+            f'{last_name(a["name"])} {px(a)} · {last_name(b["name"])} {px(b)}</div>'
             f'<div style="color:{HB.INK_SOFT};font-size:12px;">Market: {fav["name"]} '
             + ("—" if fav.get("market") is None else f'{fav["market"]:.0%}') + '</div>'
             f'<div style="margin-top:6px;">{HB.bet_chip("Info only")}</div></div>')
@@ -641,6 +757,17 @@ MKT_SHORT = {"points": "Pts", "rebounds": "Reb", "assists": "Ast", "threes made"
              "goals": "Goals", "passing tds": "Pass TDs", "rush attempts": "Carries"}
 
 
+_SUFFIX = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
+
+
+def last_name(name) -> str:
+    """Dec 2 (scrub: "Jr. PRA U 14.5"): the surname, skipping Jr./Sr./II/III."""
+    parts = str(name or "").split()
+    while len(parts) > 1 and parts[-1].lower() in _SUFFIX:
+        parts = parts[:-1]
+    return parts[-1] if parts else ""
+
+
 def standouts(props: Sequence[Dict], n_sides: int = 2) -> List[Dict]:
     """Nov 26 (PropSeason pass 3): each side's top read on the board -- the playable prop with the best earned chance
     per team (a 'No edge' read never counts). [{team, player, text, chance}], at most one per team."""
@@ -649,6 +776,9 @@ def standouts(props: Sequence[Dict], n_sides: int = 2) -> List[Dict]:
         if r.get("kind") not in (None, "Prop") or not r.get("player") or not r.get("team"):
             continue
         if str(r.get("use") or "").startswith("⚪"):
+            continue
+        import pick_gate as _PG                                 # Dec 2: one rule for a lean, every page
+        if not _PG.lean_ok(r):
             continue
         ch = r.get("earned") if r.get("earned") is not None else r.get("chance")
         try:
@@ -660,7 +790,7 @@ def standouts(props: Sequence[Dict], n_sides: int = 2) -> List[Dict]:
             mk = str(r.get("market") or "")
             side = str(r.get("side") or "")[:1].upper()
             line = r.get("line")
-            txt = (f"{str(r['player']).split()[-1]} {MKT_SHORT.get(mk.lower(), mk)} "
+            txt = (f"{last_name(r['player'])} {MKT_SHORT.get(mk.lower(), mk)} "
                    + (f"{side} {float(line):g}" if line is not None and side else str(r.get("pick") or "")[:24]))
             best[t] = {"team": t, "player": r["player"], "text": txt.strip(), "chance": ch}
     return sorted(best.values(), key=lambda x: -x["chance"])[:n_sides]
@@ -698,8 +828,9 @@ def game_tile_html(w: Dict, props: Optional[Sequence[Dict]] = None) -> str:
             f'{w.get("game") or ""}</div>'
             f'<div style="color:{HB.GOLD};font-size:12.5px;margin-top:4px;">{lines}</div>'
             f'<div style="color:{HB.BLUE_SOFT};font-size:12px;">Model: {w.get("model_txt") or w.get("best") or _win_txt(w)}</div>'
-            + (f'<div style="color:{HB.INK};font-size:12px;margin-top:3px;">📏 Line pick: <b>{w["best"]}</b></div>'
-               if w.get("best") and w.get("sport") not in ("SOCCER", "UFC", "TENNIS") else "")
+            + (f'<div style="color:{HB.INK};font-size:12px;margin-top:3px;">📏 Model leans: <b>{w["best"]}</b></div>'
+               if w.get("best") and w.get("sport") not in ("SOCCER", "UFC", "TENNIS")
+               and __import__("pick_gate").line_pick_ok(w) else "")
             + (standouts_html(props) if props else "")
             + f'<div style="margin-top:6px;">{HB.bet_chip(bet) if bet else ""}</div></div>')
 
@@ -763,7 +894,15 @@ def render(live: Sequence, rows: Sequence[Dict], winners: Sequence[Dict], day: s
                 st.markdown(f"#### {s.icon} {s.key}  \n<span style='opacity:.7'>{len(games)} {'fight' if s.key == 'UFC' else 'game'}"
                             f"{'s' if len(games) != 1 else ''} today</span>", unsafe_allow_html=True)
                 if cards:
+                    _res = [None] * len(cards)
+                    if day < _today_et():                       # Nov 30: a past day's cards show how they did
+                        try:
+                            with _PF.timed(f"Cards: {s.key} results"):
+                                _res = past_results(s.key, day, cards, rows)
+                        except Exception:                       # noqa: BLE001
+                            pass
                     for i, (col, c) in enumerate(zip(st.columns(CARDS_PER_SPORT), cards)):
+                        c = dict(c, _result=_res[i]) if _res[i] else c
                         with col.container(border=True):
                             st.markdown(pick_card_html(dict(c, _coach=coach_for_card(c, _cgt))),
                                         unsafe_allow_html=True)
@@ -871,10 +1010,23 @@ def _search_and_favorites(rows: Sequence[Dict], player_dlg) -> None:
 MOVE_MIN = 1.0
 
 
+FIXED_SPREAD_SPORTS = ("NHL", "MLB")
+
+
 def line_moves(winners: Sequence[Dict], n: int = 8) -> List[Dict]:
     """Today's biggest spread moves (open -> now, 1+ point), biggest first: {"w", "size", "text", "our_way"}."""
     out = []
+    try:
+        import game_lines_table as _GLT
+        _gone = _GLT.started
+    except Exception:                                           # noqa: BLE001
+        _gone = lambda _w: False                                # noqa: E731
     for w in winners or []:
+        try:
+            if _gone(w):                                        # Dec 2 scrub: a finished game's move is history
+                continue
+        except Exception:                                       # noqa: BLE001
+            pass
         p = w.get("_full") or {}
         try:
             o, l = float(p["open_line"]), float(p["line"])
@@ -884,7 +1036,12 @@ def line_moves(winners: Sequence[Dict], n: int = 8) -> List[Dict]:
             continue
         # line = the market's expected home margin, so the home spread is its negative
         text = w.get("spread_move_why") or f"{p.get('home')} {-o:+g} → {-l:+g}"
-        out.append({"w": w, "size": abs(l - o), "text": text,
+        # Nov 30 (pro-desk test: "Utah Mammoth -1.5 → +1.5, moved 3 pts"): a puck line / run line is always 1.5 -- a
+        # change there is the favorite switching sides, not a 3-point move
+        flip = (w.get("sport") in FIXED_SPREAD_SPORTS) and abs(abs(o) - abs(l)) < 0.01 and o * l < 0
+        if (w.get("sport") in FIXED_SPREAD_SPORTS) and not flip:
+            continue
+        out.append({"w": w, "size": 1.0 if flip else abs(l - o), "text": text, "flip": flip,
                     "our_way": None if not w.get("spread_move") else w["spread_move"].startswith("📈")})
     return sorted(out, key=lambda m: -m["size"])[:n]
 
@@ -934,7 +1091,10 @@ def _prop_moves_strip(sports_: Sequence[str], day: str) -> None:
     """Nov 26 (PropSeason pass 3): the biggest pregame prop line moves today, two or more books agreeing."""
     import streamlit as st
     import prop_moves as PMV
-    mv = PMV.for_sports([s for s in sports_ if s in ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")], day, _prop_index)
+    want = [s for s in sports_ if s in PMV.SPORTS]
+    mv = PMV.saved(day, want)                                   # Nov 30: the hourly job's list (~1 s saved here)
+    if mv is None:
+        mv = PMV.for_sports(want, day, _prop_index)
     if not mv:
         return
     with st.expander(f"📊 Prop market watch — biggest line moves today ({len(mv)})", expanded=False):
@@ -963,8 +1123,9 @@ def _moves_strip(winners: Sequence[Dict], game_dlg, rows) -> None:
                             f'{w.get("sport")} · {w.get("time") or ""}</div><div style="color:{HB.INK};font-weight:800;'
                             f'font-size:13.5px;margin-top:2px;line-height:1.25;">{w.get("game")}</div>'
                             f'<div style="color:{HB.GOLD};font-size:13px;font-weight:700;margin-top:4px;">{m["text"]}'
-                            f'</div><div style="color:{HB.INK_SOFT};font-size:12px;">moved {m["size"]:g} pts'
-                            f'{" · " + arrow if arrow else ""}</div></div>', unsafe_allow_html=True)
+                            f'</div><div style="color:{HB.INK_SOFT};font-size:12px;">'
+                            + ("the favorite switched sides" if m.get("flip") else f'moved {m["size"]:g} pts')
+                            + f'{" · " + arrow if arrow else ""}</div></div>', unsafe_allow_html=True)
                 if st.button("Game card →", key=f"tv_move_{start + j}", width="stretch"):
                     game_dlg(w, props_in_game(rows, w))
 

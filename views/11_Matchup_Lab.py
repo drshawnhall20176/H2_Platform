@@ -12,6 +12,8 @@ scan for the head-to-head piece).
 import os
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -244,7 +246,7 @@ if team_injuries or opp_injuries:
             idf = pd.DataFrame(injuries)[["player", "position", "status", "return_date", "comment"]]
             idf = idf.rename(columns={"player": "Player", "position": "Pos", "status": "Status",
                                       "return_date": "Est. Return", "comment": "Comment"})
-            st.dataframe(idf, hide_index=True, width="stretch")
+            _CL.auto_table(sport=_active.key, data=idf, hide_index=True, width="stretch")
         st.caption("Sourced from ESPN/Rotowire — informational only, not folded into any signal "
                    "on this page. \"Day-To-Day\"/\"Questionable\" isn't a hard out.")
 
@@ -411,7 +413,7 @@ elif window_n is not None and _games_used and _games_used < window_n:
     _window_col_label = f"{window_label} Avg (only {_games_used} played)"
 pdf = pdf.rename(columns={"Window Avg": _window_col_label, "Recent Avg": "Form"})
 st.markdown(f"**{row['Player']} — recent form, {window_label.lower()}, and this matchup**")
-st.dataframe(
+_CL.auto_table(sport=_active.key, data=
     pdf.style.format({"Form": "{:.1f}", _window_col_label: "{:.1f}", "H2H Avg": "{:.1f}"}, na_rep="—"),
     hide_index=True, width="stretch",
 )
@@ -440,7 +442,7 @@ if window_n is None:
     # real season-long allowed total) without a fabricated comparison next to it.
     odf = pd.DataFrame(profile)[["Market", "Opp Window Allowed"]]
     odf = odf.rename(columns={"Opp Window Allowed": "Opp Team Total (season)"})
-    st.dataframe(odf.style.format({"Opp Team Total (season)": "{:.1f}"}, na_rep="—"),
+    _CL.auto_table(sport=_active.key, data=odf.style.format({"Opp Team Total (season)": "{:.1f}"}, na_rep="—"),
                 hide_index=True, width="stretch")
     st.caption(f"\"Opp Team Total\" = {row['Opp']}'s **entire team combined**, their real "
               "full-season baseline. Pick a Last N window above to see whether "
@@ -448,7 +450,7 @@ if window_n is None:
 else:
     odf = pd.DataFrame(profile)[["Market", "Opp Window Allowed", "Defense Trend", "Trend Tag"]]
     odf = odf.rename(columns={"Opp Window Allowed": f"Opp Team Total ({window_label.lower()})"})
-    st.dataframe(
+    _CL.auto_table(sport=_active.key, data=
         odf.style.format({f"Opp Team Total ({window_label.lower()})": "{:.1f}",
                           "Defense Trend": "{:.2f}×"}, na_rep="—")
         .theme_gradient(cmap="RdYlGn", subset=["Defense Trend"]),
@@ -506,7 +508,7 @@ with gc1:
                                 "PTS": g.get("pts", 0), "REB": g.get("reb", 0),
                                 "AST": g.get("ast", 0), "3PM": g.get("fg3m", 0), **_extra_stats(g),
                                 "MIN": g.get("min", 0)} for g in log])
-        st.dataframe(rec_df, hide_index=True, width="stretch", height=250)
+        _CL.auto_table(sport=_active.key, data=rec_df, hide_index=True, width="stretch", height=250)
     else:
         st.caption("No recent games on file.")
 
@@ -516,7 +518,7 @@ with gc2:
         h2h_df = pd.DataFrame([{"Date": g.get("date", "—")[:10], "PTS": g.get("pts", 0),
                                 "REB": g.get("reb", 0), "AST": g.get("ast", 0),
                                 "3PM": g.get("fg3m", 0), **_extra_stats(g), "MIN": g.get("min", 0)} for g in h2h_log])
-        st.dataframe(h2h_df, hide_index=True, width="stretch", height=250)
+        _CL.auto_table(sport=_active.key, data=h2h_df, hide_index=True, width="stretch", height=250)
     else:
         st.caption("No meetings yet this season.")
 

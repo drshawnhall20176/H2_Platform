@@ -32,14 +32,20 @@ SECTION_ORDER = (TODAY, RESEARCH, RECORD, BETA)
 # Nov 16 (second pass): Today replaces Home, the player tools are one Players page (players_hub.py), plain names.
 LAYOUT: Dict[str, tuple] = {
     TODAY: (("Today", "Today"), ("Best Bets", "All picks"), ("Pick'em Board", "Pick'em"), ("Live Games", "Live"),
-            ("Long Shots", "Long shots"), ("Price Edge", "Best prices"),
+            ("Long Shots", "Long shots"), ("Price Edge", "Best prices"), ("Edge Reports", "Edge reports"),
+            ("Promotions", "Promotions"),
             ("UFC Fight Card", "Fight card"), ("Highlights", "My filters")),
-    RESEARCH: (("Game Lab", "Games"), ("Players", "Players"), ("Soft Spots", "Soft spots"), ("Alt Lines", "Alt-line hit rates"), ("Trends Finder", "Trends finder"),
+    RESEARCH: (("Game Lab", "Games"), ("Players", "Players"), ("Soft Spots", "Weak defenses"), ("Alt Lines", "Alt-line hit rates"), ("Trends Finder", "Trends finder"),
                ("League Schedules", "Schedule"),
-               ("Analyst Desk", "Daily write-up"), ("Game Watch", "Game watch"), ("Bullpen Watch", "Bullpens")),
-    RECORD: (("Model Record", "Track record"), ("Analyst Record", "Analyst record")),
+               ("Analyst Desk", "Daily write-up"), ("DMV Daily", "DMV Daily"), ("Discord Picks", "Discord picks (beta)"), ("Game Watch", "Game watch"),
+               ("Bullpen Watch", "Bullpens")),
+    RECORD: (("Official Record", "Official record"), ("Model Record", "Pick-type history"), ("Market Guide", "Play / watch / pass"),
+             ("Analyst Record", "Analyst record")),
     BETA: (("Tennis Lab", "Tennis"), ("International Hoops", "International hoops"), ("Soccer Lab", "Soccer")),
 }
+# Dec 1 (owner: "what happened to the promotions page? KOTC is tonight"): pages a customer reaches from a button, not
+# the menu -- registered hidden. Hot Hand Engine holds the 👑 King of the Court table that Promotions opens.
+HIDDEN_PAGES = {"Hot Hand Engine": TODAY}
 COMMERCIAL_ONLY = ("Today", "Players")          # customer pages: not in the owner or public Discord sidebars
 _SECTION_OF = {title: sec for sec, pairs in LAYOUT.items() for title, _ in pairs}
 _LABEL = {title: label for pairs in LAYOUT.values() for title, label in pairs}

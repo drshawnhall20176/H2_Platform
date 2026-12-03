@@ -222,7 +222,9 @@ def _pg_series(sport, player, market, side=None, book=None) -> List[Dict]:
 def _pg_index(sport, since=None) -> List[Dict]:
     from psycopg2.extras import RealDictCursor
     # Nov 21: the columns readers use, not every column (the page audit's biggest memory line)
-    q, params = ("SELECT captured_at, game, player, market, side, line, price, book FROM line_snapshots "
+    # Nov 30: + commence_time -- prop_moves needs each game's start; without it every move was skipped (the Today
+    # page's market watch was empty from Nov 21 on)
+    q, params = ("SELECT captured_at, commence_time, game, player, market, side, line, price, book FROM line_snapshots "
                  "WHERE sport=%s"), [sport]
     if since:
         q += " AND captured_at>=%s"
@@ -239,6 +241,23 @@ def _sqlite_index(db_path, sport, since=None) -> List[Dict]:
         params.append(since)
     with _sqlite_conn(db_path) as con:
         return [dict(r) for r in con.execute(q + " ORDER BY id ASC", params).fetchall()]
+
+
+def stats(db_path: Optional[str] = None) -> List[Dict]:
+    """Dec 1 (owner: the data moat): [{"group": sport, "rows", "first", "last"}] of the saved line snapshots."""
+    q = "SELECT sport, COUNT(*), MIN(captured_at), MAX(captured_at) FROM line_snapshots GROUP BY sport"
+    try:
+        if USING_POSTGRES and db_path is None:
+            with _pg_conn() as con, con.cursor() as cur:
+                cur.execute(q)
+                got = cur.fetchall()
+        else:
+            with _sqlite_conn(db_path or DB_PATH) as con:
+                got = con.execute(q).fetchall()
+        return [{"group": r[0], "rows": int(r[1] or 0), "first": str(r[2] or "")[:10], "last": str(r[3] or "")[:10]}
+                for r in got]
+    except Exception:                                           # noqa: BLE001
+        return []
 
 
 # ---- public API — identical signatures, dispatches to the active backend ---
@@ -339,6 +358,29 @@ def sport_index(sport: str, since: Optional[str] = None, db_path: Optional[str] 
     Desk looks up the line movement of dozens of plays per page; asking the database once instead of once per play is
     the difference between one round trip and sixty on the cloud backend. `since` (an ISO date or time) leaves out
     snapshots captured before it."""
+    if USING_POSTGRES and db_path is None:
+        # Nov 30 (first visits after a restart: the Daily write-up and Pick'em each read the day's snapshots, ~1 s on
+        # the runner and 3-4 s live): one copy per (sport, since) for INDEX_TTL seconds, shared by every page and
+        # loaded ahead of time by card_warm. Callers get their own dict; the rows inside are shared read-only.
+        import time as _t
+        key = (sport, since)
+        hit = _INDEX_MEMO.get(key)
+        if hit and _t.time() - hit[0] < INDEX_TTL:
+            return dict(hit[1])
+        out = _index(sport, since, db_path)
+        if len(_INDEX_MEMO) >= INDEX_MAX:
+            _INDEX_MEMO.pop(min(_INDEX_MEMO, key=lambda k: _INDEX_MEMO[k][0]))
+        _INDEX_MEMO[key] = (_t.time(), out)
+        return dict(out)
+    return _index(sport, since, db_path)
+
+
+INDEX_TTL = 300.0
+INDEX_MAX = 8
+_INDEX_MEMO: Dict[tuple, tuple] = {}
+
+
+def _index(sport: str, since: Optional[str], db_path: Optional[str]) -> Dict[Tuple[str, str], List[Dict]]:
     db_path = db_path if db_path is not None else DB_PATH
     rows = _pg_index(sport, since) if USING_POSTGRES else _sqlite_index(db_path, sport, since)
     out: Dict[Tuple[str, str], List[Dict]] = {}

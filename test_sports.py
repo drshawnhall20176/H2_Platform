@@ -120,7 +120,10 @@ def test_owner_only_pages_match_expected_titles():
                      "Track Record", "Data Health",
                      "Suggested Parlays", "Speculative Basket", "Graded Picks",
                      "Model Dashboard", "First Innings Totals", "Player Lines", "Slip Lab",
-                     "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script"}, gated
+                     "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script",
+                     "Pocket Plays", "Morning Orders", "Experiment Log", "H2 Line", "Capper League", "Risk Desk",
+                     "Book Accounts", "Data Moat", "Business", "Responsible Gaming", "Owner's Card",
+                     "Long-shot Finder", "Options for you"}, gated
     # Nov 14: Tennis Lab, International Hoops and Long Shots opened to the public build
     all_titles = set(re.findall(r'\("([^"]+)",\s*"[^"]*",\s*"[^"]*"\)', src))
     assert gated <= all_titles, f"gated titles not found in _META: {gated - all_titles}"
@@ -615,9 +618,11 @@ def test_sidebar_sections_match_the_documented_grouping():
         "43": "🔬 DEEP RESEARCH", "44": "🔬 DEEP RESEARCH", "45": "🔬 DEEP RESEARCH",
         "46": "🔬 DEEP RESEARCH", "47": "🔬 DEEP RESEARCH", "55": "🔬 DEEP RESEARCH", "58": "🔬 DEEP RESEARCH",
         "16": "🔍 SELF-GRADING & PROOF", "17": "🔍 SELF-GRADING & PROOF",
-        "18": "🔍 SELF-GRADING & PROOF", "64": "🔍 SELF-GRADING & PROOF", "65": "🔍 SELF-GRADING & PROOF", "19": "🔍 SELF-GRADING & PROOF", "40": "🔍 SELF-GRADING & PROOF",
+        "18": "🔍 SELF-GRADING & PROOF", "64": "🔍 SELF-GRADING & PROOF", "65": "🔍 SELF-GRADING & PROOF", "68": "🔍 SELF-GRADING & PROOF", "69": "🔍 SELF-GRADING & PROOF", "19": "🔍 SELF-GRADING & PROOF",
+        **{k: "🔍 SELF-GRADING & PROOF" for k in ("70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80",
+                                                 "81", "82", "83")}, "40": "🔍 SELF-GRADING & PROOF",
         "41": "🔍 SELF-GRADING & PROOF", "42": "🔍 SELF-GRADING & PROOF", "48": "🔍 SELF-GRADING & PROOF", "51": "🔍 SELF-GRADING & PROOF", "56": "🔍 SELF-GRADING & PROOF", "49": "💼 INVESTOR RELATIONS", "50": "🎯 RECOMMENDATIONS", "53": "🎯 RECOMMENDATIONS", "54": "🛰️ LIVE SIGNALS",
-        "20": "📣 OPS & CONTENT", "21": "📣 OPS & CONTENT", "22": "📣 OPS & CONTENT",
+        "20": "📣 OPS & CONTENT", "21": "📣 OPS & CONTENT", "22": "📣 OPS & CONTENT", "84": "📰 H2 MEDIA", "86": "📰 H2 MEDIA", "85": "🛰️ LIVE SIGNALS",
     }
     assert actual == expected, f"section grouping drifted from expected: {actual}"
     print("✓ sidebar sections match the documented, 6-section grouping (uppercase for "
@@ -1250,7 +1255,7 @@ def test_sport_only_page_visibility_matches_expected_config():
                      "27": ("MLB",), "29": ("NCAAF",), "30": ("NCAAF",), "31": ("NCAAF",),
                      "32": ("NCAAF",), "33": ("NFL",), "34": ("NFL",),
                      "35": ("NCAAF",), "36": ("NCAAF",),
-                         "38": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL"), "62": ("NBA", "NFL", "NCAAF", "NCAAMB"), "63": ("NBA", "NFL", "NHL", "NCAAF"), "66": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"), "67": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"), "41": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL", "UFC"), "43": ("TENNIS",), "44": ("INTL",), "55": ("SOCCER",), "45": ("NCAAMB",), "46": ("NBA",), "47": ("NHL",), "50": ("NBA", "NCAAMB", "WNBA", "NFL", "NCAAF", "NHL"), "53": ("NBA", "NFL", "NHL", "NCAAF"), "54": ("NBA", "NCAAMB", "NHL", "WNBA", "INTL", "TENNIS", "NFL", "NCAAF", "SOCCER")}, pairs
+                         "38": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL"), "62": ("NBA", "NFL", "NCAAF", "NCAAMB", "NHL"), "63": ("NBA", "NFL", "NHL", "NCAAF"), "66": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"), "67": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"), "41": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL", "UFC"), "43": ("TENNIS",), "44": ("INTL",), "55": ("SOCCER",), "45": ("NCAAMB",), "46": ("NBA",), "47": ("NHL",), "50": ("NBA", "NCAAMB", "WNBA", "NFL", "NCAAF", "NHL"), "53": ("NBA", "NFL", "NHL", "NCAAF"), "54": ("NBA", "NCAAMB", "NHL", "WNBA", "INTL", "TENNIS", "NFL", "NCAAF", "SOCCER")}, pairs
     print("✓ sport_only_leads matches expected config (Bullpen Watch/Game Watch/Pitching Lab/"
           "Dinger Engine/Matchup Lab(MLB)/Player Lines/First Innings Totals -> MLB, Hot Hand "
           "Engine/Matchup Lab(WNBA/NBA/NCAAMB) -> WNBA+NBA+NCAAMB, Matchup Lab(NFL)/Anytime TD "

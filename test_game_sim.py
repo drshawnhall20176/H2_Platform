@@ -48,7 +48,7 @@ def test_game_lab_shows_the_two_sections_for_a_chosen_game(monkeypatch):
     import streamlit as st
     st.cache_data.clear()
     now = datetime.now(timezone.utc)
-    picks = [{"sport": "NBA", "game_id": "g1", "kickoff": (now + timedelta(hours=2)).isoformat(), "home": "Boston Celtics",
+    picks = [{"sport": "NBA", "game_id": "g1", "kickoff": (now + timedelta(minutes=10)).isoformat(), "home": "Boston Celtics",
               "away": "New York Knicks", "model_margin": 6.0, "model_total": 226.0, "home_spread": -4.5, "line": 4.5,
               "edge": 1.5, "line_total": 224.5, "model_p": 0.68, "fair_home": 0.64, "cover_est": None, "use": PE.USE_PASS,
               "lock": False, "result": None, "final_home": None, "final_away": None, "pick": None, "total_pick": None,

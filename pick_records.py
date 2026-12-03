@@ -20,7 +20,11 @@ MIN_N = 20
 DAYS = 30
 
 
+WIN_BAR = 0.524        # Nov 30 (pro-desk test): "winning" means beating a -110 price, not hitting half
+
+
 def verdict(w: int, n: int, line_market: bool = False) -> str:
+    """new / fade / losing / even (Nov 30: hits at least half but short of what -110 needs -- not "winning") / ok."""
     if n < MIN_N:
         return "new"
     r = w / n
@@ -28,6 +32,8 @@ def verdict(w: int, n: int, line_market: bool = False) -> str:
         return "fade"
     if r < (0.476 if line_market else 0.50):
         return "losing"
+    if r < WIN_BAR:
+        return "even"
     return "ok"
 
 
@@ -44,7 +50,8 @@ def label(w: int, n: int, line_market: bool = False) -> str:
     if not n:
         return "no record yet"
     v = verdict(w, n, line_market)
-    tail = {"fade": f" · the other side won {n - w}–{w}", "losing": " · losing", "new": " · small sample"}.get(v, "")
+    tail = {"fade": f" · the other side won {n - w}–{w}", "losing": " · losing", "new": " · small sample",
+            "even": " · about break-even"}.get(v, "")
     return f"{w}–{n - w} ({w / n:.0%} ±{margin(w, n):.0%}){tail}"
 
 
@@ -70,8 +77,25 @@ def range_text(hits: int, n: int) -> str:
     return "—" if r is None else f"{r[0]:.0%}–{r[1]:.0%}"
 
 
+TAG_TTL = 900
+_TAG_MEMO: Dict[str, Tuple[float, Dict[str, Tuple[int, int]]]] = {}
+
+
 def tag_records(sport: str) -> Dict[str, Tuple[int, int]]:
-    """{use tag: (hits, graded)} over the last 30 days, from the sport's latest morning review."""
+    """{use tag: (hits, graded)} over the last 30 days, from the sport's latest morning review.
+    Nov 30 (live check, Track record 6.5 s): the review changes once a morning, so each sport's answer is kept 15 min
+    (it was two database reads per sport on every page that shows records)."""
+    import time as _t
+    hit = _TAG_MEMO.get(sport)
+    if hit and _t.time() - hit[0] < TAG_TTL:
+        return dict(hit[1])
+    out = _tag_records(sport)
+    if out:                                                     # an empty answer (no review yet, a read error) isn't kept
+        _TAG_MEMO[sport] = (_t.time(), out)
+    return dict(out)
+
+
+def _tag_records(sport: str) -> Dict[str, Tuple[int, int]]:
     try:
         import model_store as MS
         for m in MS.daily_review_mornings(sport)[:3]:
@@ -163,16 +187,38 @@ def band_label(i: int, market: str, league: str) -> str:
         f"{f(lo * sd)}–{f(hi * sd)} {'goal' if sd < 5 else 'pt'} gap"
 
 
+LEAN_TTL = 600
+_LEAN_MEMO: Dict = {}
+
+
 def lean_records(league: str, days: int = DAYS, recs=None) -> Dict:
     """{"Spread" / "Total" / "Moneyline": (wins, decided)} for the model's leans over the last `days` days, plus
     {("Spread" / "Total", gap band): (wins, decided)} split by the size of the disagreement."""
+    cutoff = (date.today() - timedelta(days=days)).isoformat()
     if recs is None:
+        # Nov 30 (live profile: Today spent ~0.5 s of its 1.2 s here on every visit): only the window's games are read,
+        # and each league's answer is kept LEAN_TTL seconds (records move only as games are graded)
+        import time as _t
+        key = (league, days, cutoff)
+        hit = _LEAN_MEMO.get(key)
+        if hit and _t.time() - hit[0] < LEAN_TTL:
+            return dict(hit[1])
         try:
             import model_store as MS
-            recs = MS.load_game_picks(league)
+            try:
+                recs = MS.load_game_picks(league, since=cutoff)
+            except TypeError:                                   # a stand-in without the window
+                recs = MS.load_game_picks(league)
         except Exception:                                       # noqa: BLE001
-            recs = []
-    cutoff = (date.today() - timedelta(days=days)).isoformat()
+            recs = None
+        if recs is None:
+            return lean_records(league, days, recs=[])
+        res = lean_records(league, days, recs=recs)
+        if recs:
+            if len(_LEAN_MEMO) > 40:
+                _LEAN_MEMO.clear()
+            _LEAN_MEMO[key] = (_t.time(), res)
+        return dict(res)
     out = {"Spread": [0, 0], "Total": [0, 0], "Moneyline": [0, 0]}
     for r in recs or []:
         if str(r.get("kickoff") or "")[:10] < cutoff:
@@ -230,7 +276,7 @@ def band_table(league: str, recs: Optional[Dict], market: str = "Spread") -> lis
         w, n = (recs or {}).get((market, i), (0, 0))
         out.append({"Gap size": f"{word}: {band_label(i, market, league)}", "Record": f"{w}–{n - w}" if n else "—",
                     "Hit rate": round(w / n, 3) if n else None, "Graded": n,
-                    "Read": {"new": "Too few to judge", "ok": "Holding up", "losing": "Losing",
+                    "Read": {"new": "Too few to judge", "ok": "Holding up", "losing": "Losing", "even": "About break-even",
                              "fade": "Losing badly"}[verdict(w, n, True)] if n else "No games yet"})
     return out
 
@@ -295,13 +341,49 @@ def grade(r: Dict) -> str:
     rate, basis = (float(bt), "backtest") if bt is not None else ((w / n, f"{w}–{n - w}") if n >= MIN_N else (None, ""))
     if rate is None:
         return "C · pass — no track record yet"
-    if rate >= 0.55:
+    need, bar = BREAK_EVEN, 0.55
+    if fixed_spread(r):
+        # Nov 30 (pro-desk test: NHL +1.5 leans graded B on a 69% record -- a +1.5 puck line costs about -200, so it
+        # needs ~67% just to break even): a puck line / run line is judged against its own price
+        need = fixed_spread_need(r)
+        if need is None:
+            return f"C · pass — no price to judge this puck line against ({basis} {rate:.0%})"
+        bar = need + 0.03
+        if rate >= bar:
+            return f"B · small stake — {basis} {rate:.0%}, its price needs {need:.0%}"
+        if rate >= need:
+            return f"C · pass — break-even ({basis} {rate:.0%}, its price needs {need:.0%})"
+        return f"D · pass — losing at its price ({basis} {rate:.0%}, needs {need:.0%})"
+    if rate >= bar:
         return f"B · small stake — {basis} {rate:.0%}"
-    if rate >= BREAK_EVEN:
+    if rate >= need:
         return f"C · pass — break-even ({basis} {rate:.0%})"
     if rate > 0.40:
         return f"D · pass — losing ({basis} {rate:.0%})"
     return f"F · pass — the other side won ({basis} {rate:.0%})"
+
+
+FIXED_SPREAD = ("NHL", "MLB")              # puck lines / run lines: always 1.5, priced far from -110
+
+
+def fixed_spread(r: Dict) -> bool:
+    lg = (r.get("_full") or {}).get("sport") or r.get("sport")
+    return r.get("bet_market") == "Spread" and lg in FIXED_SPREAD
+
+
+def fixed_spread_need(r: Dict) -> Optional[float]:
+    """The break-even of the row's own spread price (the side it picks), or None without one."""
+    side = r.get("bet_side")
+    if side not in ("home", "away"):
+        return None
+    try:
+        import intl_picks as IP
+        import props_engine as PE
+        price = IP.spread_price_for(r.get("_full") or {}, side)
+        d = PE.decimal(price) if price is not None else None
+        return 1 / d if d else None
+    except Exception:                                           # noqa: BLE001
+        return None
 
 
 def lean_use(r: Dict) -> str:

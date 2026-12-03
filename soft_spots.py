@@ -64,6 +64,12 @@ def headline(s: Dict) -> str:
             f"({s['allowed']:.1f} a game, {s['pct']:+.0%} vs the average defense, of {s['of']} teams)")
 
 
+def stat_word(stat: Optional[str]) -> str:
+    return {"pts": "point", "reb": "rebound", "ast": "assist", "fg3m": "three", "pass_yds": "pass", "pass_td": "pass",
+            "rush_yds": "rush", "rush_td": "rush", "rec": "reception", "rec_yds": "receiving",
+            "g": "goal", "a": "assist", "sog": "shot"}.get(stat or "", "")
+
+
 def pick_for(name: str, rows: Sequence[Dict], stat: Optional[str] = None) -> Optional[Dict]:
     """The player's H2 pick on tonight's board: the one in this stat when there is one, else his strongest."""
     import re
@@ -73,7 +79,8 @@ def pick_for(name: str, rows: Sequence[Dict], stat: Optional[str] = None) -> Opt
     if not mine:
         return None
     word = {"pts": "point", "reb": "rebound", "ast": "assist", "fg3m": "three", "pass_yds": "pass", "pass_td": "pass",
-            "rush_yds": "rush", "rush_td": "rush", "rec": "reception", "rec_yds": "receiving"}.get(stat or "", "")
+            "rush_yds": "rush", "rush_td": "rush", "rec": "reception", "rec_yds": "receiving",
+            "g": "goal", "a": "assist", "sog": "shot"}.get(stat or "", "")
     same = [r for r in mine if word and word in str(r.get("market") or "").lower()]
     return max(same or mine, key=lambda r: r.get("chance") or 0)
 
@@ -89,18 +96,24 @@ FOOTBALL_STAT_SLOTS = {"QB": ("pass_yds", "pass_td", "rush_yds"),
                        "RB1": ("rush_yds", "rush_td", "rec", "rec_yds"), "RB2": ("rush_yds", "rec"),
                        "WR1": ("rec", "rec_yds", "rec_td"), "WR2": ("rec", "rec_yds", "rec_td"),
                        "WR3": ("rec", "rec_yds"), "TE1": ("rec", "rec_yds", "rec_td")}
-SPORTS = ("NFL", "NCAAF", "NBA", "NCAAMB")
+SPORTS = ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL")            # Dec 2: NHL from hockey_soft_spots' daily league table
 
 
 def family(sport: str) -> str:
-    return "football" if sport in ("NFL", "NCAAF") else "basketball"
+    return "football" if sport in ("NFL", "NCAAF") else "hockey" if sport == "NHL" else "basketball"
 
 
 def stats_for(sport: str) -> Dict[str, str]:
+    if family(sport) == "hockey":
+        import hockey_soft_spots as HSS
+        return HSS.STATS
     return FOOTBALL_STATS if family(sport) == "football" else STATS
 
 
 def slots_for(sport: str) -> Dict[str, str]:
+    if family(sport) == "hockey":
+        import hockey_soft_spots as HSS
+        return HSS.SLOTS
     return FOOTBALL_SLOTS if family(sport) == "football" else SLOT_NAME
 
 
@@ -108,7 +121,8 @@ def pairs_for(sport: str, stats: Optional[Sequence[str]] = None, slots: Optional
     """The (slot, stat) pairs worth ranking: football's by role (no QB receptions), basketball's every pair."""
     out = []
     for slot in slots or slots_for(sport):
-        allowed = FOOTBALL_STAT_SLOTS.get(slot) if family(sport) == "football" else tuple(STATS)
+        allowed = (FOOTBALL_STAT_SLOTS.get(slot) if family(sport) == "football"
+                   else tuple(stats_for(sport)))
         out += [(slot, st) for st in (allowed or ()) if stats is None or st in stats]
     return out
 
@@ -161,7 +175,7 @@ def spots_any(sport: str, summary: Dict, tonight: Sequence[Tuple], depth_of: Cal
             except Exception:                                   # noqa: BLE001
                 lst = []
             players = ([p for p in lst if p.get("avg_min") is None or p["avg_min"] >= 10][:4] if fam == "basketball"
-                       else lst[:1])
+                       else lst[:3] if fam == "hockey" else lst[:1])
             out.append({"defense": names.get(de, de), "offense": names.get(off, off), "slot": slot, "stat": st,
                         "allowed": rec[0], "rank": rec[1], "pct": rec[2], "of": len(tb), "game": label, "time": when,
                         "players": players, "grade": letter(rec[1], len(tb)), "sport": sport})
@@ -244,6 +258,10 @@ def depth_fn(sport: str, data: Dict, out: Optional[set] = None) -> Callable:
     def depth_of(team):
         if team not in cache:
             d = {}
+            if sport == "NHL":                                  # Dec 2: saved with the league table
+                d = (data.get("depth") or {}).get(str(team)) or {}
+                cache[team] = without_out(d, out or set()) if out else d
+                return cache[team]
             if sport == "NBA" and data.get("pgames"):
                 d = PM.usage_depth(data["pgames"], team, "NBA", last_n=10)
             d = d or depth_from_allowed(data.get("allowed") or {}, team)
@@ -300,11 +318,31 @@ def match_game(sport: str, games: Sequence[Dict], away: str, home: str) -> Optio
 _league_cache = None
 
 
+class _NoLeagueGames(Exception):
+    """Raised inside the cached load so an empty answer (a schedule read that failed) is never kept for 3 hours."""
+
+
+def _load_league_or_raise(sp: str, d: str) -> Dict:
+    r = load_league(sp, d)
+    if not r.get("games"):
+        raise _NoLeagueGames(d)
+    return r
+
+
 def cached_league(sport: str, day: str) -> Dict:
-    """load_league, cached 3 hours and shared by every card and page that needs it."""
+    """load_league, cached 3 hours and shared by every card and page that needs it -- All picks' cards and (Nov 30)
+    the Soft spots page, which built the same bundle in a cache of its own (3.6 s live on whichever came first)."""
     global _league_cache
+    if sport == "NHL":                                          # Dec 2: built daily by warm-slates, read here
+        import hockey_soft_spots as HSS
+        rec = HSS.saved(str(day)[:10]) or {}
+        return dict(rec, games=rec.get("games") or []) if rec.get("summary") else {"games": rec.get("games") or [],
+                                                                                    "pending": True}
     import streamlit as st
     if _league_cache is None:
         _league_cache = st.cache_data(ttl=10800, show_spinner="Reading the league's defenses…", max_entries=8)(  # Nov 27: 3 h -- defenses change when games end
-            lambda sp, d: load_league(sp, d))
-    return _league_cache(sport, str(day)[:10])
+            _load_league_or_raise)
+    try:
+        return _league_cache(sport, str(day)[:10])
+    except _NoLeagueGames:
+        return {"games": []}

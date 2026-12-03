@@ -22,6 +22,7 @@ is the full working ledger (log a bet, settle it, see raw numbers update) for ac
 the record. See Bet Log's own docstring for the same note from its side.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import pandas as pd
@@ -162,7 +163,7 @@ h2.metric("Bets tracked (with closing lines)", clv_n,
                "openly; it tells you exactly how much to trust the numbers.")
 h3.metric("Beat-close rate", f"{summ['beat_close_rate']:.0f}%" if summ["beat_close_rate"] is not None else "—",
           help="Share of bets that beat the closing line.")
-h4.metric("Record (settled)", f"{summ['wins']}–{summ['losses']}",
+h4.metric("Record (settled, every bet)", f"{summ['wins']}–{summ['losses']}",
           help="Wins–losses on settled bets. Win-rate is noisier than CLV over small samples, so "
                "we lead with CLV.")
 
@@ -263,7 +264,7 @@ with st.expander("Full per-market breakdown"):
              "Hit rate": (f"{m['hit_rate']*100:.0f}%" if m["hit_rate"] is not None else "—"),
              "Avg CLV": (f"{m['avg_clv']:+.1f}%" if m["avg_clv"] is not None else "—"),
              "CLV sample": m["clv_n"]} for m in mkt]
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 # ------------------------------------------------------------------ calibration
 st.divider()
@@ -342,7 +343,7 @@ if settled:
             "Model %": (f"{b['model_prob']*100:.0f}%" if b.get("model_prob") is not None else "—"),
             "CLV": (f"{clv:+.1f}%" if clv is not None else "—"),
         })
-    st.dataframe(pd.DataFrame(rec), hide_index=True, width="stretch")
+    _cl.auto_table(pd.DataFrame(rec), hide_index=True, width="stretch")
 else:
     st.caption("Settled selections show up here as results come in.")
 

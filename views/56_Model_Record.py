@@ -5,6 +5,7 @@ Only the model's record: nothing here comes from anyone's Bet Log, so it is safe
 Numbers come from model_record.py (each sport's latest morning review and the Game Lab records). Read-only: it writes
 nothing and spends no Odds API credits.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import pandas as pd
 import streamlit as st
 
@@ -16,6 +17,10 @@ C.base_css()
 C.page_header("📊", "Model Record",
               "How the model's picks have actually graded over the last 30 days, by sport and pick type. Every row "
               "shows how many picks it rests on and the 90% range around its hit rate.")
+# Dec 2 (owner: "Official Record and Track Record may be confusing"): one record of bets, and this page is research
+st.info("🏁 **H2's betting record is the Official record** (Track record → Official record): every pick H2 presents "
+        "as a bet since Dec 2, 2026, with its profit and ROI. This page is the research history behind it — how each "
+        "kind of pick has graded, including the ones H2 doesn't bet.")
 
 live = [s.key for s in sports.enabled_sports() if sports.in_season(s.key)]
 
@@ -41,7 +46,7 @@ except Exception as _exc:                                       # noqa: BLE001
 C.section_header("🧾", "Report card: the picks we flag, at the prices we showed")
 _rc = _card(tuple(k for k in live if sports.get(k).has_projections), PE._et_today())
 if _rc:
-    st.dataframe(pd.DataFrame(RC.table(_rc)), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame(RC.table(_rc)), hide_index=True, width="stretch",
                  column_config={"Needed": st.column_config.TextColumn(help="The hit rate those prices needed to break "
                                                                            "even"),
                                 "Beat the close": st.column_config.TextColumn(
@@ -71,7 +76,7 @@ with st.expander("🏦 Bankroll risk — the 💰 staking plan over a 90-day sea
     import bankroll_sim as _BS
     _bs = _BS.load()
     if _bs and (_bs.get("record") or _bs.get("no_edge")):
-        st.dataframe(pd.DataFrame(_BS.rows(_bs)), hide_index=True, width="stretch")
+        _cl.auto_table(pd.DataFrame(_BS.rows(_bs)), hide_index=True, width="stretch")
         st.caption(f"From a 100u bankroll (1u = 1%), replaying {_bs['picks']} graded 💰 picks over {_bs['days']} slates "
                    f"(hit {_bs['hit_rate']:.0%}, the prices needed {_bs['needed']:.0%}; about "
                    f"{_bs['avg_day_units']:.1f}u staked a day) — flat 1u a pick (the plan since Nov 21), 5u a day at "
@@ -81,14 +86,14 @@ with st.expander("🏦 Bankroll risk — the 💰 staking plan over a 90-day sea
         st.caption("The simulation runs with the morning review; it appears after the next one.")
 
 with st.expander("📐 The rules in force, and each one's record since it began", expanded=False):
-    st.dataframe(pd.DataFrame(_RU.table()), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame(_RU.table()), hide_index=True, width="stretch",
                  column_config={"What it is": st.column_config.TextColumn(width="large")})
     from datetime import date as _date, timedelta as _td
     _yest = (_date.fromisoformat(PE._et_today()) - _td(days=1)).isoformat()
     _rr = _rule_recs(_yest)
     if _rr:
         _names = {"strong": "⭐ Strongest picks", "money": "💰 props", "games": "💰 game lines"}
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Picks": _names[r["kind"]] + ("" if r["sport"] == "ALL" else f" · {r['sport']}"),
             "Rule": f"v{r['v']} since {r['since']}", "Record": f"{r['hits']}–{r['misses']}",
             "Hit rate": f"{r['hit_rate']:.0%}", "Needed": f"{r['needed']:.0%}" if r.get("needed") else "—",
@@ -107,7 +112,7 @@ with st.expander("📐 The rules in force, and each one's record since it began"
         _so = []
     st.markdown("**Automatic shut-off** — re-scored every morning over the last 60 days")
     if _so:
-        st.dataframe(pd.DataFrame(_so), hide_index=True, width="stretch")
+        _cl.auto_table(pd.DataFrame(_so), hide_index=True, width="stretch")
     else:
         st.caption("No market is switched off or on watch.")
     st.caption(f"⛔ Off: {150}+ graded picks losing even at the top of their 90% range, or the market moving against "
@@ -133,13 +138,13 @@ COLS = {"Hit rate": st.column_config.NumberColumn(format="percent"),
 
 C.section_header("🎯", "Player props")
 if props:
-    st.dataframe(pd.DataFrame(props), hide_index=True, width="stretch", column_config=COLS)
+    _cl.auto_table(pd.DataFrame(props), hide_index=True, width="stretch", column_config=COLS)
 else:
     st.info("No graded prop picks in the last 30 days yet.")
 
 C.section_header("🏟️", "Game lines")
 if lines:
-    st.dataframe(pd.DataFrame(lines), hide_index=True, width="stretch", column_config=COLS)
+    _cl.auto_table(pd.DataFrame(lines), hide_index=True, width="stretch", column_config=COLS)
 else:
     st.info("No graded game-line leans in the last 30 days yet.")
 
@@ -150,7 +155,7 @@ try:
 except Exception:                                               # noqa: BLE001
     _lh = []
 if _lh:
-    st.dataframe(pd.DataFrame(_lh), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame(_lh), hide_index=True, width="stretch",
                  column_config={"Over rate": st.column_config.NumberColumn(format="percent"),
                                 "Avg vs line": st.column_config.NumberColumn(format="%+.2f")})
     st.caption("Every player prop the model read, graded against the book's posted line at the time — whatever the "

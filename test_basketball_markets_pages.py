@@ -182,6 +182,10 @@ def test_the_parlay_pages_run_with_the_new_markets_in_the_pool(monkeypatch, page
 def test_best_bets_opens_with_a_start_here_shortlist_above_the_full_board(monkeypatch):
     # Nov 16: something to look at first, before eight filters and the whole board
     _patch_board(monkeypatch)
+    import start_here as SH                                     # Dec 2: no raw-chance fallback -- a tagged pick
+    monkeypatch.setattr(SH, "shortlist", lambda *a, **k: [{"pick": "Player 1 Points Over 22.5", "chance": 0.58,
+                        "price": "-110 at DraftKings", "game": "Away @ Home", "time": "7:00 PM", "lock": False,
+                        "money": False, "standing": SH.WINNING, "record": "12-8"}])
     at = _run("1_#U2b50_Best_Bets.py")
     assert not at.exception, [e.value for e in at.exception]
     text = " ".join(m.value for m in at.markdown)

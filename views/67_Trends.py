@@ -12,6 +12,8 @@ import pandas as pd
 import pytz
 import streamlit as st
 
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
+
 import components as C
 import sports
 import trends as TR
@@ -70,7 +72,7 @@ key_of = {"Market": lambda r: r.get("m"), "Side": lambda r: r.get("s"), "Chance 
 tab = TR.group(pick, key_of)
 if by in ("Chance band", "Week"):
     tab.sort(key=lambda x: x["group"])
-st.dataframe(pd.DataFrame([{by: t["group"], "Reads": t["n"], "Hit": t["hit"], "Model said": t["said"],
+_CL.auto_table(sport=_active.key, data=pd.DataFrame([{by: t["group"], "Reads": t["n"], "Hit": t["hit"], "Model said": t["said"],
                             "Return per $1": t["roi"]} for t in tab]), hide_index=True, width="stretch",
              column_config={"Hit": st.column_config.NumberColumn(format="percent"),
                             "Model said": st.column_config.NumberColumn(format="percent"),

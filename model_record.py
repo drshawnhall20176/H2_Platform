@@ -14,7 +14,8 @@ from typing import Callable, Dict, Iterable, List, Optional
 
 import pick_records as PR
 
-STATUS = {"new": "Small sample", "ok": "Holding up", "losing": "Losing", "fade": "Losing badly"}
+STATUS = {"new": "Small sample", "ok": "Holding up", "even": "About break-even", "losing": "Losing",
+          "fade": "Losing badly"}
 LINE_MARKETS = ("Spread", "Total", "Moneyline")
 LINE_LEAGUES = ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL")      # the Game Labs; a league with no graded leans adds no rows
 BREAK_EVEN_110 = 0.524
@@ -56,9 +57,25 @@ def lines_table(leagues: Iterable[str], records_for: Optional[Callable] = None) 
     return out
 
 
+LH_TTL = 900
+_LH_MEMO: Dict[str, tuple] = {}
+
+
 def line_history(sport: str) -> List[Dict]:
     """Nov 25 (PropSeason scrub item 6): how often the books' posted prop lines went over, per market, from the sport's
-    latest morning review (postgame.line_record over its 30-day window). [] until a review carries it."""
+    latest morning review (postgame.line_record over its 30-day window). [] until a review carries it.
+    Nov 30: kept 15 min per sport (the review changes once a morning); an empty answer isn't kept."""
+    import time as _t
+    hit = _LH_MEMO.get(sport)
+    if hit and _t.time() - hit[0] < LH_TTL:
+        return [dict(r) for r in hit[1]]
+    out = _line_history(sport)
+    if out:
+        _LH_MEMO[sport] = (_t.time(), out)
+    return [dict(r) for r in out]
+
+
+def _line_history(sport: str) -> List[Dict]:
     try:
         import model_store as MS
         for m in MS.daily_review_mornings(sport)[:3]:

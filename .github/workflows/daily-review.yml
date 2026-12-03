@@ -68,6 +68,18 @@ jobs:
         run: |
           if [ -n "$MORNING" ]; then python daily_review.py --date "$MORNING"; else python daily_review.py; fi
 
+      # Dec 1 (owner: King of the Court post for the Discord): grade last night's kept board for the next post's receipt
+      - name: King of the Court grade
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python kotc.py grade || true
+      # Dec 1: the game models' margin size and total level, refit from their own graded games (game_calibration.py)
+      - name: Game model margin / total calibration
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python game_calibration.py fit || true
       # Nov 20: refit the game-line Money Score on every graded game (money_score.py) -- the fit today's games use
       - name: Money Score refit
         if: always()
@@ -81,6 +93,18 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python props_money.py fit || true
+      # Nov 30: the earned chance's last check -- how the picks the boards showed actually did (shown_cal.py)
+      - name: Shown-pick calibration refit
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python shown_cal.py fit || true
+      # Nov 30 (capper item 3): which markets move toward our picks after we post them (bet early) or away (wait)
+      - name: Bet timing refit
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python bet_timing.py fit || true
       # Nov 23: football prop candidate rules' forward record (candidate_rules.py), once a day
       - name: Candidate prop rules
         if: always()
@@ -97,6 +121,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python pick_ledger.py grade || true
+      # Dec 1 (owner: H2's own number): did the market move toward the model's number after it was first seen
+      - name: H2 number vs the close
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python h2_line.py grade || true
       # Nov 22: Hot Tickets' first scheduled run never started (GitHub starts new schedules late). The morning review
       # runs every hour, so it's the backup poster: from 8:30 AM ET, posts today's tickets if nothing has gone out
       # (posted once a day -- hot-tickets.yml and this see each other), and yesterday's recap right after grading.
@@ -111,6 +141,20 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python shutoff.py || true
+      # Dec 1 (owner: automate the conductor's calls, with reasons, until he decides himself): the auto-conductor
+      # decides today's open Morning orders (orders.py). Runs every firing: only orders not yet decided are touched, so
+      # tonight's bets get their call once the boards are built. Off when he switches it off on the page.
+      - name: Auto-conductor (orders.py, Dec 1)
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: timeout 900 python orders.py auto || true
+      # Dec 1: grade the long-shot finder's boards (singles, same-game parlays) -- also graded by each long-shot scan
+      - name: Long-shot finder grading (pocket_sgp.py, Dec 1)
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: timeout 600 python pocket_sgp.py grade || true
       - name: Data checks (data_checks.py, Nov 21)
         if: always()
         env:

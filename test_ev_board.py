@@ -78,3 +78,37 @@ def test_excluded_exchange_still_shapes_the_fair_price():
            "pickem": {"novig": {"over": {"price": 127}, "under": {"price": -144}}}}
     rows = EV.find([off], "NBA", exclude=EV.EXCHANGES, min_ev=0.0)
     assert rows and all(r["book"] != "novig" for r in rows)
+
+
+def test_offshore_and_model_disagree_nov30():
+    import ev_board as EV
+    assert "bovada" in EV.OFFSHORE and "draftkings" not in EV.OFFSHORE
+    assert EV.model_disagrees(0.47, 0.50) and not EV.model_disagrees(0.49, 0.50)
+    assert not EV.model_disagrees(None, 0.5) and not EV.model_disagrees(0.3, None)
+    off = {"player": "X", "market": "player_points", "point": 20.5, "home_team": "H", "away_team": "A",
+           "over": {"bovada": 130, "draftkings": -110, "fanduel": -110, "betmgm": -110, "caesars": -110},
+           "under": {"bovada": -160, "draftkings": -110, "fanduel": -110, "betmgm": -110, "caesars": -110}}
+    assert any(r["book"] == "bovada" for r in EV.find([off], "NBA"))
+    assert not any(r["book"] == "bovada" for r in EV.find([off], "NBA", exclude=EV.EXCHANGES + EV.OFFSHORE))
+
+
+def test_sharp_vs_retail_arbs_middles_dec1():
+    import ev_board as EV
+    off = {"player": "A", "market": "player_points", "point": 20.5, "home_team": "H", "away_team": "V", "event_id": "e",
+           "over": {"fanduel": -140, "draftkings": -110, "betmgm": -110, "caesars": -110},
+           "under": {"fanduel": 115, "draftkings": -110, "betmgm": -110, "caesars": -110}}
+    sv = EV.sharp_vs_retail([off], "NBA")
+    assert len(sv) == 1 and sv[0]["side"] == "Over" and sv[0]["gap"] > 0.05 and sv[0]["sharp_books"] == ["fanduel"]
+    arb = {"player": "B", "market": "player_points", "point": 10.5, "over": {"draftkings": 110, "betmgm": -120},
+           "under": {"draftkings": -130, "betmgm": 105}}
+    a = EV.arbs([arb])
+    assert len(a) == 1 and a[0]["over_book"] == "draftkings" and a[0]["under_book"] == "betmgm" and a[0]["margin"] > 0
+    flat = dict(off, over={"draftkings": -110, "betmgm": -110}, under={"draftkings": -110, "betmgm": -110})
+    assert EV.arbs([flat]) == []
+    lo = {"player": "C", "market": "player_points", "point": 19.5, "event_id": "e",
+          "over": {"draftkings": -105}, "under": {"draftkings": -115}}
+    hi = {"player": "C", "market": "player_points", "point": 21.5, "event_id": "e",
+          "over": {"betmgm": -120}, "under": {"betmgm": -105}}
+    m = EV.middles([lo, hi])
+    assert len(m) == 1 and m[0]["window"] == 2.0 and m[0]["over_book"] == "draftkings" and m[0]["under_book"] == "betmgm"
+    assert m[0]["miss_cost"] < 0.06 and m[0]["hit_both"] > 0.9

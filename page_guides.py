@@ -226,6 +226,85 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
     "63": ("Every alternate line's last-10 hit rate next to the hit rate its price needs.",
            "A rung that hits more often than its break-even has been paying; this is history, not a forecast.",
            "Use it alongside the long-shot picks to see which rungs have held up."),
+    "69": ("Which markets have earned a bet, sport by sport: ✅ Play, 👀 Watch or ⛔ Pass, from every pick the boards "
+           "showed in the last 45 days.",
+           "Record and Return are at the price each pick first showed, one unit each. Beat the close = how often the "
+           "line or price moved our way before the game.",
+           "Bet the ✅ markets, follow the 👀 ones on paper, skip the ⛔ ones until their record turns."),
+    "81": ("Everything only you can do today, found and ranked: bets with the best price at your books, the long-shot "
+           "finder's side bets, book housekeeping and calls outside the conductor's rules.",
+           "Each item has choices and a default (what happens if you don't answer). Prices are the latest saved at each "
+           "book for the same line; side bets are the long-shot finder's best singles and same-game parlays.",
+           "Tap a choice and press its button: bets go to your Bet Log at that book and price. Paste capper picks "
+           "from Discord to lock them, and copy the members' poll."),
+    "86": ("The official record's picks, checked against each player's recent games: kept, flipped or swapped.",
+           "One pick per player. Kept when his recent games back the official pick, flipped when they clearly back the "
+           "other side, swapped to another prop the model has at 60%+ that his games also back. Its own graded record.",
+           "Use the 📣 picks for slips; check the full record below, winners and losers, before you trust one."),
+    "85": ("Every price edge and newly ruled-out player the alert bot found, newest first.",
+           "The bot checks every half hour from 11 AM to 2 AM ET; a price edge is a major book paying 4%+ over the other "
+           "books' fair price, a ruled-out player one ESPN newly lists out who has props posted.",
+           "Pick a day to see what it found. Prices move fast, so check yours before betting."),
+    "84": ("A short daily report on the Ravens, Commanders, Capitals and Wizards: last result, next game, the line, "
+           "the injury report and the day's headlines.",
+           "Facts come from ESPN each morning; the writer adds a take and a byline and publishes it. Every edition is "
+           "kept in the archive below.",
+           "Pick a date to read an older edition, or download one as text to share."),
+    "83": ("Where the soft corners are: every entry point the scout found, graded, ranked by kind, venue and timing.",
+           "Every 20 minutes during game windows the scout compares each sportsbook price with the exchanges' and the "
+           "other books' no-vig price, and each pick'em line with the sportsbooks' line. Logged as paper, first "
+           "sighting only; graded each morning from the box scores.",
+           "Look for a ground with a positive ROI over 150+ graded entries: that is the next candidate for the "
+           "Official record. Nothing here is a pick."),
+    "82": ("The official record: every pick H2 presents as a bet from Dec 2, 11 AM ET, with its profit and ROI.",
+           "Each pick is captured the first time it is shown, before its game, at the price and book (or app) shown "
+           "then, at a fixed stake (Core 1 u, Value ½ u, pick'em 1 u), and graded from the box score. Pick'em legs "
+           "are scored at the price that breaks the app's 3-pick power entry even.",
+           "Judge H2 by this page: nothing is removed, re-priced or added after a game starts. The archive below is "
+           "what the records said before the baseline."),
+    "70": ("The day's decisions in one place: what to publish, pause, keep testing and bet.",
+           "Each order says why (its 45-day record and the close). Approve a ⏸ Pause and that market leaves 💰, 🔒 and "
+           "the strongest list from today.",
+           "With 🤖 Auto-conductor on, the platform makes every call each morning and writes why, with the rule it used — "
+           "read the reasons, change any you disagree with, and switch it off when you're ready to decide yourself. "
+           "The Experiment log shows what happened after."),
+    "79": ("Every pick the tool is suggesting today, with the conductor's call on each: 🟢 Bet, 🟡 Small test, "
+           "📝 Paper or ⛔ Skip.",
+           "🟢 = on tonight's card or a proven market (full stake). 🟡 = a market still proving itself (half stake). "
+           "📝 = a rule still on paper. ⛔ = its market is paused or losing. Each row says why in one line.",
+           "Place the 🟢 rows at your book, untick what you skipped, and press Log. The Test list has the full numbers."),
+    "80": ("Side bets the bot finds in every player's alt ladder: singles and same-game parlays.",
+           "Singles are rungs worth more than their price at the honest chance. Each parlay is built on one or two value "
+           "long shots plus the likeliest legs of the same game, and says what price your book must pay to be worth it.",
+           "Pocket stakes only (two to five dollars). Log what you play; the record shows singles, parlays and parlays one leg short."),
+    "71": ("Every change to the model and its rules, dated.",
+           "Pick a change to see the shown picks' record in the 30 days before and after it.",
+           "Log your own changes by hand too, so every result has a reason next to it."),
+    "72": ("H2's own number on every prop it has a view on, kept the first time a board sees it.",
+           "Beat the move = how often the line later moved toward H2's number (50% is a coin).",
+           "The biggest gaps are where H2 disagrees most with the book: watch which way they move."),
+    "73": ("Cappers scored the way the model is: one unit a pick at their price, and the close.",
+           "Picks lock when saved and before the game; the morning job grades them.",
+           "Rank by beat-the-close over a real sample before you hand anyone a bigger chair."),
+    "74": ("Where tonight's action is stacked: H2's published picks by game, your open tickets, what members played.",
+           "A stack is 3+ picks on one game leaning the same way: one game script sinks them together.",
+           "Size stacked games down, and tally members' plays from Discord to see what the room follows."),
+    "75": ("Your sportsbook accounts: balances, limits and each book's record from your Bet Log.",
+           "Usable = not limited, with money in it. Best prices can route to only those books.",
+           "Log the day a book limits you, and spread action before it happens."),
+    "76": ("What H2 owns that nobody can rebuild, counted, and the files a buyer would ask for.",
+           "Timestamped data can't be recreated later; that's what makes it licensable.",
+           "Build the shown-picks file before any partner conversation: it's what they audit first."),
+    "77": ("Members, usage and unit economics.",
+           "Usage is counted by the sites (counts only); the month-by-month numbers are yours.",
+           "Enter each month; the cost and revenue per member are worked out for you."),
+    "78": ("The responsible-gaming checklist, the members' footer switch and the helpline every page quotes.",
+           "Items the site can check are ticked for you; tick the rest when done and note how.",
+           "Turn the footer on before any partner or paid launch; have a lawyer review terms and state rules."),
+    "68": ("Tonight's pocket plays: small-stake long shots still worth their price on a normal night.",
+           "Chance is the honest chance after the long shots' own record; Book says is the price's chance. ✅ Proven "
+           "market = long shots there have made money; 🧪 Unproven = a value read in a market that hasn't yet.",
+           "A few dollars each, one per player; expect most to miss. Tick the box at the left of a row for his card, and check the price first."),
     "66": ("Every book price that pays more than the market says the bet is worth.",
            "Fair chance is the no-vig chance from the other books at the same line. Edge is what each dollar bet is worth "
            "above that. The model's own chance shows beside it but plays no part in the edge.",

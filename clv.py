@@ -17,6 +17,42 @@ from collections import defaultdict
 from typing import Dict, Iterable, Optional
 
 PROB_STEP = 0.01
+SAME_LINE_MAX = 0.20     # an implied-chance change this big means the line itself changed (betlog.CLOSE_MAX_MOVE)
+
+
+# --------------------------------------------------------------------------- THE definition (Dec 2, owner: "a house
+# divided cannot stand"). Before today four modules each had their own: the shown-pick ledger (price, 1 point), the
+# model reads (no-vig chance, 1 point), the Bet Log (any move at all, over every bet) and the rates' denominators
+# (of the picks that moved vs of every pick). Every page now asks these three functions.
+def price_mark(price0, price1) -> Optional[str]:
+    """Same line: "beat" when the closing price for our side implies 1+ point more chance than the price we got (the
+    market came to us), "lost" when 1+ point less, "same" in between; None without both prices or when the change is
+    too big to be the same line."""
+    i0, i1 = _imp(price0), _imp(price1)
+    if i0 is None or i1 is None or abs(i1 - i0) > SAME_LINE_MAX:
+        return None
+    d = i1 - i0
+    return "beat" if d >= PROB_STEP else "lost" if d <= -PROB_STEP else "same"
+
+
+def mark(kind: str, side: Optional[str], line0, price0, line1, price1) -> Optional[str]:
+    """beat / lost / same for one pick from its entry to its close. A line that moved our way is a beat, against us a
+    loss (prop: Over wants the line to go up after we took it, Under down; "spread": our side's number, the market now
+    asking more of it is a beat); on the same line, price_mark. kind: "prop", "spread" or "ml"."""
+    move = None
+    if kind in ("prop", "spread") and line0 is not None and line1 is not None:
+        l0, l1 = float(line0), float(line1)
+        move = ((l1 - l0) if side == "Over" else (l0 - l1)) if kind == "prop" else (l0 - l1)
+    if move:
+        return "beat" if move > 0 else "lost"
+    return price_mark(price0, price1)
+
+
+def beat_rate(marks) -> Optional[float]:
+    """Of the picks whose price or line moved, the share that moved our way (0-1); None when none moved."""
+    marks = list(marks)
+    b, l_ = marks.count("beat"), marks.count("lost")
+    return b / (b + l_) if (b + l_) else None
 
 
 def _imp(a) -> Optional[float]:
@@ -47,18 +83,13 @@ def of(row: Dict, entry: str = "bet") -> Optional[Dict]:
     l0, l1 = float(row[f"{entry}_line"]), float(row["line"])
     move = (l1 - l0) if side == "Over" else (l0 - l1)
     out = {"tag": row.get(f"{entry}_use_tag"), "side": side, "line_move": move, "prob_move": None}
-    if move > 0:
-        out["result"] = "beat"
-    elif move < 0:
-        out["result"] = "lost"
-    else:
+    k = "over_price" if side == "Over" else "under_price"
+    m = mark("prop", side, l0, row.get(f"{entry}_{k}"), l1, row.get(k))      # Dec 2: the one definition
+    if not move:
         p0 = _nv(side, row.get(f"{entry}_over_price"), row.get(f"{entry}_under_price"))
         p1 = _nv(side, row.get("over_price"), row.get("under_price"))
-        if p0 is None or p1 is None:
-            out["result"] = "same"
-        else:
-            out["prob_move"] = p1 - p0
-            out["result"] = "beat" if p1 - p0 >= PROB_STEP else "lost" if p0 - p1 >= PROB_STEP else "same"
+        out["prob_move"] = None if p0 is None or p1 is None else p1 - p0   # kept for display only
+    out["result"] = m or "same"
     return out
 
 
@@ -67,7 +98,10 @@ def pick_clv(row: Dict) -> Optional[str]:
     to its last pre-game view -- the market's verdict on the pick, known long before enough wins and losses are."""
     if row.get("side") not in ("Over", "Under"):
         return None
-    c = of(dict(row, first_side=row["side"]), "first")
+    # Dec 2: from the moment the read was first shown as a bet when it was (what a member could have taken), else from
+    # the first read -- the same starting point the shown-pick ledger uses
+    entry = "bet" if row.get("bet_ts") and row.get("bet_line") is not None else "first"
+    c = of(dict(row, **{f"{entry}_side": row["side"]}), entry)
     return c["result"] if c else None
 
 

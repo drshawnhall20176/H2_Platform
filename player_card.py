@@ -16,7 +16,7 @@ Recent games come from the play's own reads (slate_props: "_values", newest firs
 """
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import h2_brand as HB
 
@@ -85,6 +85,114 @@ def trend(values: List[float], line, side: str, n: int = 5) -> Optional[Dict]:
     return {"text": f"Trend split ({k} of {len(vals)})", "tone": "split"}
 
 
+# Nov 30 (owner: "the card may say under but on the same card the trend shows the over ... without much of an
+# explanation"; research tools/trend_study.py on every graded read with 5+ earlier games, Oct 11 - Nov 29):
+#   NBA, 9,172 reads: the model's side won 50.2% when his last 5 agreed and 49.7% when they disagreed -- the trend alone
+#   predicted about as well as a coin. BUT when his last 5 ALL went the other way, the model's side won only 41% (173).
+#   Calibration (Brier, lower is better): the books' no-vig chance 0.247, a coin 0.250, last-10 rate 0.259, the
+#   model's own chance 0.271 -- the books' price is the best single guide, and the model's raw chance is worse than a
+#   coin on its own. The earned chance (books + the share of the model's disagreement its record has earned) is the one
+#   to read. NHL: the books 0.201, the model 0.207, last-10 0.218.
+TREND_STUDY = {"NBA": {"n": 173, "won": 0.41, "reads": 9172}}
+
+
+NO_LEAN = 0.01          # within a point of 50%: no lean either way
+
+
+def verdict(p: Dict, sport: str = "") -> Optional[Dict]:
+    """One line at the top of the card that reconciles its signals: {"tone": ok / caution / pass, "text"}. The side
+    stays the board's; this says whether to trust it, and why when the recent games disagree."""
+    side, line = p.get("Side") or "", _f(p.get("Line"))
+    if side not in ("Over", "Under") or line is None:
+        return None
+    other = "Over" if side == "Under" else "Under"
+    vals = [v for v in (p.get("_values") or []) if v is not None][:5]
+    k = sum(cleared(v, line, side) for v in vals) if len(vals) >= 4 else None
+    earned_, need = _f(p.get("_earned")), None
+    try:
+        import props_money as PMS
+        need = PMS.needed(p.get("RealPrice"), bool(p.get("Pickem")) or p.get("RealPrice") is None)
+    except Exception:                                           # noqa: BLE001
+        need = None
+    books = _f(p.get("MarketProb")) if not p.get("Pickem") else None
+    st_ = TREND_STUDY.get(sport)
+    if k == 0 and len(vals) >= 5:
+        txt = (f"**Pass.** His last {len(vals)} games all went {other}. When every one of a player's last five went "
+               f"against the model's side, that side won only "
+               + (f"{st_['won']:.0%} of the time ({st_['n']} {sport} picks)" if st_ else "about 4 times in 10")
+               + " — on this pattern the recent games have been right more often than the model.")
+        return {"tone": "pass", "text": txt}
+    import pick_gate as PG                                      # Dec 2 (scrub: a card that argues with itself)
+    proj = _f(p.get("Projection"))
+    if PG.against_projection({"side": side, "line": line, "projection": proj}):
+        return {"tone": "caution",
+                "text": (f"**No lean — the pick and the projection disagree.** The board's side is {side} {line:g}, "
+                         f"but the projection ({proj:.1f}) is on the {other} side. The {side} comes from the books' "
+                         f"price, not from the model's own number — not a bet either way.")}
+    if PG.cold(sport, p.get("Market"), side):
+        return {"tone": "caution",
+                "text": (f"**{side} — a cold market, not a bet.** {p.get('Market')} {side} calls have been hitting "
+                         f"well below their stated chance lately; it stays off the picks until its record recovers.")}
+    if earned_ is not None and need is not None and earned_ < need:
+        # Dec 2 (owner: Ngongba rebounds -- "Lean Over" while the Over's earned chance was 47.6%): the lean follows
+        # the EARNED chance, not the projection. Under 50% for the projected side, the lean is the other side;
+        # within NO_LEAN of 50%, no lean. The projection itself is still shown below.
+        if abs(earned_ - 0.5) <= NO_LEAN:
+            head = (f"**No lean, not a bet.** The pick is {side}, but its earned chance is {earned_:.1%} — "
+                    f"a coin flip")
+        elif earned_ < 0.5:
+            head = (f"**Lean {other}, not a bet.** The pick is {side}, but the {side}'s earned chance is "
+                    f"{earned_:.1%}, so the {other} is the likelier side (about {1 - earned_:.1%}) — still not enough "
+                    f"to bet")
+        else:
+            head = f"**Lean {side}, not a bet.** Its earned chance is {earned_:.1%}"
+        txt = (head + f", under the {need:.1%} "
+               + ("this price needs" if p.get("RealPrice") is not None and not p.get("Pickem")
+                  else "a pick'em line needs (no sportsbook price yet)") + " to break even.")
+        if k is not None and k <= 2:
+            txt += f" His recent games also point the other way ({len(vals) - k} of {len(vals)} went {other})."
+        return {"tone": "caution", "text": txt}
+    why = []
+    if books is not None:
+        why.append(f"the books put the {side} at {books:.0%}" + (" too" if books >= 0.5 else ""))
+    if earned_ is not None:
+        why.append(f"its earned chance is {earned_:.0%}")
+    if k is not None and k <= 2:
+        txt = (f"**{side}, even though {len(vals) - k} of his last {len(vals)} went {other}.** "
+               + ("; ".join(why).capitalize() + ". " if why else "")
+               + "A short run of recent games has predicted about as well as a coin flip"
+               + (f" ({st_['reads']:,} {sport} reads)" if st_ else "")
+               + "; the books' price and the earned chance have been the better guides. See below for why the "
+                 "projection differs from his form.")
+        return {"tone": "caution", "text": txt + _stake_line(earned_, p) + _timing_line(p, sport)}
+    txt = f"**{side}.** " + ("; ".join(why).capitalize() + "" if why else "The model's side")
+    if k is not None:
+        txt += f", and his recent games agree ({k} of {len(vals)})" if k >= 3 else ""
+    return {"tone": "ok", "text": txt + "." + _stake_line(earned_, p) + _timing_line(p, sport)}
+
+
+def _timing_line(p: Dict, sport: str) -> str:
+    """Nov 30 (capper item 3): bet early or no rush, from how this market has moved after our picks posted."""
+    try:
+        import bet_timing as BT
+        t = BT.tag_for(sport, p.get("Market"))
+    except Exception:                                           # noqa: BLE001
+        return ""
+    return f" {t}." if t else ""
+
+
+def _stake_line(earned_, p: Dict) -> str:
+    """Nov 30 (capper item 2): how much, at this price -- quarter Kelly on the earned chance (sportsbook prices only)."""
+    if earned_ is None or p.get("Pickem") or p.get("RealPrice") is None:
+        return ""
+    try:
+        import staking as SK
+        t = SK.text(earned_, p.get("RealPrice"))
+    except Exception:                                           # noqa: BLE001
+        return ""
+    return f" **{t}.**" if t else ""
+
+
 def form_gap(p: Dict, blowout: Optional[str] = None, n: int = 7) -> Optional[str]:
     """Why the projection sits away from his recent average, when it does by 0.75+ (or 5%): his projected minutes, the
     matchup and the blowout risk -- the pieces the projection is built from."""
@@ -121,7 +229,8 @@ def form_gap(p: Dict, blowout: Optional[str] = None, n: int = 7) -> Optional[str
 
 
 def bar_chart(rows: List[Dict], line: Optional[float], projection: Optional[float], label: str,
-              proj_label: str = "Projection"):
+              proj_label: str = "Projection", longshot: Optional[Tuple[float, str]] = None):
+    """Nov 30 (owner): `longshot` = (rung, label) for the long shot picked on the card -- a third dotted line."""
     import altair as alt
     import pandas as pd
     df = pd.DataFrame(rows)
@@ -150,12 +259,51 @@ def bar_chart(rows: List[Dict], line: Optional[float], projection: Optional[floa
         layers.append(alt.Chart(pj).mark_rule(color=HB.BLUE_SOFT, strokeDash=[2, 3], strokeWidth=1.5).encode(y="y:Q"))
         layers.append(alt.Chart(pj).mark_text(align="left", dx=-18, dy=-8, color=HB.BLUE_SOFT, fontSize=11.5).encode(
             y="y:Q", x=alt.datum(order[0], type="nominal"), text="t:N"))
+    if longshot is not None and longshot[0] is not None:
+        ls = pd.DataFrame({"y": [float(longshot[0])], "t": [longshot[1]]})
+        layers.append(alt.Chart(ls).mark_rule(color=HB.TEAL, strokeDash=[1, 4], strokeWidth=2.5, strokeCap="round")
+                      .encode(y="y:Q"))
+        layers.append(alt.Chart(ls).mark_text(align="right", dx=18, dy=-8, color=HB.TEAL, fontWeight="bold",
+                                              fontSize=12).encode(y="y:Q", x=alt.datum(order[-1], type="nominal"),
+                                                                  text="t:N"))
     return alt.layer(*layers).properties(height=260)
+
+
+def longshot_rung(r: Optional[Dict]) -> Optional[float]:
+    """"10+ Assists" -> 10.0; None for a yes/no long shot (a double-double, an anytime TD) or no pick."""
+    try:
+        return float(str((r or {}).get("Bet") or "").split("+", 1)[0])
+    except (TypeError, ValueError):
+        return None
 
 
 SLOT_NAME = {"G": "guards", "F": "forwards", "C": "centers", "PG": "point guards", "SG": "shooting guards",
              "SF": "small forwards", "PF": "power forwards", "QB": "quarterbacks", "RB": "running backs",
              "WR": "wide receivers", "TE": "tight ends", "D": "defensemen"}
+
+
+POS_WORD = {"G": "Guard", "F": "Forward", "C": "Center", "PG": "Point guard", "SG": "Shooting guard",
+            "SF": "Small forward", "PF": "Power forward", "GF": "Guard-forward", "FC": "Forward-center",
+            "QB": "Quarterback", "RB": "Running back", "FB": "Fullback", "WR": "Wide receiver", "TE": "Tight end",
+            "K": "Kicker", "P": "Punter", "LB": "Linebacker", "DL": "Defensive line", "DE": "Defensive end",
+            "DT": "Defensive tackle", "CB": "Cornerback", "S": "Safety", "DB": "Defensive back",
+            "D": "Defenseman", "LW": "Left wing", "RW": "Right wing"}
+
+
+def pos_label(slot, sport: str = "") -> str:
+    """Nov 30 (owner: "add the player's position to the game and player card ... who is playing what role"): his
+    position as a word ("Guard", "Left wing"); "" when unknown. NHL's G is a goalie, basketball's a guard."""
+    k = str(slot or "").strip().upper()
+    if not k or k in ("NONE", "NAN"):
+        return ""
+    if k == "G" and sport == "NHL":
+        return "Goalie"
+    return POS_WORD.get(k, k)
+
+
+def pos_short(slot) -> str:
+    k = str(slot or "").strip().upper()
+    return "" if k in ("", "NONE", "NAN") else k
 
 
 def matchup_chip(factor, slot=None) -> Optional[Dict]:
@@ -330,18 +478,18 @@ def opponent(game, team) -> Optional[str]:
     return None
 
 
-def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> None:
+def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> Optional[Dict]:
     """💎 his value long shots tonight (the long-shot scan: +400 or longer, worth more than the price at the honest
-    chance), every market, most probable first."""
+    chance), every market, most probable first. Returns the one picked on the card (Nov 30: the chart draws it)."""
     import streamlit as st
     if rows is None:
         import today_visual as TV
         rows = TV.long_shots_for(sport, p.get("Player") or p.get("player"))
     if not rows:
-        return
+        return None
     rows = [r for r in rows[:6] if r.get("Price") is not None]
     if not rows:
-        return
+        return None
     # Nov 29 (owner): each long shot is a chip you can tap, with My Coach's grade; tapping one switches "His props
     # tonight" above to that market (when he has a prop in it on tonight's board)
     try:
@@ -383,6 +531,7 @@ def long_shot_strip(p: Dict, sport: str, rows: Optional[List[Dict]] = None) -> N
                "says. Most long shots lose — small stakes. The letter is My Coach's grade; ✅ tested = a market whose "
                "long shots have made money in testing. Tap one to switch his prop above.")
     log_long_shots(rows[:6], p, sport)
+    return rows[i] if i is not None and 0 <= i < len(rows) else None
 
 
 def log_long_shots(rows: List[Dict], p: Dict, sport: str) -> None:
@@ -499,7 +648,9 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
             f'border-radius:14px;padding:16px 20px;margin:4px 0 10px;">'
             f'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">'
             f'<div><div style="color:{HB.INK};font-size:22px;font-weight:800;line-height:1.15;">{p.get("Player")}</div>'
-            f'<div style="color:{HB.INK_SOFT};font-size:13.5px;margin-top:3px;">{sport} · {p.get("Team") or ""}'
+            f'<div style="color:{HB.INK_SOFT};font-size:13.5px;margin-top:3px;">{sport} · '
+            + (f'<b style="color:{HB.INK};">{pos_label(p.get("_slot"), sport)}</b> · ' if pos_label(p.get("_slot"), sport) else "")
+            + f'{p.get("Team") or ""}'
             f' vs {p.get("Opp") or p.get("Versus") or ""} · {p.get("Time") or ""}</div>'
             f'<div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">{HB.bet_chip(bet or "Info only")}'
             + (f' {HB.chip(str(p.get("_use") or p.get("Use")), HB.BLUE)}' if (p.get("_use") or p.get("Use")) else "")
@@ -515,19 +666,26 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
     src = from_row_note(p, st.session_state.get(FROM_ROW_KEY))
     if src:
         st.info(src)
+    try:                                                        # Nov 30 (owner): one line that reconciles the card
+        _v = None if lean_off else verdict(p, sport)
+        if _v:
+            {"pass": st.error, "caution": st.warning}.get(_v["tone"], st.success)(_v["text"])
+    except Exception:                                           # noqa: BLE001 -- the card never breaks on it
+        pass
     note = injury_note(p, sport)
     if note:
         (st.error if note.startswith("🚑") else st.warning)(note)
+    ls_pick = None
     if extras:                                                  # Nov 25 (owner): his long shots, right under the header
         try:
-            long_shot_strip(p, sport)
+            ls_pick = long_shot_strip(p, sport)
         except Exception:                                       # noqa: BLE001
-            pass
+            ls_pick = None
     C.kpi_row(kpis or [
         {"icon": "📐", "value": "—" if p.get("Projection") is None else f"{float(p['Projection']):g}",
          "label": "Projection"},
-        {"icon": "🎯", "value": _pct(p.get("ModelProb")), "label": "Model chance"},
-        {"icon": "🧮", "value": _pct(p.get("_earned")), "label": "Earned chance"},
+        {"icon": "🧮", "value": _pct(p.get("_earned")), "label": "Earned chance (read this one)"},
+        {"icon": "🎯", "value": _pct(p.get("ModelProb")), "label": "Model alone"},
         {"icon": "5️⃣", "value": hit_text(vals, line, side, 5), "label": "Last 5 vs this line"},
         {"icon": "🔟", "value": hit_text(vals, line, side, 10), "label": "Last 10 vs this line"},
     ])
@@ -541,7 +699,16 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
         st.caption(f"No lean: the projection is within a hair of the line, so the {side} shown is a coin flip — the "
                    "tiles and bars still count his games against the line for that side.")
     rows = bars(vals, line, side, window)                     # Nov 25: the card's L5 / L10 / L20 filter
-    ch = bar_chart(rows, line, p.get("Projection"), p.get("Market") or "Value")
+    # Nov 30 (owner): the long shot picked above gets its own dotted line -- when it's in the market the bars show
+    ls_line = None
+    if ls_pick and str(ls_pick.get("Market") or "") == str(p.get("Market") or ""):
+        _rung = longshot_rung(ls_pick)
+        if _rung is not None:
+            try:
+                ls_line = (_rung, f"💎 {ls_pick.get('Bet')} {float(ls_pick['Price']):+.0f}")
+            except (TypeError, ValueError, KeyError):
+                ls_line = (_rung, f"💎 {ls_pick.get('Bet')}")
+    ch = bar_chart(rows, line, p.get("Projection"), p.get("Market") or "Value", longshot=ls_line)
     if ch is not None:
         st.altair_chart(ch, width="stretch", key=f"pc_{p.get('PlayerId')}_{p.get('Market')}")
         if line is None:
@@ -549,8 +716,10 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
                        "projection.")
         else:
             st.caption(f"His last {len(rows)} games against tonight's line — **blue** cleared it for the {side}, "
-                       f"**slate** didn't. **Gold dashed** = the line; **light-blue dotted** = the model's projection. "
-                       f"All {len(vals)} recent games: {hit_text(vals, line, side)}.")
+                       f"**slate** didn't. **Gold dashed** = the line; **light-blue dotted** = the model's projection"
+                       + (f"; **teal dotted** = the long shot you picked ({ls_line[1].replace('💎 ', '')}, "
+                          f"{hit_text(vals, ls_line[0] - 0.5, 'Over')} of his recent games got there)" if ls_line else "")
+                       + f". All {len(vals)} recent games: {hit_text(vals, line, side)}.")
     else:
         st.caption("His game-by-game bars appear after the board's next hourly rebuild (they're attached as the board "
                    "is built).")

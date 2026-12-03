@@ -3,6 +3,7 @@ Long Shots (Nov 10) — alternate-line value: the books' price on "8+ assists", 
 chance of it. Owner request after Jeremiah Fears' 8+ assists hit at +1500 (the model had projected 6.0 vs a 4.5 line).
 Logic and the tail-honesty table: long_shots.py. NBA, (Nov 12) NFL and (Nov 14) NHL and college football -- the sports the tail and price tests cover.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import json
@@ -23,35 +24,80 @@ _active = sports.active()
 C.base_css()
 C.page_header("💎", "Long Shots", "Alternate lines (8+ assists, 100+ rush yards…) where the book's price is longer than the "
                                  "model's honest chance — the Fears-at-+1500 kind of bet, found before the game starts.")
+# Nov 30 (owner: "for Long shots, how come I cannot choose all sports?"): All sports shows tonight's long shots from every
+# sport's scan in one list; the ticket and the game-by-game ladder still need one sport (their markets differ by sport).
+import sport_scope as _SCP
+import long_shots_scan as _LSS_ALL
+_scope = _SCP.current()
+if _scope in (_SCP.ALL, _SCP.MANY):
+    _want = [k for k in _LSS_ALL.SPORTS if _scope == _SCP.ALL or k in _SCP.many()]
+    _today_s = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+    st.info(LS.RECORD_NOTE)
+    _leads, _rows_all, _items_all = [], [], []
+    for _k in _want:
+        try:
+            _sv = _LSS_ALL.load(_k, _today_s)
+        except Exception:                                       # noqa: BLE001
+            _sv = None
+        _leads += [dict(c, sport=_k) for c in _LSS_ALL.lead_cards(_sv)]
+        for _r, _it in zip(_LSS_ALL.all_rows(_sv), _LSS_ALL.value_rows(_sv)):
+            _rows_all.append({"Sport": _k, **_r})
+            _items_all.append(dict(_it, sport=_k))
+    _leads.sort(key=lambda c: -(c.get("chance") or 0))
+    C.section_header("💎", "Tonight's top long shots — every sport",
+                     "The most likely long shots still worth their price, from each sport's latest scan.")
+    if _leads:
+        _show = _leads[:4]
+        for _col, _c in zip(st.columns(len(_show)), _show):
+            with _col.container(border=True):
+                st.markdown(f"**{_c['pick']}**  \n{_c['sport']}")
+                st.metric("Price", "—" if _c["price"] is None else f"{float(_c['price']):+.0f}",
+                          label_visibility="collapsed")
+                st.caption(("—" if _c["chance"] is None else f"Honest chance {_c['chance']:.0%}")
+                           + ("" if _c["book"] is None else f" · book says {_c['book']:.0%}")
+                           + f"  \n{_c['game']}" + (f" · {_c['time']}" if _c["time"] else ""))
+                st.caption(_c["note"])
+                if _c.get("Player") and st.button("Player card →", key=f"ls_all_card_{_c['sport']}_{_c['Player']}",
+                                                  width="stretch"):   # Nov 30 (owner): open his card
+                    import card_links as _CLc
+                    _CLc.open_player_named(_c["sport"])(_c)
+    else:
+        st.info("Nothing on today's scans is worth its price once the long shots' own record is counted — the honest "
+                "answer most nights.")
+    if _rows_all:
+        import card_links as _CLA
+        with st.expander(f"All {len(_rows_all)} value long shots from today's scans ({', '.join(_want)})"):
+            _CLA.table(pd.DataFrame(_rows_all), key="ls_all_sports", items=_items_all,
+                       open_fn=lambda it: _CLA.open_player_named(it["sport"])(it), hide_index=True, width="stretch",
+                       caption="Tick the box at the left of a row to open the player's card.", column_config={
+                           "Price": st.column_config.NumberColumn(format="%+d"),
+                           "Honest chance": st.column_config.NumberColumn(format="percent"),
+                           "Book says": st.column_config.NumberColumn(format="percent"),
+                           "EV per $1": st.column_config.NumberColumn(format="%+.2f")})
+    st.caption("Pick one sport in the sidebar for its long-shot ticket, a past night's results and every rung for one "
+               "game — those depend on the sport's own markets.")
+    st.stop()
 if not sports.require_sport(["NBA", "NFL", "NHL", "NCAAF"], "Long Shots"):
     st.stop()
 SPORT = _active.key if _active.key in LS.SPORTS else "NBA"
 ALTS = LS.SPORTS[SPORT]["alt"]                                  # this sport's alternate markets -> main markets
 START = {"NFL": "kickoff", "NCAAF": "kickoff", "NHL": "puck drop"}.get(SPORT, "tip-off")
-# The one market whose value lines have made money in testing (research/longshot_backtest.py)
-BEST = {"NBA": ("Assists",), "NFL": ("Rush Yards",), "NHL": ("Goals",),
-        "NCAAF": ("Rush Yards", "Receiving Yards")}[SPORT]
-WARN = {
-    "NBA": "**Watch list, not a bet list.** Tested on 10 NBA nights (Oct 30 – Nov 9, ~10,000 DraftKings alternate "
-           "lines): the lines this page calls value returned **−22%** bet at 11am prices and **−32%** at tip-off. The "
-           "model's long-shot chances are fair on average, but where it disagrees with the book the book is usually "
-           "right. **One exception so far: Assists** (+27% at 11am, +8% at tip-off over 549 bets) — promising, not "
-           "proven. Bet early, keep stakes to a few dollars.",
-    "NFL": "**Watch list, not a bet list.** Tested on 5 NFL game days (Nov 1 – Nov 9, ~3,000 DraftKings alternate "
-           "lines): the lines this page calls value returned **−19%** at 11am prices and **−21%** at kickoff, and "
-           "prices of +1200 or longer lost over 40%. **One exception so far: Rush Yards** (+32% at 11am, +36% at kickoff "
-           "over ~160 bets) — promising, not proven: mostly two Sundays. Keep stakes to a few dollars.",
-    "NHL": "**Watch list, not a bet list.** Tested on 11 NHL nights (Nov 3 – Nov 13, ~7,000 DraftKings alternate "
-           "lines): the lines this page calls value returned **−11%** at 11am prices and **−25%** at puck drop, and "
-           "prices of +1200 or longer lost over 40%. Shots on Goal and Points lost 24–38%. **Closest to an exception: "
-           "Goals** (+28% at 11am over 341 bets, but only 13 hits, and break-even at puck drop) — a lead, not an edge. "
-           "Bet early if at all, and keep stakes to a dollar or two.",
-    "NCAAF": "**Watch list, not a bet list — but the best test result on this page.** Tested on 9 college football "
-             "days (Oct 30 – Nov 13, ~2,400 DraftKings alternate lines): the lines this page calls value returned "
-             "**+27%** at 11am prices and **+14%** at kickoff, and the book moved its price toward the model on 62% of "
-             "them. **Rush Yards** (+37% at 11am, +26% at kickoff) and **Receiving Yards** (+31% / +24%) carried it; "
-             "**Pass Yards lost 27–33%** and Receptions went from +69% to −15% by kickoff. Most of the bets came from "
-             "two Saturdays, so this is promising, not proven. Bet early, keep stakes to a few dollars.",
+# The markets whose value lines have held up: Nov 30, the scan's own live record (long_shots_scan.TESTED) -- NBA
+# Assists (-17% over 542 rungs) and NHL Goals (-48%) lost on it, so they no longer carry "🃏 Bet"
+BEST = {"NBA": (), "NFL": ("Rush Yards",), "NHL": (), "NCAAF": ("Rush Yards",)}[SPORT]
+WARN = {   # Nov 30: the scan's own live record, Nov 1-29 (graded from box scores, one unit a rung at the price shown)
+    "NBA": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs the scan found returned **−35%** "
+           "(3,080 rungs). Assists, the best market in the early test, lost **−17%** live (542 rungs); the combo "
+           "markets (Pts+Reb, Pts+Ast, Pts+Reb+Ast) lost about half their stakes. No NBA market has held up, so "
+           "nothing here is marked a bet. Keep stakes to a dollar or two if you play them at all.",
+    "NFL": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs returned **−35%** (1,229 rungs) — "
+           "Pass Yards **−61%**, Receiving Yards −40%. **The one exception: Rush Yards, +21% over 219 rungs** — mostly "
+           "a few big hits (one at +2600), so promising, not proven. Keep stakes to a few dollars.",
+    "NHL": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs returned **−26%** (1,675 rungs); "
+           "Saves −55%, Goals −48%, Shots on Goal −25%. No NHL market has held up, so nothing here is marked a bet.",
+    "NCAAF": "**Watch list, not a bet list.** Live record, Nov 1–29: the value rungs returned **−4%** (580 rungs) — "
+             "the closest to even on this page. **Rush Yards** about even (298 rungs), Receiving Yards −8% (264). "
+             "Promising, not proven; the season is down to the bowls. Keep stakes to a few dollars.",
 }[SPORT]
 
 
@@ -155,7 +201,7 @@ def _look_back():
             "Projection", "Main line"]                          # Nov 29 (owner): the game on the left
     if not any(r["Price"] for r in show):
         cols = [c for c in cols if c not in ("Price", "EV per $1")]
-    st.dataframe(pd.DataFrame([{**_lead(r), **{c: r[c] for c in cols}} for r in show]), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame([{**_lead(r), **{c: r[c] for c in cols}} for r in show]), hide_index=True, width="stretch",
                  column_config={"Honest chance": st.column_config.NumberColumn(format="percent"),
                                 "Fair price": st.column_config.NumberColumn(format="%+d", help=(
                                     "The price that would be a fair bet at the honest chance — a book paying more "
@@ -283,7 +329,8 @@ def _ticket_section():
                    f"{b['american']:+,d}, model {_LT.one_in(b['model_p'])}.")
     st.caption(("Set at the day's first scan" + (f" ({t.get('at', '')[11:16]} UTC)" if t.get("at") else "")
                 + " and kept for the record. " if fixed else "From the latest scan — it's kept once the scan job saves it. ")
-               + "The scan's chances run a little hot on long rungs, so read the model's odds as a ceiling. Most nights "
+               + "Tickets set before Nov 30 used chances that ran about twice the real hit rate — read their odds as a "
+                 "ceiling. Most nights "
                  "a ticket like this loses: small stakes.")
     with st.expander("📋 Copy for Discord"):
         st.code(_LT.discord_post(t, SPORT, outs), language=None)
@@ -332,6 +379,7 @@ st.divider()
 _cards = _LSS.lead_cards(_saved)
 C.section_header("💎", f"Tonight's top {SPORT} long shots",
                  "From today's scan of every game: the most likely long shots still worth their price.")
+st.info(LS.RECORD_NOTE)                                         # Nov 30 (owner): how they've actually done
 if _cards:
     for _col, _c in zip(st.columns(len(_cards)), _cards):
         with _col.container(border=True):
@@ -341,6 +389,10 @@ if _cards:
                        + ("" if _c["book"] is None else f" · book says {_c['book']:.0%}")
                        + f"  \n{_c['game']}" + (f" · {_c['time']}" if _c["time"] else ""))
             st.caption(_c["note"])
+            if _c.get("Player") and st.button("Player card →", key=f"ls_card_{SPORT}_{_c['Player']}",
+                                              width="stretch"):       # Nov 30 (owner): open his card
+                import card_links as _CLc
+                _CLc.open_player_named(SPORT)(_c)
     try:
         _asof = datetime.fromisoformat(_saved["at"]).astimezone(eastern).strftime("%-I:%M %p")
     except (KeyError, TypeError, ValueError):
@@ -349,13 +401,13 @@ if _cards:
     with st.expander(f"All {len(_all)} value long shots from today's scan"
                      + (f" ({_saved.get('games', 0)} games)" if _saved.get("games") else "")):
         import card_links as _CL                                # Nov 25: a row opens the player card
-        _items_all = _LSS.sorted_rows(_saved)
+        _items_all = _LSS.value_rows(_saved)
         _grade = LU.coach_grader(date_str)                      # Nov 29 (owner): My Coach's call on each one
         _CL.table(pd.DataFrame([{**_lead(r), **({"Coach": _grade(it)} if _grade else {}), **r}
                                 for r, it in zip(_all, _items_all)]), key=f"ls_all_{SPORT}",
                   items=_items_all,
                   open_fn=_CL.open_player_named(SPORT), hide_index=True, width="stretch",
-                  caption="Tap a row to open the player's card — his alt lines are on it too.", column_config={
+                  caption="Tick the box at the left of a row to open the player's card — his alt lines are on it too.", column_config={
             "Price": st.column_config.NumberColumn(format="%+d"),
             "Honest chance": st.column_config.NumberColumn(format="percent"),
             "Book says": st.column_config.NumberColumn(format="percent"),
@@ -363,6 +415,9 @@ if _cards:
     st.caption((f"Prices as of {_asof} ET. " if _asof else "")
                + "Most long shots lose: these are tail outcomes on a normal night, priced a little longer than the "
                  "honest chance. Flat stakes of a few dollars, never two of the same player in one parlay.")
+elif _saved and _saved.get("rows"):
+    st.info("Nothing on today's scan is worth its price once the long shots' own record is counted. That's the honest "
+            "answer most nights — pick a game below to see every rung.")
 else:
     st.info("No long-shot scan for today yet. It runs a few times a day once the books post alternate lines; "
             "until then, pick a game below.")
@@ -440,8 +495,9 @@ if not rows:
     st.stop()
 mkts = sorted({r["Market"] for r in rows})
 only = st.multiselect("Markets", mkts, default=[m for m in mkts if m in BEST] or mkts, key=f"ls_markets_{SPORT}",
-                      help=f"{' and '.join(BEST)} {'is the only' if len(BEST) == 1 else 'are the'} {SPORT} "
-                           f"market{'s' if len(BEST) > 1 else ''} whose value lines have made money in testing so far.")
+                      help=(f"{' and '.join(BEST)} {'is the only' if len(BEST) == 1 else 'are the'} {SPORT} "
+                            f"market{'s' if len(BEST) > 1 else ''} whose value lines have held up on the live record."
+                            if BEST else f"No {SPORT} long-shot market has held up on the live record yet."))
 rows = [r for r in rows if r["Market"] in only] if only else rows
 value = [r for r in rows if r["EV per $1"] > 0]
 show = value or rows[:15]
@@ -459,7 +515,7 @@ df = pd.DataFrame([{**_lead(r), **({"Coach": _grade(r)} if _grade else {}), "Tim
                                          "EV per $1", "Projection", "Main line", "Flags")}} for r in show])
 import card_links as _CLd
 _CLd.table(df, f"ls_dig_{SPORT}", show, _CLd.open_player_named(SPORT), hide_index=True, width="stretch",
-           caption="Tap a row to open the player's card.", column_config={
+           caption="Tick the box at the left of a row to open the player's card.", column_config={
     "Price": st.column_config.NumberColumn(format="%+d"),
     "Book says": st.column_config.NumberColumn(format="percent"),
     "Honest chance": st.column_config.NumberColumn(format="percent"),

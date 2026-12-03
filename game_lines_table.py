@@ -14,6 +14,7 @@ tick boxes sat at the far right of a wide preview table. This is the sport desk'
   * on past days, Final and the three results, with a pie each (components.hit_miss_pair) and a hits / misses filter.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from typing import Callable, Dict, List, Optional, Sequence
 
@@ -225,7 +226,11 @@ def bet(r: Dict) -> str:
         ag = GP.agreement(r.get("_full") or {}, lg) if r.get("_full") else ""
     except Exception:                                           # noqa: BLE001
         ag = ""
-    return GP.game_bet(lg, False, False, ag)
+    out = GP.game_bet(lg, False, False, ag)
+    import pick_gate as PG                                      # Dec 2: a market the owner paused isn't 🧪 Tracking
+    if out == GP.BET_TRACK and PG.paused(lg, "Spread"):
+        return f"{GP.BET_INFO} · ⏸ paused"
+    return out
 
 
 def started(r: Dict, now=None) -> bool:
@@ -260,7 +265,7 @@ def show_started(gone: Sequence[Dict], label: str = "") -> None:
     if not gone:
         return
     with st.expander(f"⏱️ Started or finished ({len(gone)}){label}", expanded=False):
-        st.dataframe(pd.DataFrame([{"League": league_of(r), "Time": r.get("time") or "", "Game": r.get("game"),
+        _cl.auto_table(pd.DataFrame([{"League": league_of(r), "Time": r.get("time") or "", "Game": r.get("game"),
                                     "Bet?": bet(r), "Line pick": r.get("best") or "—",
                                     "Score": r.get("final") or "in progress"} for r in gone]),
                      hide_index=True, width="stretch")

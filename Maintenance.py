@@ -10,6 +10,7 @@ week (memory, a half-finished reload). It can't revive a server that's down -- o
 that stays with the owner. Every restart is logged (who typed what note, when, memory before and after).
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 import gc
 from datetime import datetime, timezone
@@ -120,7 +121,7 @@ if log:
     import pandas as pd
     import pytz
     et = pytz.timezone("US/Eastern")
-    st.dataframe(pd.DataFrame([{
+    _cl.auto_table(pd.DataFrame([{
         "When": datetime.fromisoformat(r["at"]).astimezone(et).strftime("%b %d %-I:%M %p"),
         "Note": r.get("note") or "", "Memory before → after": f"{r.get('before_mb', 0)} → {r.get('after_mb', 0)} MB"}
         for r in reversed(log[-10:])]), hide_index=True, width="stretch")

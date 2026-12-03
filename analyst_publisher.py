@@ -376,9 +376,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     if args.test_webhook:
         return test_webhook(os.environ.get("DISCORD_WEBHOOK_URL"))
+    post, lock = args.post, args.lock
+    import discord_plan as DP
+    if post and not DP.allowed("analyst_desk"):                 # Dec 3 (owner): the cards stay on the site
+        print("Discord posting is off for the Analyst Desk (discord_plan): locking and grading only")
+        post, lock = False, True
     keys = [k.upper() for k in (args.sports or os.environ.get("ANALYST_SPORTS", "").replace(",", " ").split())] or default_sports()
-    return run(keys, date_str=args.date, book=args.book, post=args.post,
-               webhook=os.environ.get("DISCORD_WEBHOOK_URL"), lock=args.lock)
+    return run(keys, date_str=args.date, book=args.book, post=post,
+               webhook=os.environ.get("DISCORD_WEBHOOK_URL"), lock=lock)
 
 
 if __name__ == "__main__":

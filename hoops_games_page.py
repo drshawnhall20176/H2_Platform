@@ -4,6 +4,7 @@ basketball Game Lab (Nov 3): upcoming games with the model's margin, total and w
 tracking picks where the backtested rules allow one, and the graded record. Data: intl_picks (model_store.game_picks).
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional
@@ -368,7 +369,7 @@ def _previews(league, upcoming, lean_recs, no_rule, day, cust, rules=None):
             "side) since it opened; 🔴 ▼ = away from it; with how many points. **Line move** shows the team and numbers."]
         st.markdown(GP.legend_md(extra, rules="" if cust else _rules_text(rules or {})))
     if cust:
-        st.dataframe(df, hide_index=True, width="stretch")
+        _cl.auto_table(df, hide_index=True, width="stretch")
     else:
         shown = [ordered[r["_i"]] for r in rows]                # the games in the order the table lists them
         df = with_book_ticks(df, shown, after=GP.TOTAL)          # Nov 24: Gap moved up front with the indicators
@@ -475,7 +476,7 @@ def live_section(league: str) -> None:
                      f"{(rd['read']['total'] - rd['read']['margin']) / 2:.0f}–"
                      f"{(rd['read']['total'] + rd['read']['margin']) / 2:.0f}"})
     st.markdown(f"##### 🔴 In progress ({len(gs)})")
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={"Model: home wins": st.column_config.NumberColumn(format="percent")})
     st.caption("Straight from the league's live feed (refreshes every 30 seconds on reload). The live win chance needs "
                "the model's pre-game read; leagues still building a record show the score only. Full live reads, live "
@@ -658,7 +659,7 @@ def _two_tables(league, day, slot, title, upcoming, finished, lean_recs, no_rule
                 + ". The capture runs every 3 hours; games appear once the books post lines.")
     if finished:
         st.markdown(f"##### Started or final ({len(finished)})")
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Tip (ET)": _tip(p), "Game": f"{p['away']} @ {p['home']}",
             "Line (close)": f"{p['home']} {(-(p.get('close_line') if p.get('close_line') is not None else p.get('line') or 0)):+g}",
             "Use": _use(p, league), "Model likes": _likes(p),
@@ -749,13 +750,13 @@ def render(league: str, search: bool = False) -> None:
                 rows.append({"Use": label, "Record (model's side ATS)": f"{sum(res)}-{len(res) - sum(res)}",
                              "Hit": f"{sum(res) / len(res):.0%}"})
         if rows:
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch")
     rec = IP.record(done)
     if not rec:
-        st.caption("Nothing graded yet.")
+        st.caption("No priced line picks graded yet by market — the line above counts every graded game.")  # Dec 2 scrub G6
     else:
         names = {"ml": "Moneyline", "spread": "Spread (vs the close)", "total": "Total"}
-        st.dataframe(pd.DataFrame([{"Market": names.get(k, k), "Record": f"{r['w']}-{r['l']}" + (f"-{r['p']}" if r["p"] else ""),
+        _cl.auto_table(pd.DataFrame([{"Market": names.get(k, k), "Record": f"{r['w']}-{r['l']}" + (f"-{r['p']}" if r["p"] else ""),
                                     "Profit (units)": f"{r['units']:+.1f}", "Per $1": "—" if r["roi"] is None else f"{r['roi']:+.1%}"}
                                    for k, r in rec.items()]), hide_index=True, width="stretch")
     _PF.panel(f"{league} games")
@@ -1054,7 +1055,7 @@ def render_fair(league: str) -> None:
                         st.error(f"Couldn't log it: {exc}")
     if finished:
         st.markdown(f"##### Started or final ({len(finished)})")
-        st.dataframe(pd.DataFrame([{
+        _cl.auto_table(pd.DataFrame([{
             "Tip (ET)": _tip(p), "Game": f"{p['away']} @ {p['home']}", "Fair spread": f"{p['home']} {-p['model_margin']:+.1f}",
             "Final": "—" if p.get("final_home") is None else f"{p['away']} {p['final_away']:g} – {p['home']} {p['final_home']:g}",
             "Model's favorite": "pending" if p.get("final_home") is None else

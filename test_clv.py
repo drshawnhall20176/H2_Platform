@@ -66,3 +66,18 @@ def test_first_name_spellings_match_one_player_only():
     assert PG._alias_name("brian robinson", roster) is None                 # a different Robinson
     assert PG._alias_name("jordan addison", roster) is None
     assert PG._alias_name("josh metellus", dict(roster, **{"jose metellus": {}})) is None   # two candidates: no guess
+
+
+def test_one_definition_of_beating_the_close_everywhere():
+    """Dec 2 (owner: "a house divided cannot stand"): the shown-pick ledger, the model reads and the Bet Log all use
+    clv.mark / clv.price_mark / clv.beat_rate."""
+    import betlog as B
+    import pick_ledger as PL
+    assert CLV.price_mark(-110, -125) == "beat" and CLV.price_mark(-110, -105) == "lost"
+    assert CLV.price_mark(-110, -111) == "same" and CLV.price_mark(-110, 400) is None      # not the same line
+    assert CLV.mark("prop", "Under", 7.5, -110, 6.5, -110) == "beat"
+    assert PL.close_mark("prop", "Over", 7.5, +101, 7.5, -146)["clv_mark"] == CLV.mark("prop", "Over", 7.5, 101, 7.5, -146)
+    bets = [{"entry_odds": -110, "close_odds": -125}, {"entry_odds": -110, "close_odds": -100},
+            {"entry_odds": -110, "close_odds": -111}]
+    assert B._beat_pct(bets) == 50.0                            # 1 beat of the 2 that moved (the "same" is left out)
+    assert CLV.beat_rate(["beat", "lost", "same", None]) == 0.5

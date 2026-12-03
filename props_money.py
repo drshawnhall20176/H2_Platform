@@ -241,7 +241,7 @@ def score(sport: str, market: str, side: str, p_model_side, p_market_side, price
 
 
 def earned(sport: str, market: str, side: str, p_model_side, p_market_side=None, w_by=None, post=None,
-           day: Optional[str] = None) -> Optional[float]:
+           day: Optional[str] = None, p_shown_side=None) -> Optional[float]:
     """Nov 21 (owner: "I need ... the proven edge A+"): the chance a pick has EARNED -- the model's chance corrected to
     its track record. With a sportsbook price: the books' no-vig chance plus the share of the model's disagreement its
     record has earned (the Money Score fit). Without one (pick'em lines): the model's chance pulled toward 50% by its
@@ -279,14 +279,38 @@ def earned(sport: str, market: str, side: str, p_model_side, p_market_side=None,
             "pk" if p_market_side is None else "priced")
         if pw:
             e = _sig(pw[0] + pw[1] * _logit(0.5) + pw[2] * (_logit(e) - _logit(0.5)))
+    # Dec 1 (owner: a defect that changes what members decide can't wait): both fits were learned on shown picks --
+    # 55-80% chances -- and pull toward 50%. Extrapolated to a long shot they doubled it (Burns goals: model 12%,
+    # books 13%, earned said 26%). Below 50% the earned chance may not rise more than LOW_SLACK above the higher of
+    # the model's (blended, as shown -- the pure model runs high on long shots) and the books' chances.
+    ms = float(p_shown_side) if p_shown_side is not None else (pmod if side == "Over" else 1 - pmod)
+    ks = None if p_market_side is None else float(p_market_side)         # already the side's own chance
+    top = max(ms, ks if ks is not None else ms)
+    if e < 0.5 or top < 0.5:        # the pull can't carry an underdog past 50% either (Towns assists: 44% -> 51%)
+        e = min(e, top + LOW_SLACK)
     return e
+
+
+LOW_SLACK = 0.02
 
 
 PICKEM_NEED = 0.5425       # a pick'em entry's break-even per pick (5-pick flex / 2-pick power, roughly)
 
 
-def play_earned(sport: str, p: Dict, w_by=None) -> Optional[float]:
-    """earned() for a board play."""
+def play_earned(sport: str, p: Dict, w_by=None, shown: bool = True) -> Optional[float]:
+    """earned() for a board play. Nov 30: `shown` (default) adds the last check -- how picks like it have actually
+    done when the boards showed them (shown_cal.py); False gives the chance before it."""
+    e = _play_earned(sport, p, w_by)
+    if shown and e is not None:
+        try:
+            import shown_cal as SC
+            e = SC.apply(e, bool(p.get("Pickem")))
+        except Exception:                                       # noqa: BLE001
+            pass
+    return e
+
+
+def _play_earned(sport: str, p: Dict, w_by=None) -> Optional[float]:
     mkt = None if p.get("Pickem") else p.get("MarketProb")
     if mkt is None and not p.get("Pickem") and p.get("RealPrice") is not None:   # Nov 22 (v3): a priced line without
         try:                                                    # the other side's price -- its own implied chance
@@ -298,7 +322,7 @@ def play_earned(sport: str, p: Dict, w_by=None) -> Optional[float]:
         except Exception:                                       # noqa: BLE001
             mkt = None
     return earned(sport, p.get("Market"), p.get("Side"), p.get("ModelRaw") if p.get("ModelRaw") is not None
-                  else p.get("ModelProb"), mkt, w_by)
+                  else p.get("ModelProb"), mkt, w_by, p_shown_side=p.get("ModelProb"))
 
 
 def needed(price, pickem: bool = False) -> Optional[float]:

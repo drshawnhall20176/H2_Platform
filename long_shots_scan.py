@@ -29,9 +29,17 @@ MIN_PRICE = 400
 TOP_N = 4
 EVERY_H = 3.0
 KEY = "longshots:{sport}:{date}"
+# Dec 1 (owner: he found his side tickets "navigating through the long shot suggestions in the player cards" -- the full
+# alt ladders, not only the +400 list): every priced rung the finder sees, per game, for the long-shot finder
+# (pocket_sgp.py). A separate key: the scan's own rows and their record don't change.
+LADDER_KEY = "lsladder:{sport}:{date}"
+LADDER_MIN_PRICE = -250                  # shorter than this adds almost nothing to a ticket
+LADDER_MIN_EV = -0.12                    # fair-ish or better at the honest chance
 ALT_ARCHIVE = ["long_shots_alt"]
-TESTED = {"NBA": ("Assists",), "NFL": ("Rush Yards",),          # NHL Goals: a lead only (+28% at 11am, even at close)
-          "NCAAF": ("Rush Yards", "Receiving Yards")}            # Nov 14: +37% / +31% at 11am, +26% / +24% at kickoff
+# Nov 14: NBA Assists, NFL Rush Yards, NCAAF Rush / Receiving Yards were positive in testing. Nov 30 (deep audit, the
+# scan's own saved rungs Nov 1-29): NFL Rush Yards +21% (219 rungs), NCAAF Rush Yards -0.3% (298), NCAAF Receiving
+# Yards -7.9% (264), NBA Assists -16.5% (542) -- the two that lost on the live record are no longer "tested".
+TESTED = {"NFL": ("Rush Yards",), "NCAAF": ("Rush Yards",)}
 
 
 SKIP = {"NCAAF": ("Pass Yards",)}                   # Nov 14: college Pass Yards value rungs lost 27-33% in testing
@@ -67,6 +75,7 @@ def pick_top(rows: Sequence[Dict], n: int = TOP_N, min_price: int = MIN_PRICE) -
 
 def _slim(r: Dict, sport: str, game: str, time_: str) -> Dict:
     keep = ("Player", "Bet", "Market", "Price", "Book says", "Honest chance", "Model raw", "EV per $1", "Projection",
+            "Before record", "EV before record",
             "Main line", "Flags", "player", "market", "side", "line", "price", "book", "pid")
     out = {k: r.get(k) for k in keep if k in r}
     out.update(sport=sport, game=game, time=time_, tested=r.get("Market") in TESTED.get(sport, ()),
@@ -106,7 +115,8 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
     import sports
     now = now or datetime.now(timezone.utc)
     sp = sports.get(sport)
-    _, meta = sp.engine.build_slate(day)
+    slate_rows, meta = sp.engine.build_slate(day)
+    team_by = {PE.norm_name(str(r.get("Player") or "")): r.get("Team") for r in slate_rows or []}   # Dec 1: finder
     def _today(m):                                              # NFL's slate is the week: keep today's games
         d = sports.game_dt(m.get("game_date"))
         return d.strftime("%Y-%m-%d") == day if d else str(m.get("game_date") or day)[:10] == day
@@ -117,7 +127,7 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
     reads = BBD.slate_reads_for(sport, day, meta, offers, book) or {}
     evs = O.fetch_events_all(api_key, sport=sp.odds_sport_key)
     alts = list(LS.SPORTS[sport]["alt"])
-    found, games = [], 0
+    found, games, ladder = [], 0, []
     for g in meta:
         ev = PL.match_event(evs, g["home_name"], g["away_name"])
         if not ev:
@@ -140,14 +150,20 @@ def scan(sport: str, day: str, api_key: str, book: str = "draftkings", now: Opti
         except Exception:                                       # noqa: BLE001
             pass
         import pytz
-        t = "" if not ko else ko.astimezone(pytz.timezone("US/Eastern")).strftime("%-I:%M %p")
+        import todays_best as _TBl
+        t = "" if not ko else _TBl.listed(ko.astimezone(pytz.timezone("US/Eastern"))).strftime("%-I:%M %p")
         rows = LS.finder({k: v for k, v in reads.items() if v.get("game") == g["label"]}, quotes, PE.norm_name,
                          PE.prob_over, sport=sport)
+        # Nov 30: the same rungs as before are kept (worth it at the chance before the long shots' own record), so the
+        # record keeps measuring one population; the page, Today and the ticket show only those still worth it after
         found += [_slim(r, sport, g["label"], t) for r in rows
-                  if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV per $1") or 0) > 0
+                  if (r.get("Price") or 0) >= MIN_PRICE and (r.get("EV before record", r.get("EV per $1")) or 0) > 0
                   and r.get("Market") not in SKIP.get(sport, ())]
+        ladder += [dict(_slim(r, sport, g["label"], t), _n=r.get("_n"),
+                        Team=r.get("Team") or team_by.get(PE.norm_name(str(r.get("Player") or "")))) for r in rows
+                   if (r.get("Price") or -9999) >= LADDER_MIN_PRICE and (r.get("EV per $1") or -1) >= LADDER_MIN_EV]
     found.sort(key=lambda r: -(r.get("Honest chance") or 0))
-    res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games}
+    res = {"at": now.isoformat(), "rows": cap_rows(found), "top": pick_top(found), "games": games, "ladder": ladder}
     return recheck(res, sport) or res                                       # Nov 18: tonight's injury report too
 
 
@@ -157,7 +173,8 @@ def note(r: Dict) -> str:
     if r.get("tested"):
         return TESTED_NOTE
     tail = (LS.SPORTS.get(r.get("sport") or "") or {}).get("tail") or {}
-    if r.get("sport") not in (None, "NBA") and r.get("Market") not in tail:
+    if (r.get("sport") not in (None, "NBA") and r.get("Market") not in tail
+            and (r.get("sport"), r.get("Market")) not in LS.LIVE_MEASURED):   # Nov 30: a live record counts as tested
         return NEW_NOTE
     return UNTESTED_NOTE
 
@@ -175,7 +192,8 @@ def lead_cards(saved: Optional[Dict], n: int = TOP_N) -> List[Dict]:
     return [{"pick": r.get("pick") or f"{r.get('Player')} {r.get('Bet')}", "price": r.get("Price"),
              "chance": r.get("Honest chance"), "book": r.get("Book says"), "ev": r.get("EV per $1"),
              "game": r.get("game") or "", "time": r.get("time") or "", "tested": bool(r.get("tested")),
-             "note": note(r)} for r in top[:n]]
+             "note": note(r), "Player": r.get("Player"), "Market": r.get("Market"), "Bet": r.get("Bet"),
+             "Game": r.get("game") or ""} for r in top[:n]]          # Nov 30 (owner): each card opens the player card
 
 
 def sorted_rows(saved: Optional[Dict]) -> List[Dict]:
@@ -183,9 +201,15 @@ def sorted_rows(saved: Optional[Dict]) -> List[Dict]:
     return sorted((saved or {}).get("rows") or [], key=lambda r: (not r.get("tested"), -(r.get("Honest chance") or 0)))
 
 
+def value_rows(saved: Optional[Dict]) -> List[Dict]:
+    """Nov 30: the scan's rows still worth their price at the honest chance after the long shots' own record
+    (long_shots.LIVE_CAL), in sorted_rows' order. The record itself grades every saved row (sorted_rows)."""
+    return [r for r in sorted_rows(saved) if r.get("EV per $1") is None or r["EV per $1"] > 0]
+
+
 def all_rows(saved: Optional[Dict]) -> List[Dict]:
     """Every value long shot in the day's scan as table rows, tested markets first, then the most probable."""
-    rows = sorted_rows(saved)
+    rows = value_rows(saved)
     return [{"Time": r.get("time") or "", "Game": r.get("game") or "", "Pick": r.get("pick"), "Price": r.get("Price"),
              "Honest chance": r.get("Honest chance"), "Book says": r.get("Book says"), "EV per $1": r.get("EV per $1"),
              "Market": ("✅ " if r.get("tested") else "") + str(r.get("Market") or "")} for r in rows]
@@ -204,9 +228,31 @@ def load(sport: str, day: str, get=None, live: Optional[bool] = None) -> Optiona
             live = get is None and day == datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
         except Exception:                                       # noqa: BLE001
             live = False
+    saved = recalibrate(saved, sport)
     if live:
         saved = recheck(saved, sport)
     return saved
+
+
+def recalibrate(saved: Optional[Dict], sport: str) -> Optional[Dict]:
+    """Nov 30: a scan saved before the long shots' own record was applied (long_shots.LIVE_CAL) -- its rows carry no
+    "Before record" -- is re-read with it, and its top picks chosen again, so it never shows the old chances. The rows
+    stay the same rungs (the record grades them either way)."""
+    if not saved or not saved.get("rows") or any("Before record" in r for r in saved["rows"]):
+        return saved
+    import long_shots as LS
+
+    def fix(r):
+        h, p = r.get("Honest chance"), r.get("Price")
+        if h is None or not p:
+            return r
+        c = LS.live_cal(float(h), r.get("Market") or "", sport)
+        dec = 1 + (float(p) / 100 if float(p) > 0 else 100 / -float(p))
+        return dict(r, **{"Before record": h, "EV before record": r.get("EV per $1"), "Honest chance": c,
+                          "chance": c, "EV per $1": c * dec - 1, "tested": r.get("Market") in TESTED.get(sport, ())})
+    rows = [fix(r) for r in saved["rows"]]
+    rows.sort(key=lambda r: -(r.get("Honest chance") or 0))
+    return dict(saved, rows=rows, top=pick_top(rows))
 
 
 def _rung(r: Dict) -> Optional[float]:
@@ -348,6 +394,7 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
             continue
         try:
             res = scan(sp, day, api)
+            ladder = res.pop("ladder", None) or []
             fresh = list(res.get("rows") or [])               # Nov 28: games not started yet (the ticket's pool)
             # Nov 19: a late rescan skips the games that have started -- keep their rows as they were (the 11:25 PM
             # scan on Nov 18 saved an empty list over the day's long shots)
@@ -366,6 +413,11 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
                                   res.get("at") or "")
             except Exception:                                   # noqa: BLE001
                 pass
+            try:                                                # Dec 1: the full ladders + the long-shot finder
+                import pocket_sgp as PS
+                out[sp + " finder"] = PS.save_ladder_and_board(sp, day, ladder, res.get("at") or "")
+            except Exception as exc:                            # noqa: BLE001
+                out[sp + " finder"] = {"error": f"{type(exc).__name__}: {exc}"}
             out[sp] = {"games": res["games"], "value_rungs": len(res["rows"]),
                        "top": [f"{r['Player']} {r['Bet']} {int(r['Price']):+d} ({r['Honest chance']:.0%})" for r in res["top"]]}
         except Exception as exc:                                # noqa: BLE001 -- one sport never stops the other
@@ -375,6 +427,11 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
         out["TICKETS"] = LT.grade_recent(datetime.strptime(day, "%Y-%m-%d").date())
     except Exception as exc:                                    # noqa: BLE001
         out["TICKETS"] = {"error": f"{type(exc).__name__}: {exc}"}
+    try:                                                        # Dec 1: grade the long-shot finder's boards
+        import pocket_sgp as PS
+        out["FINDER"] = PS.grade_recent(datetime.strptime(day, "%Y-%m-%d").date())
+    except Exception as exc:                                    # noqa: BLE001
+        out["FINDER"] = {"error": f"{type(exc).__name__}: {exc}"}
     try:                                                        # Nov 14: soccer anytime goalscorers (lab_long_shots)
         import lab_long_shots as LLS
         out["SOCCER"] = LLS.run_scorers(day, force=force)

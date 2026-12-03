@@ -9,6 +9,7 @@ bets are logged. Nothing here is a fabricated track record. Where a number would
 claim, it reads "tracking since inception" until the Bet Log fills it in for real.
 """
  
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import components as C  # shared KPI tiles / section headers -- see that module's own docstring
@@ -228,7 +229,7 @@ def _strongest_section(keys, picks, only=None):
                                                                 "before the correction.")}
             _sdf = _sdf.drop(columns=[c for c in ("Edge", "Model said") if c in _sdf and _sdf[c].isna().all()])
             if spast:
-                st.dataframe(_sdf, hide_index=True, width="stretch", column_config=_cfg)
+                _cl.auto_table(_sdf, hide_index=True, width="stretch", column_config=_cfg)
             else:
                 st.caption("☑️ Tick rows to log them to the Bet Log — as singles, a parlay, or both.")
                 _sel = LU.picked(top, LU.selectable(_sdf, f"cc_all_strong_sel{sfx}", hide_index=True, width="stretch",
@@ -292,7 +293,7 @@ def _all_sports_view():
                + (f" ({s_all['roi']:+.1f}% ROI)" if s_all.get("roi") is not None else "") + ".")
     st.divider()
     C.section_header("📋", "Sport by sport")
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+    _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={"Profit": st.column_config.NumberColumn(format="$%.2f"),
                                 "Beat close": st.column_config.NumberColumn(format="%.0f%%"),
                                 "Avg CLV": st.column_config.NumberColumn(format="%+.2f%%")})
@@ -453,7 +454,7 @@ if _show_game_devig:
                 "Book": book,
             })
         if _devig_rows:
-            st.dataframe(pd.DataFrame(_devig_rows), hide_index=True, width="stretch")
+            _cl.auto_table(pd.DataFrame(_devig_rows), hide_index=True, width="stretch")
             st.caption("Only games where a single real book posted both real prices are shown — "
                       "never a guessed or cross-book-mixed number.")
         else:
@@ -558,7 +559,7 @@ with left:
                 if all(p.get("_earned") is None for p in subset):
                     _tcols.remove("_earned")
                 tdf = pd.DataFrame(subset)[_tcols]
-                st.dataframe(
+                _cl.auto_table(
                     tdf.rename(columns={"ModelProb": "Model %", "Why": "Reasoning", "_time": "Time",
                                         "_earned": "Earned %",
                                         "_display_line": "Line", "_baseline": "Baseline",
@@ -667,7 +668,7 @@ if caught:
     cols = [c for c in ["Player", "Value", "Line", "ModelProb", "Pre-game rank"] if c in cdf.columns]
     cdf = cdf[cols].rename(columns={"ModelProb": "Model %", "Value": _mkt})
     fmt = {"Model %": "{:.0%}", "Line": "{:g}", _mkt: "{:.1f}"}
-    st.dataframe(cdf.style.format({k: v for k, v in fmt.items() if k in cdf.columns}, na_rep="—"),
+    _cl.auto_table(cdf.style.format({k: v for k, v in fmt.items() if k in cdf.columns}, na_rep="—"),
                 hide_index=True, width="stretch")
     # REAL, CONFIRMED EXPLANATION for something a user flagged as looking "off" -- every player
     # in this table showing the identical Line value (the sport's own _MARKET_SPEC default, e.g.
@@ -720,7 +721,7 @@ if surprises:
            if c in sdf.columns]
     sdf = sdf[cols].rename(columns={"ModelProb": "Model %", "Value": _mkt})
     fmt = {"Model %": "{:.0%}", "Line": "{:g}", _mkt: "{:.1f}"}
-    st.dataframe(sdf.style.format({k: v for k, v in fmt.items() if k in sdf.columns}, na_rep="—"),
+    _cl.auto_table(sdf.style.format({k: v for k, v in fmt.items() if k in sdf.columns}, na_rep="—"),
                 column_config={"Reason": st.column_config.TextColumn(width="large")},
                 hide_index=True, width="stretch")
 else:

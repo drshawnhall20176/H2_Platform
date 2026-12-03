@@ -263,8 +263,13 @@ class _PgWorld:
                 return self.rows[0]
 
         class Con:
+            closed = False
+
             def cursor(self, cursor_factory=None):
                 return Cur(cursor_factory)
+
+            def rollback(self):
+                world.log.append("ROLLBACK")
 
             def commit(self):
                 world.log.append("COMMIT")
@@ -285,6 +290,9 @@ class _PgWorld:
         monkeypatch.setattr(AL, "USING_POSTGRES", True)
         monkeypatch.setattr(AL, "_DATABASE_URL", "postgres://u:p@h/db")
         monkeypatch.setattr(AL, "_PG_READY", False)
+        import betlog as B                                      # Nov 30: the ledger uses the Bet Log's pool
+        monkeypatch.setattr(B, "_PG_POOL", [])
+        monkeypatch.setattr(B, "_DATABASE_URL", "postgres://u:p@h/db")
         monkeypatch.setattr("time.sleep", lambda s: None)
 
     def ddl(self):
@@ -299,7 +307,7 @@ def test_an_up_to_date_database_is_never_altered_so_sessions_cannot_deadlock(mon
     w.install(monkeypatch)
     for _ in range(3):
         AL._run(None, "SELECT 1 AS x", fetch=True)
-    assert w.connects == 3 and w.ddl() == []                                  # reads the catalog once, changes nothing
+    assert w.connects == 1 and w.ddl() == []          # one pooled connection (Nov 30); reads the catalog once, changes nothing
     assert sum(1 for s in w.log if "information_schema" in s) == 1             # …and only once per process
     assert not any("advisory" in s for s in w.log)
 
@@ -324,7 +332,7 @@ def test_a_query_that_loses_a_deadlock_is_retried_and_other_errors_are_not_hidde
     w.install(monkeypatch)
     w.fail_next = [w.DeadlockDetected, w.SerializationFailure]
     assert AL._run(None, "SELECT 1 AS x", fetch=True) == [{"x": 1}]
-    assert w.connects == 3 and w.log.count("CLOSE") == 3                       # each attempt used (and closed) its own connection
+    assert w.log.count("SELECT 1 AS x") == 3 and w.log.count("ROLLBACK") == 2   # tried 3 times; failed tries rolled back
     w.fail_next = [w.DeadlockDetected] * 3
     with pytest.raises(_PgWorld.DeadlockDetected):
         AL._run(None, "SELECT 1 AS x", fetch=True)                             # gives up after PG_RETRIES attempts
@@ -344,8 +352,8 @@ def test_a_whole_card_is_written_on_one_connection_not_one_per_call(monkeypatch)
     cards = [_posted_call(f"P{i}", pid=i) for i in range(6)]
     assert AL.record_calls(cards, "2026-10-08", NOW) == 6
     assert w.connects == 1
-    assert AL.mark_calls(cards, "2026-10-08", NOW) == 6 and w.connects == 2
-    assert AL.mark_published(cards) == 6 and w.connects == 3
+    assert AL.mark_calls(cards, "2026-10-08", NOW) == 6 and w.connects == 1     # Nov 30: the pooled connection again
+    assert AL.mark_published(cards) == 6 and w.connects == 1
     assert sum(1 for s in w.log if s.startswith("INSERT INTO analyst_calls")) == 6      # every call still gets its own statement
 
 
@@ -361,7 +369,7 @@ def test_a_batch_that_loses_a_deadlock_is_retried_as_a_whole(monkeypatch):
     w.install(monkeypatch)
     w.fail_next = [w.DeadlockDetected]
     assert AL._run_many(None, [("SELECT 1 AS x", ()), ("SELECT 1 AS y", ())]) == [1, 1]
-    assert w.connects == 2
+    assert w.connects == 1 and "ROLLBACK" in w.log                              # retried on the rolled-back connection
     w.fail_next = [w.DeadlockDetected] * 3
     with pytest.raises(_PgWorld.DeadlockDetected):
         AL._run_many(None, [("SELECT 1 AS x", ())])
@@ -451,3 +459,26 @@ def test_pg_batches_runs_of_the_same_statement(monkeypatch):
     assert sum(counts[:10]) == 8 and len(counts) == 17
     assert calls[0] == ("values", "INSERT INTO analyst_calls (a,b) VALUES %s ON CONFLICT (a, b) DO NOTHING RETURNING 1", 10)
     assert calls[1] == ("batch", "UPDATE analyst_calls SET x=%s WHERE a=%s", 6) and calls[2][0] == "one"
+
+
+def test_the_ledger_is_read_once_a_minute_and_a_write_refreshes_it(monkeypatch):
+    """Nov 30: the Analyst Desk read its whole ledger on every visit (~2 s live)."""
+    reads = []
+    monkeypatch.setattr(AL, "_fetch_calls", lambda *a: reads.append(a) or [{"id": 1, "hit": None}])
+    AL._CALLS_MEMO.clear()
+    a = AL.fetch_calls(sport="NBA")
+    a[0]["hit"] = 1                                                    # a caller changes its copy
+    assert AL.fetch_calls(sport="NBA") == [{"id": 1, "hit": None}] and len(reads) == 1
+    AL._wrote()                                                        # this process wrote to the ledger
+    AL.fetch_calls(sport="NBA")
+    assert len(reads) == 2
+
+
+def test_an_unchanged_card_or_a_mark_keeps_the_kept_ledger(monkeypatch):
+    calls = []
+    monkeypatch.setattr(AL, "_run_many", lambda db, jobs, invalidate=True: calls.append(invalidate) or [0] * len(jobs))
+    AL._GEN[0] = 0
+    AL._wrote = AL._wrote                                                   # real
+    g0 = AL._GEN[0]
+    AL.record_calls([], "2026-11-30")
+    assert AL._GEN[0] == g0

@@ -202,6 +202,16 @@ h1 { letter-spacing: -0.02em; } h2, h3, h4 { letter-spacing: -0.01em; }
 /* Nov 25: player-name links in the cards stay left-aligned when a long name wraps */
 div[role="dialog"] [data-testid="stBaseButton-tertiary"] { justify-content: flex-start !important; text-align: left !important; }
 div[role="dialog"] [data-testid="stBaseButton-tertiary"] p { text-align: left !important; }
+/* Dec 2 (owner: "Have to double tap sidebar on iPad when should be single tap"): on a touch screen Safari treats a
+   link whose look changes on hover as "show the hover first, follow on the second tap", and waits to see if a tap is
+   a double-tap zoom. On touch devices the sidebar links keep one look and answer the first tap. */
+@media (hover: none), (pointer: coarse) {
+  [data-testid="stSidebarNav"] a, [data-testid="stSidebarNavLink"], [data-testid="stSidebar"] a,
+  [data-testid="stSidebar"] button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  [data-testid="stSidebarNav"] a:hover, [data-testid="stSidebarNavLink"]:hover,
+  [data-testid="stSidebarNav"] a:hover *, [data-testid="stSidebarNavLink"]:hover * {
+    background-color: inherit !important; color: inherit !important; transition: none !important; }
+}
 /* Nov 23 (owner: "unusable, especially on a phone"): phone-sized spacing. The banner drops its logo and shrinks,
    metric tiles and tick-box rows go two to a row instead of one per line, headings and padding tighten. */
 @media (max-width: 640px) {
@@ -237,6 +247,23 @@ div[role="dialog"] [data-testid="stBaseButton-tertiary"] p { text-align: left !i
 
 
 def run():
+    """Every page run, on both sites (streamlit_app_discord.py calls this too). Nov 30: ?profile=1 on the owner site
+    profiles the run live; after the page, the memory watchdog runs again and the heartbeat is saved."""
+    import live_profile as _LP
+    _lp = _LP.begin()
+    try:
+        _run()
+    finally:
+        _LP.end(_lp)
+        getattr(_CG, "after_run", lambda: None)()
+        try:                                                    # Nov 30: the cards' one-time work, in the background
+            import card_warm as _CW
+            _CW.kick()
+        except Exception:                                       # noqa: BLE001
+            pass
+
+
+def _run():
     # Real H2 Sports mark as the browser tab icon when the asset is present, the original
     # emoji as an honest fallback otherwise (a stripped-down deploy missing assets/ should never
     # crash page config) -- same fail-soft posture components.hero_banner's own logo uses.
@@ -411,7 +438,7 @@ def run():
         "54": ("NBA", "NCAAMB", "NHL", "WNBA", "INTL", "TENNIS", "NFL", "NCAAF", "SOCCER"),   # Live Games: in-game reads (Nov 12)
         "53": ("NBA", "NFL", "NHL", "NCAAF"),             # Long Shots: tail + price tests cover these (Nov 14)   # Game Script: each sport's own study (Nov 7)
         "41": ("NFL", "NCAAF", "NBA", "NCAAMB", "NHL", "UFC"),                    # Postgame Review -- kickoff snapshots graded vs box scores
-        "62": ("NBA", "NFL", "NCAAF", "NCAAMB"),          # Soft Spots: league ranks (NBA Nov 25; the rest Nov 26)
+        "62": ("NBA", "NFL", "NCAAF", "NCAAMB", "NHL"),   # Weak defenses: league ranks (NBA Nov 25; rest Nov 26; NHL Dec 2)
         "63": ("NBA", "NFL", "NHL", "NCAAF"),             # Alt Lines (Nov 25): the long-shot scan's archived alternates
         "66": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"),   # Price Edge (Nov 29): the props sports
         "67": ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB"),   # Trends Finder (Nov 29)
@@ -440,11 +467,15 @@ def run():
     # all three variants (MLB, WNBA/NBA/NCAAMB, NFL) with one entry, since they share the title.
     # Nov 10: Matchup Lab and Position Matchups opened to the Discord/public build (owner's call); their odds
     # lookups stay behind a button, so opening them spends no Odds API credits.
+    # Dec 1 (owner: "direct the orchestra"): + the Office's conductor tools (Morning Orders ... Responsible Gaming)
     owner_only_titles = {"Bet Log", "Media Room", "Podcast Studio", "Edge Board",
                          "Track Record", "Data Health",
                          "Suggested Parlays", "Speculative Basket", "Graded Picks",
                          "Model Dashboard", "First Innings Totals", "Player Lines", "Slip Lab",
-                         "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script"}
+                         "Postgame Review", "Progression Plan", "Reports", "My Coach", "Model Performance", "Game Script", "Pocket Plays",
+                         "Morning Orders", "Experiment Log", "H2 Line", "Capper League", "Risk Desk", "Book Accounts",
+                         "Data Moat", "Business", "Responsible Gaming", "Owner's Card",
+                         "Long-shot Finder", "Options for you"}
     # Nov 14: Tennis Lab, International Hoops and Long Shots opened to the public build (owner rule: public = owner
     # minus the Bet Log and owner data) -- their log boxes and credit-spending loads stay owner-only
 
@@ -519,7 +550,27 @@ def run():
         "65": ("Rule scoreboard", "📈", "rule_scoreboard"),   # Nov 26: the Rulebook's records and trends (Office)          # Nov 26: the owner's 🃏 / 💰 / 🧪 close-gap list (Office)  # PrizePicks / Underdog / Pick6 lines, books-checked (Nov 18)
         "62": ("Soft Spots", "🎯", "soft_spots"),        # tonight's softest defense-vs-position spots, NBA (Nov 25)
         "63": ("Alt Lines", "📐", "alt_lines"),          # alternate rungs' hit rates vs break-even (Nov 25)
+        "68": ("Pocket Plays", "👝", "pocket_plays"),    # Nov 30 (owner): small-stake long shots, Office only
         "66": ("Price Edge", "💲", "price_edge"),        # every price that beats the market's fair price (Nov 29)
+        "69": ("Market Guide", "🧭", "market_guide"),    # Dec 1 (owner): play / watch / pass by sport and market
+        # Dec 1 (owner: "direct the orchestra"): the Office's conductor tools
+        "70": ("Morning Orders", "🎼", "morning_orders"),
+        "71": ("Experiment Log", "🧪", "experiment_log"),
+        "72": ("H2 Line", "📐", "h2_line"),
+        "73": ("Capper League", "🏆", "capper_league"),
+        "74": ("Risk Desk", "🛡️", "risk_desk"),
+        "75": ("Book Accounts", "🏦", "book_accounts"),
+        "76": ("Data Moat", "🏰", "data_moat"),
+        "77": ("Business", "📊", "business"),
+        "78": ("Responsible Gaming", "🤝", "responsible_gaming"),
+        "79": ("Owner's Card", "📋", "owners_card"),
+        "80": ("Long-shot Finder", "🎰", "long_shot_finder"),
+        "81": ("Options for you", "📥", "options_for_you"),   # Dec 1 (owner): the executive assistant's inbox
+        "82": ("Official Record", "🏁", "official_record"),   # Dec 2 (owner): the baseline P/L from Dec 2, 11 AM ET
+        "83": ("Scout", "🕷️", "scout"),                 # Dec 2 (owner): the always-on spider's hunting grounds
+        "84": ("DMV Daily", "📰", "dmv_daily"),          # Dec 2 (owner): the daily DMV desk report, public (media passes)
+        "85": ("Edge Reports", "📡", "edge_reports"),    # Dec 3 (owner): the alert feed, off Discord and on the site
+        "86": ("Discord Picks", "📣", "discord_picks"),  # Dec 3 (owner): the record's picks, trend-checked, own record
         "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
@@ -553,14 +604,17 @@ def run():
         SECTION_OF[k] = "🏠 START HERE"
     for k in ("1", "2", "3", "4", "61", "37", "23", "24", "39", "50", "53", "66"):
         SECTION_OF[k] = "🎯 RECOMMENDATIONS"
-    for k in ("5", "6", "54"):
+    for k in ("5", "6", "54", "85"):
         SECTION_OF[k] = "🛰️ LIVE SIGNALS"
     for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63", "67"):
         SECTION_OF[k] = "🔬 DEEP RESEARCH"
-    for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65"):
+    for k in ("16", "17", "18", "19", "40", "41", "42", "48", "51", "56", "64", "65", "68", "69", "82",
+              "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "83"):
         SECTION_OF[k] = "🔍 SELF-GRADING & PROOF"
     for k in ("20", "21", "22"):
         SECTION_OF[k] = "📣 OPS & CONTENT"
+    for k in ("84", "86"):
+        SECTION_OF[k] = "📰 H2 MEDIA"               # Dec 2 (owner): public on both builds -- the media credential record
     for k in ("49",):
         SECTION_OF[k] = "💼 INVESTOR RELATIONS"     # Nov 6: material for investors (owner only)
 
@@ -615,7 +669,11 @@ def run():
         if OF.is_office_page(key) and (office_on or not commercial):
             if office_on and OF.unlocked(st.session_state):
                 title, icon, slug = meta.get(key, (f.stem, "📄", f"page_{key}"))
-                office.setdefault(OF.PAGES[key], []).append(st.Page(str(f), title=title, icon=icon, url_path=slug))
+                _pg = st.Page(str(f), title=title, icon=icon, url_path=slug)
+                if key in OF.FIRST_IN_SECTION:                  # Dec 1: the Owner's card heads its section
+                    office.setdefault(OF.PAGES[key], []).insert(0, _pg)
+                else:
+                    office.setdefault(OF.PAGES[key], []).append(_pg)
             continue
         if lab and key not in (sports.LAB_PAGES[active_sport],) + sports.LAB_COMMON_PAGES + (("56", "57") if commercial else ()):
             continue  # Tennis / Intl Hoops: their own lab page, the Bet Log and the Progression Plan only
@@ -635,6 +693,11 @@ def run():
             continue  # Players: only sports that have player views
         if title == "Model Record" and audience == "public" and not commercial:
             continue  # Nov 16: the Discord build stays exactly as it was until the owner switches it over
+        if commercial and title in NL.HIDDEN_PAGES:                 # Dec 1: reached by a button (Promotions -> KOTC)
+            sections.setdefault(NL.HIDDEN_PAGES[title], []).append(
+                st.Page(str(f), title=title, icon=icon, url_path=slug, visibility="hidden"))
+            page_of[slug] = (key, title)
+            continue
         if commercial and NL.commercial_section(title) is None:
             continue  # not part of the customer product (Command Center, Retrospective ...)
         section = NL.commercial_section(title) if commercial else SECTION_OF.get(key, "🔬 DEEP RESEARCH")   # a real, sensible default for any
@@ -674,7 +737,9 @@ def run():
                 for _pg in _pgs:
                     if getattr(_pg, "url_path", None) == _goto and getattr(_cnav, "url_path", None) != _goto:
                         st.switch_page(_pg)
+        _page_extras(audience, getattr(_cnav, "url_path", None))
         _cnav.run()
+        _rg_footer(audience)
         return
     # Nov 17 (owner): on the Today entry page no sport is chosen yet, so the sidebar shows only START HERE and the
     # model's 30-day record -- not "Sport: ..." and the sport's pages, which would contradict the page. The page the
@@ -741,8 +806,10 @@ def run():
     _CG.watchdog()                                          # Nov 20: clear caches before memory runs out
     import time as _psc_time
     _psc_t0 = _psc_time.time()
+    _page_extras(audience, getattr(nav, "url_path", None))
     try:
         nav.run()
+        _rg_footer(audience)
         st.session_state["_reload_retry"] = False
         _sweep_boards(_psc_t0)                                  # Nov 30: only this page's board stays in the session
     except Exception as _exc:                                   # noqa: BLE001
@@ -754,6 +821,41 @@ def run():
             st.rerun()
         raise
 
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _rg_settings():
+    import rg as _RG
+    return _RG.settings()
+
+
+def _page_extras(audience, slug) -> None:
+    """Dec 1 (owner): count the page view (usage.py: counts only) and, on his switch, the responsible-gaming line in
+    the members' sidebar."""
+    try:
+        import uuid as _uuid
+        import usage as _US
+        sid = st.session_state.setdefault("_usage_sid", _uuid.uuid4().hex)
+        _US.hit(audience, slug, sid)
+    except Exception:                                           # noqa: BLE001 -- counting never costs a page
+        pass
+    try:
+        s = _rg_settings()
+        import rg as _RG
+        if _RG.footer_on(s):
+            st.sidebar.caption("🤝 " + _RG.line(s))
+    except Exception:                                           # noqa: BLE001
+        pass
+
+
+def _rg_footer(audience) -> None:
+    try:
+        s = _rg_settings()
+        import rg as _RG
+        if _RG.footer_on(s):
+            st.caption("🤝 " + _RG.line(s))
+    except Exception:                                           # noqa: BLE001
+        pass
 
 def sport_bar(url_path, page_of: dict, keys, page_ok) -> None:
     """Nov 19 (owner: "command center does not give the option to select a sport"): a sport picker at the top of every

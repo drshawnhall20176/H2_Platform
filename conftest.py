@@ -37,6 +37,8 @@ def _clear_streamlit_caches():
         import streamlit as st
         st.cache_data.clear()
         st.cache_resource.clear()
+        import cache_guard as _CG                               # Nov 30: the odds feed's own kept copies too
+        _CG.clear_module_caches()
     except Exception:
         # A real, honest fail-soft: if streamlit itself isn't installed in whatever real
         # environment runs this suite, there's no real cache to clear -- never block collection

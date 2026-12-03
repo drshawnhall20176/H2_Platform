@@ -51,6 +51,51 @@ def honest(p: Optional[float], market: str, sport: str = "NBA") -> Optional[floa
     return p
 
 
+# Nov 30 (owner: "how the long shots fare for those professionals ... that enjoy high risk"; deep audit): every value
+# long shot the daily scan saved Nov 1-29 (+400 or longer, 6,564 rungs graded from the box scores) hit 529 times
+# against 1,085 the honest chance expected -- the honest chance ran about TWICE the real rate (the books' own prices
+# implied 706: alt ladders carry a big margin, and the model's long-shot reads were worse still). The measured
+# ratio, per sport and market (hits / expected, shrunk toward the overall 0.49 by 30 expected hits), is applied on top
+# of the tail table below 30% and eased out by 50% (the scan's rungs; shorter rungs were not measured).
+LIVE_DEFAULT = 0.49
+LIVE_CAL = {
+    ("NHL", "Shots on Goal"): 0.52, ("NHL", "Points"): 0.60, ("NHL", "Assists"): 0.56, ("NHL", "Saves"): 0.33,
+    ("NHL", "Goals"): 0.46,
+    ("NBA", "Rebounds"): 0.50, ("NBA", "Assists"): 0.56, ("NBA", "Threes Made"): 0.47, ("NBA", "Points"): 0.47,
+    ("NBA", "Pts+Reb"): 0.40, ("NBA", "Pts+Reb+Ast"): 0.39, ("NBA", "Pts+Ast"): 0.40, ("NBA", "Reb+Ast"): 0.50,
+    ("NFL", "Receiving Yards"): 0.40, ("NFL", "Pass Yards"): 0.32, ("NFL", "Rush Yards"): 0.58,
+    ("NFL", "Receptions"): 0.52, ("NFL", "Tackles + Assists"): 0.42, ("NFL", "Solo Tackles"): 0.47,
+    ("NFL", "Passing TDs"): 0.46, ("NFL", "Sacks"): 0.52, ("NFL", "Anytime TD"): 0.52,
+    ("NCAAF", "Rush Yards"): 0.62, ("NCAAF", "Receiving Yards"): 0.64, ("NCAAF", "Receptions"): 0.52,
+}
+# the markets with a real live record (150+ graded rungs, Nov 1-29); the rest carry the overall ratio but are still new
+LIVE_MEASURED = {("NHL", "Shots on Goal"), ("NHL", "Points"), ("NHL", "Assists"), ("NHL", "Saves"), ("NHL", "Goals"),
+                 ("NBA", "Rebounds"), ("NBA", "Assists"), ("NBA", "Threes Made"), ("NBA", "Points"),
+                 ("NBA", "Pts+Reb"), ("NBA", "Pts+Reb+Ast"), ("NBA", "Pts+Ast"), ("NBA", "Reb+Ast"),
+                 ("NFL", "Receiving Yards"), ("NFL", "Pass Yards"), ("NFL", "Rush Yards"), ("NFL", "Receptions"),
+                 ("NCAAF", "Rush Yards"), ("NCAAF", "Receiving Yards")}
+LIVE_FULL, LIVE_OFF = 0.30, 0.50
+RECORD_NOTE = ("📒 **How long shots have done** (the daily scan's value rungs, Nov 1–29, one unit each at the price "
+               "shown, graded from box scores): **529 of 6,564 hit (8.1%), −30% a bet**; the four the page leads "
+               "with: 21 of 148 (14%), −16%. Best: NFL Rush Yards +21% (219 rungs) and college Rush Yards about even; "
+               "worst: NFL Pass Yards, NHL Saves and the NBA combos (−50% or worse). The honest chance ran about twice "
+               "the real hit rate, so every chance here now carries that record, sport by sport and market by market "
+               "— and far fewer rungs are worth their price. Long shots are a high-variance, small-stake bet: one hit "
+               "at +2000 covers twenty misses, and a losing month is normal.")
+
+
+def live_cal(p: Optional[float], market: str, sport: str = "NBA") -> Optional[float]:
+    """The honest chance corrected by the long shots' own measured record (LIVE_CAL)."""
+    if p is None:
+        return None
+    f = LIVE_CAL.get((sport, market), LIVE_DEFAULT)
+    if p >= LIVE_OFF:
+        return p
+    if p > LIVE_FULL:                                           # eased back to no correction at LIVE_OFF
+        f = f + (1 - f) * (p - LIVE_FULL) / (LIVE_OFF - LIVE_FULL)
+    return max(0.0, min(0.99, p * f))
+
+
 def implied(odds: float) -> float:
     return 100 / (odds + 100) if odds > 0 else -odds / (-odds + 100)
 
@@ -84,10 +129,11 @@ def finder(reads: Dict, quotes: List[Dict], norm, prob_over, sport: str = "NBA")
             # Nov 29: a "Yes" uses the board's blended chance (model + the books' TD price, calibration.trust) -- the
             # model alone ran high on touchdowns (sub-50% "Yes" reads lost 30.8 units, Nov 3-17)
             raw = min(raw, float(r["p_final"]))
-        real = honest(raw, r.get("market") or "", sport)
+        real0 = honest(raw, r.get("market") or "", sport)
         price = float(q["price"])
-        if real is None or real < MIN_REAL or price > MAX_SHOWN_ODDS:
+        if real0 is None or real0 < MIN_REAL or price > MAX_SHOWN_ODDS:
             continue
+        real = live_cal(real0, r.get("market") or "", sport)    # Nov 30: the measured long-shot record
         imp = implied(price)
         dec = 1 + (price / 100 if price > 0 else 100 / -price)
         ev = real * dec - 1
@@ -101,6 +147,7 @@ def finder(reads: Dict, quotes: List[Dict], norm, prob_over, sport: str = "NBA")
         out.append({"Player": r.get("player"), "Team": r.get("team"), "Game": r.get("game"), "Market": r.get("market"),
                     "Bet": f"{n:g}+ {r.get('market')}" if main not in YES_MARKETS else str(r.get("market")), "Price": price, "Book says": imp, "Model raw": raw,
                     "Honest chance": real, "Edge": real - imp, "EV per $1": ev, "Projection": r["projection"],
+                    "Before record": real0, "EV before record": real0 * dec - 1,
                     "Main line": main_line, "Gap": gap, "Flags": "; ".join(flags), "_n": n,
                     "sport": sport, "pick": (f"{r.get('player')} {n:g}+ {r.get('market')}" if main not in YES_MARKETS
                                              else f"{r.get('player')} {r.get('market')}"),   # Nov 12: the log needs both
@@ -207,6 +254,7 @@ def lookback(graded: List[Dict], quotes: Optional[List[Dict]] = None, norm=None,
             real = honest(raw, mk, sport)
             if real is None or real < MIN_REAL / 2:
                 break
+            real = live_cal(real, mk, sport)                    # Nov 30: the measured long-shot record
             price = prices.get((norm(s.get("player")), okey, float(n))) if okey else None
             row = {"Player": s.get("player"), "Game": s.get("game"), "Market": mk, "Bet": f"{n:g}+ {mk}",
                    "Honest chance": real, "Model raw": raw, "Fair price": PE.american(real),

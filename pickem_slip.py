@@ -208,6 +208,10 @@ def render_card_lines(player: str, sport: str, key: str) -> None:
                         + (f" ({edge * 100:+.1f} pts vs its price)" if need is not None else "")
                         + (" · ⚠️ far from the books" if x.get("far") else "")
                         + (f" · {x['flag']}" if x.get("flag") else ""))
+            import pick_gate as _PG                             # Dec 2: no Entry button below break-even
+            if not _PG.entry_ok(x.get("chance"), need) or x.get("far"):
+                c2.caption("below break-even" if not x.get("far") else "far from books")
+                continue
             if c2.button("➕ Entry", key=f"{key}_pkadd_{i}", help="Add to your pick'em entry (Pick'em page)"):
                 st.toast({"added": "Added to your entry — it's on the Pick'em page.",
                           "already in": "Already in your entry.",
@@ -395,6 +399,15 @@ def record(app: str, today, days: int = 30, get: Callable = None) -> Dict:
     """The board's graded record for `app` over the last `days` days (summaries added up)."""
     from datetime import timedelta
     tot = {"days": 0, "n": 0, "hits": 0, "chance_sum": 0.0, "cleared_n": 0, "cleared_hits": 0, "cleared_chance": 0.0}
+    if get is None:                                             # Nov 30 (live profile: 2.5 s): just each day's
+        try:                                                    # "graded" summary, all days in one query
+            import model_store as MS
+            keys = {(today - timedelta(days=i)).isoformat(): KEY.format(app=app, date=(today - timedelta(days=i)).isoformat())
+                    for i in range(1, days + 1)}
+            got = MS.settings_field(list(keys.values()), "graded")
+            get = lambda k, d=None: ({"graded": got[k]} if k in got else d)   # noqa: E731
+        except Exception:                                       # noqa: BLE001
+            get = None
     for i in range(1, days + 1):
         rec = board(app, (today - timedelta(days=i)).isoformat(), get) or {}
         g = rec.get("graded")

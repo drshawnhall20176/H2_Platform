@@ -12,6 +12,7 @@ History, not a pick: ten games is a small sample, these rungs were never tested 
 the player is the projection shown beside it.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -166,7 +167,7 @@ def card_section(p: Dict, sport: str, day: Optional[str] = None) -> None:
         return
     st.markdown(f"**Alt lines tonight — {p.get('Market') or ''}**")
     import pandas as pd
-    st.dataframe(pd.DataFrame([{
+    _cl.auto_table(pd.DataFrame([{
         "Rung": r["rung"], "Price": f"{r['price']:+.0f}", "Last 10": f"{r['hits']}/{r['games']}",
         "Hit rate": r["rate"], "Break-even": r["break_even"], "History vs price": verdict(r["margin"]),
         "💎 Honest chance": r.get("honest")} for r in rs]), hide_index=True, width="stretch",

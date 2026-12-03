@@ -159,16 +159,18 @@ def _pg_ensure_schema(con) -> None:
 
 @contextmanager
 def _pg_conn():
-    import psycopg2
-    dsn = _DATABASE_URL or ""
-    kwargs = {} if "sslmode" in dsn else {"sslmode": "require"}
-    con = psycopg2.connect(dsn, **kwargs)
+    """Nov 30 (live profile: the Analyst Desk spent ~4.5 s here): the Bet Log's pooled connection, not a new one per
+    query -- every new connection is a TLS handshake and a login (several round trips) on the cloud database."""
+    import betlog as B
+    con = B._pg_checkout()
+    ok = False
     try:
         _pg_ensure_schema(con)
         yield con
         con.commit()
+        ok = True
     finally:
-        con.close()
+        B._pg_checkin(con, ok)
 
 
 PG_RETRIES = 3                # a query that loses a deadlock/serialization race is simply tried again
@@ -176,6 +178,8 @@ PG_RETRIES = 3                # a query that loses a deadlock/serialization race
 
 def _run(db_path: Optional[str], sql: str, params: tuple = (), fetch: bool = False):
     """Run one statement on the active backend. `sql` is written with ? placeholders."""
+    if not fetch or not sql.lstrip().upper().startswith("SELECT"):
+        _wrote()
     if USING_POSTGRES:
         import time
         from psycopg2 import errors
@@ -227,12 +231,14 @@ def _pg_batched(cur, jobs: List[Tuple[str, tuple]]) -> List[int]:
     return counts
 
 
-def _run_many(db_path: Optional[str], jobs: List[Tuple[str, tuple]]) -> List[int]:
+def _run_many(db_path: Optional[str], jobs: List[Tuple[str, tuple]], invalidate: bool = True) -> List[int]:
     """Run several write statements on ONE connection and return each one's row count. On the cloud database every
     connection is a network handshake, so a card of 300 calls written one connection each took minutes; on one
     connection it is a single round trip's worth of setup. A deadlock retries the whole batch (nothing was committed)."""
     if not jobs:
         return []
+    if invalidate:
+        _wrote()
     if USING_POSTGRES:
         import time
         from psycopg2 import errors
@@ -296,7 +302,10 @@ def record_calls(calls: List[Dict], today_str: str, now: Optional[datetime] = No
         sql = (f"INSERT INTO analyst_calls ({','.join(_COLS)}) VALUES ({','.join('?' * len(_COLS))}) "
                f"ON CONFLICT (call_date, sport, player, market, side) DO NOTHING")
         jobs.append((sql, vals))
-    return sum(1 for n in _run_many(db_path, jobs) if n)
+    new = sum(1 for n in _run_many(db_path, jobs, invalidate=False) if n)
+    if new:                                                     # Nov 30: an unchanged card keeps the kept copy
+        _wrote()
+    return new
 
 
 def mark_calls(calls: List[Dict], today_str: str, now: Optional[datetime] = None,
@@ -404,8 +413,80 @@ def _shape(r: Dict) -> Dict:
     return r
 
 
+# Nov 30 (live profile: the Analyst Desk spent ~2 s reading its whole ledger on every visit, sometimes twice): kept per
+# process for CALLS_TTL seconds; any write in this process empties it at once. Writes elsewhere (the nightly jobs)
+# show within the minute. Callers get their own copies of the rows.
+CALLS_TTL = 60.0
+CALLS_STALE = 1800.0        # Nov 30 (live: Analyst Record 7 s on every visit a minute apart): an older copy, up to 30 min,
+                            # is shown at once while a fresh one is read in the background
+_CALLS_MEMO: Dict[tuple, tuple] = {}
+_GEN = [0]
+
+
+def calls_version(sport: Optional[str] = None, since: Optional[str] = None, settled_only: bool = False,
+                  db_path: Optional[str] = None) -> tuple:
+    """Nov 30: a token that changes whenever the kept copy fetch_calls returns changes (a write, or a fresh read), so a
+    page can keep what it works out from the rows until then."""
+    hit = _CALLS_MEMO.get((sport, since, settled_only, db_path))
+    return (_GEN[0], hit[0] if hit else None)
+
+
+def _wrote() -> None:
+    _GEN[0] += 1
+    _CALLS_MEMO.clear()
+
+
 def fetch_calls(sport: Optional[str] = None, since: Optional[str] = None, settled_only: bool = False,
                 db_path: Optional[str] = None) -> List[Dict]:
+    import time as _t
+    key = (sport, since, settled_only, db_path)
+    hit = _CALLS_MEMO.get(key)
+    if hit and hit[1] == _GEN[0]:
+        age = _t.time() - hit[0]
+        if age < CALLS_TTL:
+            return [dict(r) for r in hit[2]]
+        if age < CALLS_STALE:                                   # Nov 30: serve it, refresh it behind the page
+            _refresh_later(key, sport, since, settled_only, db_path)
+            return [dict(r) for r in hit[2]]
+    gen = _GEN[0]
+    rows = _fetch_calls(sport, since, settled_only, db_path)
+    if gen == _GEN[0]:
+        if len(_CALLS_MEMO) >= 16:
+            _CALLS_MEMO.pop(next(iter(_CALLS_MEMO)))
+        _CALLS_MEMO[key] = (_t.time(), gen, rows)
+    return [dict(r) for r in rows]
+
+
+_REFRESHING: set = set()
+
+
+def _refresh_later(key, sport, since, settled_only, db_path) -> None:
+    """Re-read the ledger in a background thread (once per key at a time); a write meanwhile wins (the generation
+    check), and a failed read leaves the kept copy in place."""
+    import threading
+    import time as _t
+    if key in _REFRESHING:
+        return
+    _REFRESHING.add(key)
+
+    def run():
+        try:
+            gen = _GEN[0]
+            rows = _fetch_calls(sport, since, settled_only, db_path)
+            if gen == _GEN[0]:
+                _CALLS_MEMO[key] = (_t.time(), gen, rows)
+        except Exception:                                       # noqa: BLE001
+            pass
+        finally:
+            _REFRESHING.discard(key)
+    try:
+        threading.Thread(target=run, daemon=True, name="ledger_refresh").start()
+    except Exception:                                           # noqa: BLE001
+        _REFRESHING.discard(key)
+
+
+def _fetch_calls(sport: Optional[str] = None, since: Optional[str] = None, settled_only: bool = False,
+                 db_path: Optional[str] = None) -> List[Dict]:
     q, params = "SELECT * FROM analyst_calls WHERE 1=1", []
     if sport:
         q += " AND sport=?"

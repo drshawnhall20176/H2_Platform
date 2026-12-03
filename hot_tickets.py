@@ -317,6 +317,8 @@ def run(post: bool = False, now: Optional[datetime] = None, webhook: Optional[st
     if rt:
         if not post:
             out(f"--- recap (dry run) ---\n{rt}\n")
+        elif not __import__("discord_plan").allowed("hot_recap"):
+            out("recap: on the site and in the ticket post's record line (one Discord card a day)")
         elif AL.claim_post("hot_recap", "ALL", yest):
             try:
                 AT.post_to_discord(webhook, rt, post=send)

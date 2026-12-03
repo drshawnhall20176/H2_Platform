@@ -14,6 +14,8 @@ zero games in their log and the board stays empty -- the honest result, not a wo
 """
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling   # installs theme-proof .theme_gradient
 import pandas as pd
@@ -126,7 +128,7 @@ df = pd.DataFrame(filtered)[["Time", "Player", "Team", "Position", "Opp", "Game"
 df = df.rename(columns={"ModelProb": "Recent scoring rate"})
 st.caption(MV.EXPLAIN)
 
-st.dataframe(
+_CL.auto_table(sport=_active.key, data=
     df.style.format({"TDGames": "{:.0f}", "GamesPlayed": "{:.0f}", "Model TD %": "{:.0%}", "Book TD %": "{:.0%}",
                      "Recent scoring rate": "{:.1%}"}, na_rep="—"),
     hide_index=True, width="stretch", height=500)

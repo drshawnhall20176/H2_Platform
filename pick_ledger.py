@@ -28,9 +28,15 @@ SINCE = "2026-11-21"                     # the first slate with a ledger
 STRONG_N = 15
 PER_SPORT = 5                            # Nov 21: no one sport fills the list (the first earned list was 15 NCAAF Unders)
 KEEP = ("sport", "kind", "pick", "player", "pid", "market", "side", "line", "price", "book", "chance", "money", "lock",
-        "game", "time", "pickem_only", "edge", "use", "stake", "raw_chance", "earned", "earned_edge", "rule_v", "kind",
+        "game", "time", "pickem_only", "edge", "use", "stake", "raw_chance", "earned", "earned_pre", "earned_edge", "rule_v", "kind",
         # game lines
-        "league", "game_id", "money_market", "money_side", "money_line", "money_score", "kickoff")
+        "league", "game_id", "money_market", "money_side", "money_line", "money_score", "kickoff",
+        # Dec 1 (owner): H2's own number (h2_line.py) and the capper league (league.py)
+        "projection", "capper",
+        # Dec 2 (owner): the official card's baseline (official.py)
+        "lane", "app",
+        # Dec 3 (owner): the 📣 Discord picks (discord_picks.py)
+        "action", "why", "from_pick")
 
 
 # --------------------------------------------------------------------------- storage
@@ -466,28 +472,17 @@ def close_mark(kind: str, side: Optional[str], line0, price0, line1, price1) -> 
     is a beat, against us a loss; on the same line, the price (implied chance up 1+ point = beat). kind: "prop"
     (side Over / Under), "spread" (our side's line), "ml"."""
     import betlog as B
-    out = {"close_line": line1, "close_price": price1, "clv_mark": None, "clv_pct": None}
-    move = None
-    if kind in ("prop", "spread") and line0 is not None and line1 is not None:
-        l0, l1 = float(line0), float(line1)
-        if kind == "prop":
-            move = (l1 - l0) if side == "Over" else (l0 - l1)
-        else:
-            move = l0 - l1                                      # the market now asks more of our side
-    if move:
-        out["clv_mark"] = "beat" if move > 0 else "lost"
-        return out
-    if price0 is None or price1 is None:
-        return out
-    try:
-        d0, d1 = B.american_to_decimal(price0), B.american_to_decimal(price1)
-    except Exception:                                           # noqa: BLE001
-        return out
-    if not d0 or not d1 or not B.close_is_same_line(d0, d1):
-        return out
-    dp = 1 / d1 - 1 / d0
-    out["clv_mark"] = "beat" if dp >= CLV_STEP else "lost" if dp <= -CLV_STEP else "same"
-    out["clv_pct"] = round((d0 / d1 - 1) * 100, 2)
+    import clv as CLV                                           # Dec 2: the one definition (clv.mark)
+    out = {"close_line": line1, "close_price": price1, "clv_mark": CLV.mark(kind, side, line0, price0, line1, price1),
+           "clv_pct": None}
+    moved_line = (kind in ("prop", "spread") and line0 is not None and line1 is not None
+                  and float(line0) != float(line1))
+    if not moved_line and out["clv_mark"] is not None and price0 is not None and price1 is not None:
+        try:
+            d0, d1 = B.american_to_decimal(price0), B.american_to_decimal(price1)
+            out["clv_pct"] = round((d0 / d1 - 1) * 100, 2)
+        except Exception:                                       # noqa: BLE001
+            pass
     return out
 
 
@@ -546,7 +541,8 @@ def game_close(r: Dict, full: Dict) -> Optional[Dict]:
     return close_mark("spread", None, r.get("money_line"), r.get("price"), it.get("bet_line"), it.get("price"))
 
 
-def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand"), sports_=None, get=None,
+def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league", "official", "discord"), sports_=None,
+              get=None,
               save=None) -> Dict[str, str]:
     """Grades every ledger of `day` and stores the results. {ledger key: "w-l (ungraded u)"}."""
     out: Dict[str, str] = {}
@@ -556,6 +552,14 @@ def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand"), sport
     targets += [("money", s) for s in sp_list] * ("money" in kinds)
     targets += [("games", s) for s in sp_list] * ("games" in kinds)
     targets += [("cand", s) for s in sp_list] * ("cand" in kinds)    # Nov 23: candidate rules (candidate_rules.py)
+    targets += [("official", s) for s in sp_list] * ("official" in kinds)   # Dec 2: the official card (official.py)
+    targets += [("discord", s) for s in sp_list] * ("discord" in kinds)     # Dec 3: 📣 Discord picks (discord_picks.py)
+    if "league" in kinds:                                       # Dec 1: the capper league (league.py)
+        try:
+            import league as _LG
+            targets += [("league", _LG.slug(c)) for c in _LG.cappers(get)]
+        except Exception:                                       # noqa: BLE001
+            pass
     for kind, sp in targets:
         key = KEY.format(kind=kind, sport=sp, day=day)
         cur = _get(key, get)
@@ -573,10 +577,14 @@ def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand"), sport
                     continue
                 res, act = _sport_results(r.get("sport") or sp, day, cache)
                 g = grade_prop(r, res, act)
+                if not g and r.get("app"):                      # Dec 2: a pick'em leg -- the app board's own grader
+                    g = _grade_pickem(r, day)
                 if g:
                     r["result"] = g
                 elif res and dnp_void(r, day, cache):
                     r["result"] = "void"
+                if r.get("app"):                                # a pick'em leg has no book price to close against
+                    r["close_checked"] = True
                 if not r.get("close_checked"):                  # Nov 21: the close, from the last pre-game read
                     c = watched_close(day, r, cache) or prop_close(r, _snap_closes(r.get("sport") or sp, day, cache))
                     if c:
@@ -589,6 +597,20 @@ def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand"), sport
         u = sum(r.get("result") not in ("win", "loss", "push") for r in rs.values())
         out[key] = f"{w}-{l_} ({u} ungraded)"
     return out
+
+
+def _grade_pickem(r: Dict, day: str) -> Optional[str]:
+    """win / loss for an official pick'em leg from the final box score (pickem_slip.grade_lines); None while not final."""
+    try:
+        import pickem_slip as PKS
+        leg = {"sport": r.get("sport"), "player": r.get("player"), "market": r.get("market"), "game": r.get("game"),
+               "app_line": r.get("line"), "side": "More" if r.get("side") == "Over" else "Less", "chance": r.get("chance")}
+        g = PKS.grade_lines([leg], day)
+    except Exception:                                           # noqa: BLE001
+        return None
+    if not g:
+        return None
+    return "win" if g[0].get("hit") else "loss"
 
 
 # --------------------------------------------------------------------------- records
@@ -635,8 +657,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         today = date.fromisoformat(PE._et_today())
         days = [argv[1]] if len(argv) > 1 else [(today - timedelta(days=k)).isoformat() for k in (1, 2, 3)]
         for d in days:
-            for k, v in grade_day(d).items():
-                print(f"{k}: {v}")
+            got = grade_day(d)
+            for k, v in got.items():
+                if ":league:" not in k:                         # Dec 1: cappers' names stay out of the public logs
+                    print(f"{k}: {v}")
+            n = sum(":league:" in k for k in got)
+            if n:
+                print(f"{d}: {n} capper ledger(s) graded")
         return 0
     print("usage: python pick_ledger.py grade [YYYY-MM-DD]")
     return 2

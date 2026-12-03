@@ -129,5 +129,5 @@ def render(rows: Sequence[Dict], key: str = "scr", parse_time=None) -> None:
         items = ordered(got, parse_time)
         CL.table(pd.DataFrame(table(got, bet_for, parse_time)), key=f"{key}_table", items=items,
                  open_fn=lambda r: CL.open_player(r.get("sport") or "")(r), hide_index=True, width="stretch",
-                 caption="Tap a row to open the player's card.",
+                 caption="Tick the box at the left of a row to open the player's card.",
                  column_config={"Our chance": st.column_config.NumberColumn(format="percent")})

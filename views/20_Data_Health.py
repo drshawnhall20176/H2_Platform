@@ -6,6 +6,7 @@ alone, every one invisible until someone opened a page and noticed something loo
 page exists so that noticing happens here, in one place, at a glance — not downstream, by luck.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import pandas as pd
@@ -23,7 +24,7 @@ _ov = SH.overall(_rows)
 st.markdown(f"### {SH.ICON[_ov]} " + {"ok": "Everything today's slates run on is fresh",
                                      "stale": "Something today's slates run on is late",
                                      "missing": "Something today's slates run on is missing"}[_ov])
-st.dataframe(pd.DataFrame([{"": SH.ICON[r["status"]], "Check": r["name"], "Status": r["note"]} for r in _rows]),
+_cl.auto_table(pd.DataFrame([{"": SH.ICON[r["status"]], "Check": r["name"], "Status": r["note"]} for r in _rows]),
              hide_index=True, width="stretch")
 st.caption("Morning reviews and refits run before 9 AM; long-shot scans every few hours on game days; the pick'em "
            "board every 10 minutes while anyone has it open. Memory is this app's own process.")
@@ -59,6 +60,30 @@ for r in results:
 _mlb.caption("Baseball's daily files, refreshed by refresh-statcast and refresh-matchups.")
 
 st.divider()
+# Nov 30 (owner: functionality must be an A): each site's memory, saved once a minute by cache_guard.heartbeat --
+# the members' site went over Streamlit's limit twice before anyone saw it coming.
+C.section_header("🧠", "Site memory — both sites, live")
+try:
+    import cache_guard as _CGd
+    import model_store as _MSd
+    _cols = st.columns(2)
+    for _col, (_aud, _name) in zip(_cols, (("public", "Members' site"), ("owner", "Owner site"))):
+        _m = _MSd.get_setting(_CGd.BEAT_KEY.format(audience=_aud)) or {}
+        with _col.container(border=True):
+            if not _m:
+                st.markdown(f"**{_name}** — no reading yet (one arrives within a minute of a visit)")
+                continue
+            _pct = (_m.get("rss_mb") or 0) / max(1, _m.get("limit_mb") or 1)
+            _icon = "🟢" if _pct < 0.7 else ("🟡" if _pct < 0.9 else "🔴")
+            st.markdown(f"**{_icon} {_name}**")
+            st.metric("Memory now", f"{_m.get('rss_mb')} MB", help="Cleared automatically at the limit "
+                      f"({_m.get('limit_mb')} MB) -- before Streamlit's own cut-off.")
+            st.caption(f"Peak since its last restart {_m.get('peak_mb')} MB · caches cleared {_m.get('clears')}× · "
+                       f"reading at {str(_m.get('at') or '')[11:16]} UTC")
+except Exception:                                               # noqa: BLE001
+    st.caption("Site memory isn't available just now.")
+
+st.divider()
 C.section_header("🪙", "Odds API credits — where they go")
 st.caption("Counted from what the Odds API itself reports for each call (odds_meter.py, since Nov 16). "
            "A job marked (manual) was started by hand; \"app\" is this app's own page loads. "
@@ -83,14 +108,14 @@ try:
         _c1, _c2 = st.columns([1, 2])
         with _c1:
             st.markdown("**Per day**")
-            st.dataframe(_d, hide_index=True, width="stretch")
+            _cl.auto_table(_d, hide_index=True, width="stretch")
         with _c2:
             st.markdown("**Per job, biggest first**")
-            st.dataframe(_j, hide_index=True, width="stretch")
+            _cl.auto_table(_j, hide_index=True, width="stretch")
         with st.expander("By job and feed (sport and kind of call)"):
             _f = pd.DataFrame(sorted(_rows, key=lambda r: (r["day"], r["credits"]), reverse=True)).rename(
                 columns={"day": "Day", "job": "Job", "feed": "Feed", "credits": "Credits", "calls": "Calls"})
-            st.dataframe(_f, hide_index=True, width="stretch")
+            _cl.auto_table(_f, hide_index=True, width="stretch")
 except Exception as _exc:                                       # noqa: BLE001 -- never blocks the rest of the page
     st.caption(f"Usage table unavailable ({type(_exc).__name__}).")
 
@@ -147,7 +172,7 @@ else:
                         count = markets_seen.get(mk, 0)
                         status = "✅" if count > 0 else "❌ MISSING"
                         market_rows.append({"Market key": mk, "Offers": count, "Status": status})
-                    st.dataframe(pd.DataFrame(market_rows), hide_index=True, width="stretch")
+                    _cl.auto_table(pd.DataFrame(market_rows), hide_index=True, width="stretch")
 
                 with col2:
                     st.markdown("**Sportsbooks & pick'em apps in the response:**")

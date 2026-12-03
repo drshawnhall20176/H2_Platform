@@ -24,10 +24,8 @@ def test_shortlist_leads_with_winning_pick_types_one_per_player(monkeypatch):
     assert len(SH.shortlist("NBA", [_p(f"P{i}", 0.6 + i / 100) for i in range(9)], records_for=RECS.get)) == SH.N
 
 
-def test_shortlist_falls_back_to_the_strongest_reads_when_the_board_has_no_use_tags():
-    plays = [_p("A", 0.61, use=None), _p("B", 0.70, use=None), _p("C", 0.9, use=None, Conviction=1.0),
-             _p("B", 0.65, use=None), _p("D", 0.55, use=None, RealPrice=None)]
-    got = SH.shortlist("MLB", plays, records_for=lambda sp: {})
-    assert [r["pick"].split()[0] for r in got] == ["B", "A", "D"]
-    assert all(r["standing"] == SH.NO_RECORD and not r["lock"] for r in got) and got[2]["price"] == "no price yet"
+def test_no_raw_chance_fallback_when_the_board_has_no_use_tags():
+    # Dec 2 (scrub): the fallback showed the model's raw chance (71%) for a pick other pages showed at 50%
+    plays = [_p("A", 0.61, use=None), _p("B", 0.70, use=None), _p("C", 0.9, use=None, Conviction=1.0)]
+    assert SH.shortlist("MLB", plays, records_for=lambda sp: {}) == []
     assert SH.shortlist("NBA", [], records_for=RECS.get) == [] and SH.shortlist("NBA", None) == []

@@ -17,7 +17,8 @@ def test_finder_values_an_alt_rung_like_fears_8_plus():
     rows = LS.finder(reads, quotes, lambda s: s.lower(), lambda proj, vals, line, dist, *f: {7.5: 0.22, 5.5: 0.55}[line])
     assert [r["Bet"] for r in rows][0] in ("8+ Assists", "6+ Assists")
     eight = next(r for r in rows if r["Bet"] == "8+ Assists")
-    assert eight["Honest chance"] < 0.22 and eight["EV per $1"] > 1.0 and round(eight["Book says"], 4) == round(100 / 1600, 4)
+    assert eight["Honest chance"] < 0.22 and eight["EV per $1"] > 0.5 and eight["EV before record"] > 1.0
+    assert eight["Honest chance"] < eight["Before record"] and round(eight["Book says"], 4) == round(100 / 1600, 4)
 
 
 def test_fit_reproduces_the_saved_main_line_chance():
@@ -113,3 +114,13 @@ def test_anytime_td_uses_the_blended_chance_when_lower():
     quotes = [{"market": "player_anytime_td", "name": "Yes", "description": "Tight End", "point": None, "price": 450}]
     r = LS.finder(reads, quotes, PE.norm_name, PE.prob_over, sport="NFL")[0]
     assert abs(r["Model raw"] - 0.21) < 1e-9
+
+
+
+def test_live_cal_nov30():
+    import long_shots as LS
+    assert abs(LS.live_cal(0.20, "Pass Yards", "NFL") - 0.20 * 0.32) < 1e-9
+    assert abs(LS.live_cal(0.10, "Unknown", "NBA") - 0.10 * LS.LIVE_DEFAULT) < 1e-9
+    assert LS.live_cal(0.6, "Points", "NBA") == 0.6 and LS.live_cal(None, "Points") is None
+    mid = LS.live_cal(0.40, "Points", "NBA")                    # eased halfway back between 30% and 50%
+    assert 0.40 * 0.47 < mid < 0.40

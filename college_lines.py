@@ -10,6 +10,7 @@ day's game-line plays — 💰 Money picks (tested) and the ✅ close-gap games 
 the books priced props on.
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Sequence
@@ -56,7 +57,11 @@ def _close_gap(league: str, day: str, recs: Optional[List[Dict]]) -> Dict[str, D
         import candidate_rules as CR
         if recs is None:
             import model_store as MS
-            recs = MS.load_game_picks(league)
+            try:                                                # Nov 30: only the day's games (picks() reads no more)
+                since, until = MS.day_window(day)
+                recs = MS.load_game_picks(league, since=since, until=until)
+            except TypeError:
+                recs = MS.load_game_picks(league)
         start = datetime.fromisoformat(day + "T05:00:00+00:00")
         return {c["game"]: c for c in CR.picks(recs, day, now=start)}
     except Exception:                                           # noqa: BLE001
@@ -118,13 +123,14 @@ def board_rows(league: str, day: str, rows: Sequence[Dict], recs: Optional[List[
         if r.get("money") and r.get("money_pick") and not money_same:
             add(r.get("money_market") or "", r["money_pick"], r.get("money_price"), r.get("money_chance"), ["💰"],
                 MONEY)
-        if r.get("best"):
+        import pick_gate as _PG                                 # Dec 2: no line pick under 1 pt or on a paused market
+        if r.get("best") and (r.get("money") or _PG.line_pick_ok(r)):
             m = r.get("bet_market") or "Spread"
             add(m, r["best"], r.get("best_price"), r.get("best_chance"),
                 [("💰" if r.get("money") and money_same else ""), ("🔒" if r.get("lock") else ""), _icon(r.get("use")),
                  ("✅" if m in ("Spread", "Moneyline") and agree.startswith("✅") else "")],
                 MONEY if r.get("money") and money_same else LINE)
-        if cg and cg["pick"] not in seen:
+        if cg and cg["pick"] not in seen and not _PG.paused(league, "Spread"):
             add("Spread", cg["pick"], cg.get("price"), None, ["✅"], CLOSE)
         if r.get("winner"):
             add("Moneyline", f"{r['winner']} ML", r.get("price"), r.get("chance"),
@@ -220,11 +226,11 @@ def show_table(rows: Sequence[Dict], key: Optional[str] = None, day: Optional[st
             import card_links as CL
             items = [dict(r, date=day or r.get("date")) for r in rows]
             CL.table(df, key, items, CL.open_game(lambda r: r.get("League") or r.get("sport")),
-                     caption="Tap a row to open its game card.", hide_index=True, width="stretch", column_config=cfg)
+                     caption="Tick the box at the left of a row to open its game card.", hide_index=True, width="stretch", column_config=cfg)
             return
         except Exception:                                       # noqa: BLE001 -- the plain table below
             pass
-    st.dataframe(df, hide_index=True, width="stretch", column_config=cfg)
+    _cl.auto_table(df, hide_index=True, width="stretch", column_config=cfg)
 
 
 def render(league: str, date_str: str, board_plays: Sequence[Dict]) -> None:
@@ -317,9 +323,16 @@ def today_rows(sport: str, day: str, win_rows: Sequence[Dict]) -> List[Dict]:
     return out
 
 
-def today_cards(rows: Sequence[Dict], n: int = 4) -> List[Dict]:
+def today_cards(rows: Sequence[Dict], n: int = 4, now=None) -> List[Dict]:
     """The sport's row on the Today page: 🃏 Bet first, then 🧪 Tracking, then spreads moving our way, then the
-    strongest Info-only reads -- one card per game, in the Today page's card shape."""
+    strongest Info-only reads -- one card per game, in the Today page's card shape. `now` (Nov 30, pro-desk test: soccer
+    cards from matches already under way): games that have started are left out of the cards."""
+    if now is not None:
+        import components as C
+        def _started(r):
+            k = C._kick_dt(r.get("_kick") or r.get("Time"))
+            return k is not None and k <= now
+        rows = [r for r in rows if not _started(r)]
     def rank(r):                                                # info-only: a line pick before a favorite's moneyline
         return (_RANK.get(r["Bet?"], 2 if r.get("_move") else 3), r.get("Pick type") == WINNER,
                 -(r.get("Chance") or 0))

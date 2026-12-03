@@ -52,9 +52,17 @@ def _et_time(iso) -> str:
         e = d.astimezone(pytz.timezone("US/Eastern"))
         if e.hour == 0 and e.minute == 0:                       # Nov 12: ESPN's "no time yet" (tennis order of play)
             return "time TBA"
-        return e.strftime("%I:%M %p").lstrip("0")
+        return listed(e).strftime("%I:%M %p").lstrip("0")
     except (TypeError, ValueError):
         return "TBD"
+
+
+def listed(e):
+    """Dec 2 (scrub: the same game at 7:00 on Schedule and 7:10 on its game card): the books carry the actual tip
+    (7:10), the leagues list the scheduled time (7:00). Every page shows the listed time: a start 1-10 minutes past
+    the hour or half hour is shown at the hour / half hour."""
+    m = e.minute % 30
+    return e.replace(minute=e.minute - m, second=0, microsecond=0) if 1 <= m <= 10 else e
 
 
 # --------------------------------------------------------------------------- player props
@@ -84,15 +92,16 @@ def props_rows(sport: str, plays, cap: bool = True, playable_only: bool = True) 
         try:                                                    # Nov 21: the chance the record has earned
             import props_money as _PMS
             earned = _PMS.play_earned(sport, p)
+            earned_pre = _PMS.play_earned(sport, p, shown=False)   # Nov 30: before shown_cal, for its refit
         except Exception:                                       # noqa: BLE001
-            earned = None
+            earned = earned_pre = None
         out.append({"sport": sport, "kind": "Prop", "time": p.get("Time") or "",
                     "pick": f"{p.get('Player')} {p.get('Market')} {p.get('Side')}" + ("" if line is None else f" {line:g}"),
                     "game": p.get("Game") or "", "price": p.get("RealPrice"), "book": p.get("RealPriceBook") or "",
                     # Nov 21 (owner: "proven edge A+"): "chance" is the EARNED chance where there's a fit -- the model's
                     # 60-80% picks hit ~55%, and the earned chance says so; the model's own stays in raw_chance
                     "chance": earned if earned is not None else p.get("ModelProb"), "raw_chance": p.get("ModelProb"),
-                    "earned": earned, "use": p.get("Use") or "", "lock": lock, "page": "Best Bets",
+                    "earned": earned, "earned_pre": earned_pre, "use": p.get("Use") or "", "lock": lock, "page": "Best Bets",
                     # Nov 7: what the Home panel needs to log the pick
                     "player": p.get("Player"), "pid": p.get("PlayerId"), "market": p.get("Market"), "side": p.get("Side"),
                     "team": p.get("Team"),                      # Nov 22: Discord cards name the player's team
@@ -160,6 +169,11 @@ def save_props(sport: str, date_str: str, plays, meta=None) -> None:
                  for r in props_rows(sport, timed, cap=False, playable_only=False)]
         MS.save_setting(KEY_READS.format(sport=sport, date=date_str),
                         {"at": datetime.now(timezone.utc).isoformat(), "rows": reads})
+    except Exception:                                           # noqa: BLE001
+        pass
+    try:                                                        # Dec 1 (owner): H2's own number, first sighting
+        import h2_line as _H2L
+        _H2L.record_sheet(sport, date_str, reads)
     except Exception:                                           # noqa: BLE001
         pass
     # Nov 21 (owner: "your 14-1 record is overstated"): the picks as SHOWN -- every 💰 prop the board shows and the
@@ -253,7 +267,7 @@ def game_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
     import model_store as MS
     leagues = list(leagues) if leagues is not None else list(GAME_LEAGUES) + [k for k in H.LEAGUES if k not in GAME_LEAGUES]
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=not past)    # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=not past, day=date_str)   # Nov 30: that day only
     for lg in leagues:
         try:
             recs = MS.picks_of(_all, lg)
@@ -497,7 +511,7 @@ def best_line(p: Dict, lg: str, home_p: float) -> Dict:
                 price = price if _dec(price) else STD_PRICE
                 ch = p.get("cover_est")
                 hs = p.get("home_spread")
-                label = (f"{p['home']} {hs:+g}" if home else f"{p['away']} {-hs:+g}") if hs is not None else "—"
+                label = (f"{p['home']} {_half(hs):+g}" if home else f"{p['away']} {-_half(hs):+g}") if hs is not None else "—"
             d = _dec(price)
             if p.get("ml_pick"):
                 out.update(bet_market="Moneyline", bet_side="home" if home else "away", bet_line=None, bet_price=price)
@@ -518,11 +532,11 @@ def best_line(p: Dict, lg: str, home_p: float) -> Dict:
         home = z >= 0
         team, line = (p.get("home"), float(hs)) if home else (p.get("away"), -float(hs))
         model_line = -float(mm) if home else float(mm)
-        leans.append((abs(z), f"{team} {line:+g}", f"model {team} {model_line:+.1f}"))
+        leans.append((abs(z), f"{team} {_half(line):+g}", f"model {team} {model_line:+.1f}"))
     lt, mt = p.get("line_total"), p.get("model_total")
     if lt is not None and mt is not None:
         z = (float(mt) - float(lt)) / TOTAL_SD[fam]
-        leans.append((abs(z), f"{'Over' if z >= 0 else 'Under'} {float(lt):g}", f"model total {float(mt):.1f}"))
+        leans.append((abs(z), f"{'Over' if z >= 0 else 'Under'} {_half(lt):g}", f"model total {float(mt):.1f}"))
     if leans:
         z, label, detail = max(leans)
         out.update(best=label, lean_detail=detail, lean_z=z)
@@ -564,7 +578,7 @@ def winner_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
     import model_store as MS
     leagues = list(leagues) if leagues is not None else list(WINNER_LEAGUES) + [k for k in H.LEAGUES if k not in WINNER_LEAGUES]
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=not past)    # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=not past, day=date_str)   # Nov 30: that day only
     for lg in leagues:
         try:
             recs = MS.picks_of(_all, lg)
@@ -627,6 +641,11 @@ def winner_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
     return out
 
 
+def _half(x) -> float:
+    """Dec 2 re-scrub: a line as a book posts it -- the nearest half point ("-4.75", an average of books, isn't one)."""
+    return round(float(x) * 2) / 2
+
+
 def _line_text(p: Dict) -> Dict:
     """Nov 14: the book's spread and total, and the model's own numbers, as table text."""
     hs = p.get("home_spread")
@@ -637,9 +656,11 @@ def _line_text(p: Dict) -> Dict:
     try:
         if hs is not None:
             fav_home = float(hs) <= 0
-            out["spread_txt"] = f"{p['home'] if fav_home else p['away']} {-abs(float(hs)):+g}" if float(hs) else "Pick'em"
+            hs_shown = round(float(hs) * 2) / 2                 # Dec 2 (scrub: "-4.75" isn't a line any book posts)
+            out["spread_txt"] = (f"{p['home'] if fav_home else p['away']} {-abs(hs_shown):+g}" if hs_shown
+                                 else "Pick'em")
         if lt is not None:
-            out["total_txt"] = f"{float(lt):g}"
+            out["total_txt"] = f"{round(float(lt) * 2) / 2:g}"
         bits = []
         if mm is not None:
             bits.append(f"{p['home'] if float(mm) >= 0 else p['away']} by {abs(float(mm)):.1f}")
@@ -668,7 +689,7 @@ def soccer_rows(date_str: str, leagues=None, past: bool = False) -> List[Dict]:
     if leagues is None:
         leagues = SP.slate_leagues() or list(D.LEAGUES)
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=not past)    # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=not past, day=date_str)   # Nov 30: that day only
     for lg in leagues:
         try:
             recs = SP.dedupe(MS.picks_of(_all, lg))
@@ -716,7 +737,7 @@ def soccer_flags(date_str: str, leagues=None) -> List[Dict]:
     if leagues is None:
         leagues = SP.slate_leagues() or list(D.LEAGUES)
     out = []
-    _all = MS.game_picks_by_sport(leagues, ungraded=True)        # Nov 26: one query for every league
+    _all = MS.game_picks_by_sport(leagues, ungraded=True, day=date_str)       # Nov 30: that day only
     for lg in leagues:
         try:
             recs = SP.dedupe(MS.picks_of(_all, lg))

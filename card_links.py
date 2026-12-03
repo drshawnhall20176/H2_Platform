@@ -7,7 +7,7 @@ all." Any table of picks or games becomes a way into the one card for that playe
 """
 from __future__ import annotations
 
-from typing import Callable, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 
 def table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional[str] = None, **kwargs) -> None:
@@ -52,7 +52,7 @@ def _table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional
             st.session_state[flag] = it
     st.dataframe(data, key=key, on_select=_picked, selection_mode="single-row", **kwargs)
     st.session_state[shown] = list(items)                       # what this table shows right now, row for row
-    st.caption(caption or "Tap a row to open its card.")
+    st.caption(caption or "Tick the box at the left of a row to open its card.")
     it = st.session_state.pop(flag, None)
     if it is not None:
         st.session_state.pop("_pc_from_row", None)              # Nov 29: only the opener that sets it shows it
@@ -132,6 +132,7 @@ def game_buttons(sport: str, day: str, title: str = "🃏 Game cards") -> None:
     import todays_best as TB
     try:
         ws = [w for w in TB.winner_rows(day, leagues=[sport]) if w.get("game")]
+        ws.sort(key=lambda w: str((w.get("_rec") or {}).get("kickoff") or w.get("time") or ""))   # Dec 2: in start order
     except Exception:                                           # noqa: BLE001
         ws = []
     if not ws:
@@ -191,3 +192,217 @@ def mentions(sport: str, day: str, text: str, games) -> None:
                 if cols[i % 3].button(f"🏟️ {g}", key=f"cl_wu_g_{i}", width="stretch"):
                     open_game(lambda r: sport)({"game": g, "date": day})
     _chips()
+
+
+def card_picker(items: Sequence, key: str, open_fn: Callable, fmt: Callable, label: str = "Open a card",
+                placeholder: str = "Choose one") -> None:
+    """Dec 1 (owner: "this should be a standard function in the tables across the site"): for a table whose rows are
+    already used for something else (Log ticks), a chooser under it that opens the chosen row's card ONCE and clears
+    itself -- it never reopens on a later click (the Owner's card bug, Dec 1)."""
+    import streamlit as st
+    if not items:
+        return
+    now_key = f"_{key}_now"
+
+    def _chosen():
+        st.session_state[now_key] = st.session_state.get(key)
+        st.session_state[key] = None
+
+    st.selectbox(label, range(len(items)), index=None, format_func=lambda k: fmt(items[k]), key=key,
+                 placeholder=placeholder, on_change=_chosen)
+    i = st.session_state.pop(now_key, None)
+    if i is not None and 0 <= i < len(items):
+        try:
+            open_fn(items[i])
+        except Exception:                                       # noqa: BLE001 -- a card that can't open never breaks the page
+            st.toast("That card couldn't open just now.")
+
+
+def open_any(row) -> None:
+    """Opens the card a picker entry names: {"_card": "game", "game", "sport"} -> its game card; otherwise the player's."""
+    if row.get("_card") == "game":
+        open_game()(row)
+    else:
+        open_player_named(row.get("sport"))(row)
+
+
+def card_entries(rows: Iterable[Dict]) -> List[Dict]:
+    """Picker entries for rows naming a player and a game: each player once, then each game once (sorted by time)."""
+    out, seen_p, seen_g = [], set(), set()
+    rows = list(rows or [])
+    for r in rows:
+        name = r.get("player") or r.get("Player")
+        if name and (r.get("sport"), name) not in seen_p:
+            seen_p.add((r.get("sport"), name))
+            out.append(dict(r, _card="player", _label=f"👤 {name} · {r.get('sport') or ''}"))
+    for r in sorted(rows, key=lambda x: str(x.get("time") or "")):
+        g = r.get("game") or r.get("Game")
+        if g and (r.get("sport"), g) not in seen_g:
+            seen_g.add((r.get("sport"), g))
+            out.append({"_card": "game", "game": g, "sport": r.get("sport"), "time": r.get("time"),
+                        "_label": f"🃏 {g} · {r.get('time') or ''} · {r.get('sport') or ''}"})
+    return out
+
+
+CARD_COLS = ("Player", "player", "Fighter", "Game", "game")
+
+
+def _sport_for(row, sport):
+    """The row's own sport, else the page's, else the sport picked in the sidebar."""
+    sp = row.get("Sport") or row.get("sport") or sport
+    if not sp:
+        try:
+            import streamlit as st
+            sp = st.session_state.get("sport")
+        except Exception:                                       # noqa: BLE001
+            sp = None
+    return sp
+
+
+PLAYER_CARD_SPORTS = ("NBA", "NFL", "NCAAF", "NHL", "NCAAMB")     # sports whose props the model reads (player cards)
+
+
+def _game_card_sports():
+    try:
+        import intl_hoops as H
+        import todays_best as TB
+        return set(TB.WINNER_LEAGUES) | set(H.LEAGUES) | {"SOCCER"}
+    except Exception:                                           # noqa: BLE001
+        return {"NCAAMB", "NBA", "NHL", "NCAAF", "TENNIS", "NFL", "SOCCER"}
+
+
+def _name(row):
+    n = row.get("Player") or row.get("player") or row.get("Fighter")
+    return n if n and str(n).strip() not in ("", "—", "nan", "None") else None
+
+
+def linkable(row, sport) -> bool:
+    """A card exists for this row: a player card for a props sport, or a game card for a game-board sport."""
+    sp = str(_sport_for(row, sport) or "").upper()
+    if _name(row) and sp in PLAYER_CARD_SPORTS:
+        return True
+    return bool(row.get("Game") or row.get("game")) and sp in _game_card_sports()
+
+
+def _open_row(row, sport):
+    import streamlit as st
+    sp = _sport_for(row, sport)
+    if not sp:
+        st.toast("Pick a sport to open cards from this table.")
+        return
+    name = _name(row)
+    if name and str(sp).upper() in PLAYER_CARD_SPORTS:
+        open_player_named(sp)(dict(row, Player=name))
+    else:
+        open_game(lambda r: sp)(row)
+
+
+def _records(data):
+    """(DataFrame, rows as small card dicts) -- rows only when the table names a player, fighter or game."""
+    df = getattr(data, "data", data)                            # a Styler keeps its DataFrame in .data
+    cols = [c for c in getattr(df, "columns", []) if c in _CARD_FIELDS]
+    if not ({"Player", "player", "Game", "game", "Fighter"} & set(cols)):
+        return df, []
+    try:
+        recs = df[cols].to_dict("records")                      # only the columns a card needs, never the whole table
+    except Exception:                                           # noqa: BLE001
+        return df, []
+    return df, [{k: v for k, v in r.items() if v is not None and str(v) != "nan"} for r in recs]
+
+
+def auto_table(data, key: Optional[str] = None, sport: Optional[str] = None,
+               caption: Optional[str] = "Tick the box at the left of a row to open its card.", **kwargs):
+    """Dec 1 (owner: "this should be a standard function in the tables across the site"): st.dataframe for any table
+    whose rows are players or games -- a tap opens that row's player card (a "Player" column) or game card (a "Game"
+    column and no player). Any other table is drawn exactly as st.dataframe draws it. `sport`: the page's sport; a
+    "Sport" column on the row wins, then the sidebar's sport. Dec 2: every table on the site goes through here
+    (test_card_links_coverage keeps it that way)."""
+    import streamlit as st
+    df, items = _records(data)
+    if items and not any(linkable(r, sport) for r in items[:50]):
+        items = []                                              # no card for this sport (MLB, UFC ...): a plain table
+    if not items or kwargs.get("on_select") is not None:
+        return st.dataframe(data, **({"key": key} if key else {}), **kwargs)
+    if key is None:
+        # named from where it's drawn and what it shows -- NOT from its contents (a stale copy per refresh, Dec 1)
+        import hashlib
+        import sys
+        f = sys._getframe(1)
+        first = str(next(iter(items[0].values()), ""))[:40]
+        sig = repr((f.f_code.co_filename.rsplit("/", 1)[-1], f.f_lineno, sorted(map(str, df.columns)), first))
+        key = _unique("at_" + hashlib.md5(sig.encode()).hexdigest()[:12])
+    try:
+        _light_table(data, key, items, lambda row: _open_row(row, sport), caption, **kwargs)
+    except Exception as exc:                                    # noqa: BLE001 -- inside a form (no callbacks allowed)
+        if "form" not in str(exc).lower():
+            raise
+        return st.dataframe(data, **kwargs)
+    return None
+
+
+def _unique(key: str) -> str:
+    """The same table drawn twice in one run (a loop) gets key, key_2, key_3 ..."""
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        ctx = get_script_run_ctx()
+        used = getattr(getattr(ctx, "shared", ctx), "widget_user_keys_this_run")
+    except Exception:                                           # noqa: BLE001
+        return key
+    k, n = key, 1
+    while k in used:
+        n += 1
+        k = f"{key}_{n}"
+    return k
+
+
+def picker_for(data, key: str, sport: Optional[str] = None, label: str = "Open a card") -> None:
+    """Dec 2: under a table whose rows are used for ticks or edits (so a tap can't be the card link), a chooser that
+    opens a listed player's or game's card -- each player once, then each game once."""
+    df, items = _records(data)
+    if not items:
+        return
+    for r in items:
+        r.setdefault("sport", _sport_for(r, sport))
+    items = [r for r in items if linkable(r, sport)]
+    if not items:
+        return
+    entries = card_entries([dict(r, player=r.get("Player") or r.get("player") or r.get("Fighter"),
+                                 game=r.get("Game") or r.get("game")) for r in items])
+    try:
+        card_picker(entries, key, open_any, lambda e: e.get("_label") or "", label=label)
+    except Exception as exc:                                    # noqa: BLE001 -- inside a form: no chooser there
+        if "form" not in str(exc).lower():
+            raise
+
+
+_CARD_FIELDS = ("Player", "player", "Fighter", "Market", "market", "Game", "game", "Sport", "sport", "Team", "Opp",
+                "Line", "Side", "time", "Time", "date", "slate_date")
+_SHOWN_KEY = "_at_shown"
+_SHOWN_MAX = 30
+
+
+def _light_table(data, key: str, items: Sequence, open_fn: Callable, caption: Optional[str] = None, **kwargs) -> None:
+    """card_links.table for auto_table: no fragment (a tap redraws the page -- a fragment kept every table's data per
+    visitor), and the rows on screen are kept for at most _SHOWN_MAX tables per visitor, small dicts only."""
+    import streamlit as st
+    flag = f"{key}__open"
+    shown = st.session_state.setdefault(_SHOWN_KEY, {})
+
+    def _picked():
+        it = resolve_tap(st.session_state.get(key), shown.get(key) or [])
+        if it is not None:
+            st.session_state[flag] = it
+    st.dataframe(data, key=key, on_select=_picked, selection_mode="single-row", **kwargs)
+    shown.pop(key, None)
+    shown[key] = list(items)
+    while len(shown) > _SHOWN_MAX:
+        shown.pop(next(iter(shown)))
+    if caption:
+        st.caption(caption)
+    it = st.session_state.pop(flag, None)
+    if it is not None:
+        st.session_state.pop("_pc_from_row", None)
+        try:
+            open_fn(it)
+        except Exception:                                       # noqa: BLE001 -- a card that can't open never breaks the page
+            st.toast("That card couldn't open just now.")

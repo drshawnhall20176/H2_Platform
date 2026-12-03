@@ -11,6 +11,7 @@ An item is a dict with at least "sport", "pick" (what the row says) and "price";
 "bet_side", "bet_line", "best_tested", "best_chance").
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 from typing import Dict, List, Sequence
 
@@ -23,11 +24,12 @@ def selectable(df: pd.DataFrame, key: str, **kw) -> List[int]:
     Log) gets the plain table."""
     import components as C
     if not C.is_owner():
-        st.dataframe(df, **kw)
+        _cl.auto_table(df, **kw)
         return []
     # Nov 20 (owner: "can we add a select all tick box?"): every ticked-row table on the site gets one
     everything = len(df) > 1 and st.checkbox(f"Select all {len(df)}", key=f"{key}__all")
     ev = st.dataframe(df, on_select="rerun", selection_mode="multi-row", key=key, **kw)
+    _cl.picker_for(df, key=f"{key}__card")                     # Dec 2: ticks log, the chooser opens the card
     if everything:
         st.caption(f"☑️ All {len(df)} rows are selected — untick **Select all** to pick rows one by one.")
         return list(range(len(df)))
@@ -55,7 +57,7 @@ def tick_grid(df: pd.DataFrame, tick_cols: Sequence[str], key: str, _phone_ok: b
         with st.expander("☑️ Tick to log (full table — scroll sideways)"):
             return tick_grid(df, tick_cols, key, _phone_ok=False, tick_help=helps, **kw)
     if not C.is_owner():
-        st.dataframe(df.drop(columns=cols), **kw)
+        _cl.auto_table(df.drop(columns=cols), **kw)
         return []
     cfg = dict(kw.pop("column_config", None) or {})
     cfg.update({c: st.column_config.CheckboxColumn(c, default=False, help=helps.get(c)) for c in cols})
@@ -75,6 +77,7 @@ def tick_grid(df: pd.DataFrame, tick_cols: Sequence[str], key: str, _phone_ok: b
                        "same game, which just pays the books' cut twice. Untick one unless you mean it.")
     ed = st.data_editor(df, key=f"{key}__{'_'.join(sorted(alls))}" if alls else key,
                         disabled=[c for c in df.columns if c not in cols], column_config=cfg, **kw)
+    _cl.picker_for(df, key=str(f"{key}__{'_'.join(sorted(alls))}" if alls else key) + "__card")   # Dec 2: its rows open their cards
     out = []
     try:
         for i, row in enumerate(ed.to_dict("records")):

@@ -4,6 +4,7 @@
 Every rule's stage, forward record, trend and distance to its next gate (rule_scoreboard.py, refreshed every morning),
 then one rule's charts against the profitable pace, and the owner's own testing discipline from the Bet Log.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import date, datetime, timedelta
 
 import pandas as pd
@@ -88,7 +89,7 @@ for r in shown:
                   "Next": r["next"], "To next gate": min(1.0, (m.get("n") or 0) / gate_n),
                   "Ready?": "✅" if r["ready"] else "—", "Proof forecast": fc[id(r)]["text"],
                   "Health": r["health"] or "OK"})
-st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch",
+_cl.auto_table(pd.DataFrame(table), hide_index=True, width="stretch",
              column_config={"To next gate": st.column_config.ProgressColumn(
                  "Sample toward next gate", format="percent", min_value=0, max_value=1,
                  help="Graded picks so far against the next gate's sample size. The sample is only one of the gate's "
@@ -138,7 +139,7 @@ if pp:
         x[0] += 1
         x[1] += p[1]
         x[2] += (p[2] - 1) if p[1] else -1.0
-    st.dataframe(pd.DataFrame([{"Week of": k, "Picks": v[0], "Record": f"{v[1]}–{v[0] - v[1]}",
+    _cl.auto_table(pd.DataFrame([{"Week of": k, "Picks": v[0], "Record": f"{v[1]}–{v[0] - v[1]}",
                                 "Hit rate": _pct(v[1] / v[0]), "Units": f"{v[2]:+.1f}",
                                 "Return per $1": _pct(v[2] / v[0], True)} for k, v in sorted(wk.items(), reverse=True)]),
                  hide_index=True, width="stretch")

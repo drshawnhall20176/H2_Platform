@@ -5,6 +5,7 @@ own 30-day record. Commercial layout only (the owner's front page is Home).
 Reads only what the platform already saved (customer_today.py): no Odds API credits, nothing written, nothing from
 anyone's Bet Log.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -44,7 +45,7 @@ try:                                                            # Nov 30: the pa
     import model_store as _MSp
     _sp = [s_.key for s_ in sports.enabled_sports()]
     _MSp.prefetch_settings(
-        [f"brief:{_day}:{k}" for k in ("picks", "morning")] + [f"linemove:{_day}", f"games_on:{_day}", "rules:stages",
+        [f"brief:{_day}:{k}" for k in ("picks", "morning")] + [f"linemove:{_day}", f"games_on:{_day}", "rules:stages", f"propmoves:{_day}",
                                                                "soccer_slate"]
         + [f"{pfx}:{k}:{_day}" for k in _sp for pfx in ("todays_best", "todays_best_all")]
         + [f"records:lean:{k}" for k in _sp])
@@ -63,6 +64,16 @@ with st.container(horizontal=True, vertical_alignment="center"):     # Nov 25: o
     st.button("▶", key="today_next", on_click=_shift, args=(1,), disabled=_sel >= _hi, help="Next day")
     st.button("Today", key="today_back", on_click=_to_today, disabled=_sel == _today)
 
+if _sel == _today:                                              # Dec 1 (owner): today's book promos, as on the classic Today
+    try:
+        import promos as _PROMO
+        for _p in _PROMO.on_today(_today, [s.key for s in sports.enabled_sports() if sports.in_season(s.key)],
+                                  banners_only=True):
+            _b1, _b2 = st.columns([5, 1])
+            _b1.info(f"**{_p['name']}** is on today at {_p['book']} ({', '.join(_p.get('sports') or [])}).", icon="🎁")
+            _b2.page_link("views/59_Promotions.py", label="See it →")
+    except Exception:                                           # noqa: BLE001 -- a banner never breaks the page
+        pass
 try:                                                            # Nov 26 (owner: "where do I find the morning report?"); before the slow board load
     import brief_panel as _BPT
     with _PF.timed("Morning brief"):
@@ -226,10 +237,109 @@ if _phone:
     st.caption(f"🎯 **{s['picks']}** player picks · ✅ {s['winning']} from winning pick types · 🏟️ {s['lines']} game "
                f"lines · 📅 {len(s['sports'])} sports")
 else:
-    C.kpi_row([{"icon": "🎯", "value": str(s["picks"]), "label": "Player picks today"},
+    C.kpi_row([{"icon": "🎯", "value": str(s["picks"]), "label": "Player picks" + (" today" if _when == "Today" else "")},
                {"icon": "✅", "value": str(s["winning"]), "label": "From pick types with a winning record"},
                {"icon": "🏟️", "value": str(s["lines"]), "label": "Playable game lines"},
                {"icon": "📅", "value": str(len(s["sports"])), "label": "Sports with a pick"}])
+# Nov 30 (owner: "solid non-risky picks as well as high risk ones"): three lanes, each with one rule, a stake and a record
+@st.cache_data(ttl=1800, show_spinner=False)
+def _lane_records(today_s):
+    import lanes as _LA
+    import ev_board as _EV
+    from datetime import date as _date
+    core = _LA.core_record(_LA.ledger_picks(_date.fromisoformat(today_s)))
+    since = (_date.fromisoformat(today_s) - timedelta(days=30)).isoformat()
+    ev_all = _EV.load(since)
+    value = _EV.record(r for r in ev_all if r.get("book") not in _EV.OFFSHORE)
+    today_ev = [r for r in ev_all if r.get("day") == today_s and r.get("book") not in _EV.OFFSHORE
+                and not _EV.model_disagrees(r.get("model"), r.get("fair"))]
+    return core, value, today_ev
+
+
+def _lanes_panel():
+    import lanes as _LA
+    import pick_ledger as _PLg
+    core_rec, value_rec, today_ev = _lane_records(_day)
+    _now_u = datetime.now(pytz.utc)
+    pool = [r for r in rows if not picked or r.get("sport") in picked]
+    core = _LA.core_picks(pool, started=lambda r: _PLg.started(_day, r, _now_u))
+    vals = sorted([r for r in today_ev if (not picked or r.get("sport") in picked)
+                   and not _PLg.started(_day, {"kickoff": r.get("kickoff")}, _now_u)], key=lambda r: -(r.get("ev") or 0))[:2]
+    try:
+        import long_shots_scan as _LSSl
+        _ls = []
+        for _k in _LSSl.SPORTS:
+            if picked and _k not in picked:
+                continue
+            for c in _LSSl.lead_cards(_LSSl.load(_k, _day)):
+                _ls.append(dict(c, sport=_k))
+        _ls.sort(key=lambda c: -(c.get("chance") or 0))
+        longs = _ls[:2]
+    except Exception:                                           # noqa: BLE001
+        longs = []
+    C.section_header("🧭", "Three lanes", "One rule, one stake and one record each — and no play when nothing clears.")
+    a, b, c = st.columns(3)
+    with a.container(border=True):
+        st.markdown(f"**🛡️ Core — lower risk** · {_LA.STAKE['core']}  \n{_LA.status(core_rec)}: "
+                    f"{_LA.record_text(core_rec)}")
+        if core:
+            for r in core:
+                import staking as _SKt
+                _u = _LA.stake_for("core", core_rec, _SKt.units(r.get('earned') or r.get('chance'), r['price']))
+                st.markdown(f"- **{r.get('pick')}** {float(r['price']):+.0f} · earned "
+                            f"{float(r.get('earned') or r.get('chance')):.0%} vs {_LA.needed(r['price']):.0%} needed"
+                            + (f" · **{_u:g} u**" if _u else (" · 📝 tracking — no stake while the lane is losing"
+                                                               if _LA.losing(core_rec) else "")))
+                try:
+                    import bet_timing as _BTt
+                    _tg = _BTt.tag_for(r.get("sport"), r.get("market"))
+                    if _tg:
+                        st.caption(_tg.split(" — ")[0])
+                except Exception:                               # noqa: BLE001
+                    pass
+        else:
+            st.caption("No core play right now — nothing at a short price clears its break-even by 3 points.")
+        st.caption("Short-priced player picks (−101 to −200) whose earned chance clears the price by 3+ points, and "
+                   "whose last five games didn't all go the other way.")
+    with b.container(border=True):
+        st.markdown(f"**💲 Value — price edges** · {_LA.STAKE['value']}  \n{_LA.status(value_rec)}: "
+                    f"{_LA.record_text(value_rec)}")
+        if vals:
+            for r in vals:
+                import staking as _SKv
+                _u = _LA.stake_for("value", value_rec, _SKv.units(r.get('fair'), r['price']))
+                st.markdown(f"- **{r.get('player')} {r.get('side')} {r.get('line')} {r.get('market')}** "
+                            f"{float(r['price']):+.0f} at {r.get('book')} · {float(r['ev']):+.0%} edge (first seen)"
+                            + (f" · **{_u:g} u**" if _u else (" · 📝 tracking — no stake while the lane is losing"
+                                                               if _LA.losing(value_rec) else "")))
+        else:
+            st.caption("No price edge on today's board yet.")
+        st.caption("A licensed book paying more than the market's fair price. Prices move — check it on Best prices.")
+    with c.container(border=True):
+        st.markdown(f"**💎 Long shot — high risk** · {_LA.STAKE['longshot']}  \n⛔ Losing record: 21–127 on the "
+                    "page's leads, Nov 1–29 (−16% a pick)")
+        if longs:
+            for x in longs:
+                st.markdown(f"- **{x['pick']}** {float(x['price']):+.0f} · {(x.get('chance') or 0):.0%} honest chance "
+                            f"({x['sport']}) · 📝 tracking — no stake while the lane is losing")
+        else:
+            st.caption("No long shot is worth its price after the long shots' own record.")
+        st.caption("Chances corrected by the long shots' record. Expect long losing runs; a tenth of a unit.")
+
+
+if not _past:
+    try:
+        with _PF.timed("Three lanes"):
+            _lanes_panel()
+    except Exception:                                           # noqa: BLE001 -- never costs the page
+        pass
+    try:                                                        # Dec 2 (owner): the official card's baseline record --
+        import official as _OFF                                 # every staked lane pick and every pick'em line over
+        _cr, _vr, _tev = _lane_records(_day)                    # the bar, whatever this visitor has filtered
+        _OFF.capture_today(_day, rows, _tev, _cr, _vr, parse_time=C._kick_dt)
+    except Exception:                                           # noqa: BLE001
+        pass
+
 if not s["picks"] and not _past:                                # Nov 26 (owner): say why, never a bare 0
     try:
         _keys = [k for k in props_sports if not picked or k in picked]
@@ -251,9 +361,12 @@ def _live_board(lg, day_s):
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def _live_picks(lg):
+def _live_picks(lg, day_s=None):
     try:
         import model_store as _MS
+        if day_s:                                               # Nov 30: today's games only, not every game ever
+            lo, hi = _MS.day_window(day_s)
+            return _MS.load_game_picks(lg, since=lo, until=hi)
         return _MS.load_game_picks(lg)
     except Exception:                                           # noqa: BLE001
         return []
@@ -287,7 +400,7 @@ def _live_now(leagues, day_s):
         pre = None
         if g["league"] not in ("NFL", "NCAAF"):                 # football reads start from the books' line (Live page)
             try:
-                pre = _LG.pregame_for(g, _live_picks(g["league"]))
+                pre = _LG.pregame_for(g, _live_picks(g["league"], day_s))
             except Exception:                                   # noqa: BLE001
                 pre = None
         items.append(_LN.item(g, pre, counts.get(str(g.get("id")), 0)))
@@ -363,7 +476,7 @@ if not _cards_ok:
         _CL.table(pd.DataFrame(props), key="today_props_table", items=[_src(d) for d in props],
                   open_fn=lambda r: _CL.open_player(r.get("sport") or r.get("Sport") or "")(r),
                   hide_index=True, width="stretch", column_config=PCT,
-                  caption="Tap a row to open the player's card.")
+                  caption="Tick the box at the left of a row to open the player's card.")
     else:
         st.info("No player picks yet today. Boards are built through the day as the books post their lines."
                 + ("" if include_new else " Switch on the toggle above to include pick types that are too new to "
@@ -374,10 +487,56 @@ if not _cards_ok:
         import card_links as _CL
         _CL.table(pd.DataFrame(lines), key="today_lines_table", items=lines,
                   open_fn=_CL.open_game(lambda d: d.get("Sport")), hide_index=True, width="stretch",
-                  column_config=PCT, caption="Tap a row to open the game card.")
+                  column_config=PCT, caption="Tick the box at the left of a row to open the game card.")
     else:
         st.info("No playable game lines today. A game line is listed only when a tested rule supports it or leans of "
                 "its kind have won 55% or more.")
+
+# Nov 30 (pro-desk decision 3): the strongest pick'em lines -- on nights the sportsbook board is thin, the pick'em
+# board often has dozens of lines clearing break-even. Read from the Pick'em board's saved lines (no new fetch).
+@st.cache_data(ttl=600, show_spinner=False)
+def _pk_saved(app_k, day_s, today_d):
+    import pickem_slip as _PKS
+    b = _PKS.board(app_k, day_s) or {}
+    try:
+        rec = _PKS.record(app_k, today_d)
+    except Exception:                                           # noqa: BLE001
+        rec = {}
+    return b.get("latest") or [], rec, b.get("at")
+
+
+if not _past:
+    try:
+        import my_books as _MBK
+        import pickem as _PKE
+        _app = _MBK.app()
+        _pk_cfg = _PKE.APPS.get(_app) or {}
+        with _PF.timed("Pick'em edges"):
+            _pk_latest, _pk_rec, _pk_at = _pk_saved(_app, _day, _today)
+        _pk_n = 3 if 3 in (_pk_cfg.get("power") or {}) else None
+        _pk_floor = _PKE.breakeven(_pk_cfg["power"][_pk_n], _pk_n) if _pk_n else 0.5
+        _pk_legs = [x for x in _pk_latest if not picked or x.get("sport") in picked]
+        _pk_top = CT.pickem_edges(_pk_legs, _pk_floor, now=_now, parse_time=C._kick_dt)
+        if _pk_top:                                             # Dec 2: the 60% bar replaces the old proven gate
+            C.section_header("🎟️", f"Pick'em edges — {_pk_cfg.get('name', _app)}",
+                             "On the official record from Dec 2, 11 AM — every line here is graded, win or lose.")
+            _cl.auto_table(pd.DataFrame([{
+                "Sport": x.get("sport"), "Player": x.get("player"),
+                "Pick": f"{x.get('side')} {x.get('app_line'):g} {x.get('market')}",
+                "Chance": x.get("chance"), "Needs": __import__("pick_gate").pickem_bar(_pk_floor, x.get("needed")),
+                "Game": x.get("game")} for x in _pk_top]),
+                hide_index=True, width="stretch",
+                column_config={"Chance": st.column_config.NumberColumn(format="percent"),
+                               "Needs": st.column_config.NumberColumn(format="percent")})
+            _cap = (f"Each line is checked against the sportsbooks' own prices, one per game, and clears the "
+                    f"{_pk_floor:.1%} a pick needs in a {_pk_n}-pick {_pk_cfg.get('name', _app)} entry"
+                    if _pk_n else "Each line is checked against the sportsbooks' prices and clears its own price")
+            _cap += ". Only lines at 60% or better: lower than that, the boards' lines hit under break-even"
+            _at = C._kick_dt(_pk_at) if _pk_at else None
+            st.caption(_cap + (f". Lines as of {_at:%-I:%M %p}" if _at else "")
+                       + ". Build the entry on the Pick'em board (sidebar).")
+    except Exception:                                           # noqa: BLE001 -- never costs the page
+        pass
 
 # Nov 25 (PropSeason scrub item 4): stack filters over every playable pick, not just the top ones
 try:
@@ -390,7 +549,7 @@ except Exception:                                               # noqa: BLE001
     pass
 
 st.caption("Every game, every lean and the full board are under Games and All picks in the sidebar. "
-           "How these pick types have graded is under Track record.")
+           "How these pick types have graded is under Pick-type history; the bets themselves are on the Official record.")
 
 st.caption("Beta sports are tracking only: their record is not proven yet, and they are not counted in the picks above.")
 st.caption(CT.DISCLAIMER)

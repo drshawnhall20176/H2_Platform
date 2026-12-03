@@ -38,6 +38,7 @@ get_schedule(date_str) returns ONE DAY at a time, matching schedule_board's own 
 no merge needed.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 from datetime import datetime
@@ -106,7 +107,7 @@ if current in sports.LAB_SPORTS:
         st.stop()
     st.markdown(f"#### {_lab.icon} {_lab.label} — {_day:%a %b %-d}")
     st.caption(f"{len(_rows)} game(s), earliest first. Times are US Eastern.")
-    st.dataframe(pd.DataFrame([{k: v for k, v in r.items() if k != "_ko"} for r in _rows]),
+    _cl.auto_table(pd.DataFrame([{k: v for k, v in r.items() if k != "_ko"} for r in _rows]),
                  hide_index=True, width="stretch")
     st.stop()
 

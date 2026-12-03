@@ -29,7 +29,7 @@ STEPS: List[Tuple[str, str]] = [
     ("📖 Your sportsbook",
      "Set your sportsbook and pick'em app in the sidebar. Every page prices picks there when it can."),
     ("📊 We show our record",
-     "Every pick type carries its own record under **Track record**, losing ones included, and a losing type stops "
+     "Every pick H2 presents as a bet is on the **Official record**, losses included; each pick type's own history is under **Pick-type history**, and a losing type stops "
      "being shown as a pick until it earns its way back. Bet within your means. 21+."),
 ]
 DONE_PARAM = "tour"

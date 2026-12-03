@@ -8,3 +8,13 @@ def test_game_picks_window_reads_only_those_days(tmp_path, monkeypatch):
     allp = MS.load_game_picks("EPL", db_path=db)
     win = MS.load_game_picks("EPL", db_path=db, since="2026-11-29", until="2026-12-02")
     assert len(allp) == 3 and len(win) == 1
+
+
+def test_one_days_game_picks_come_from_a_window(monkeypatch):
+    """Nov 30 (live profile): Today decoded every game pick ever saved to show one day's games."""
+    import model_store as MS
+    seen = []
+    monkeypatch.setattr(MS, "_load_many", lambda sports, ungraded, since=None, until=None: seen.append((since, until)) or {})
+    MS.game_picks_by_sport(["NBA"], day="2026-11-30")
+    MS.game_picks_by_sport(["NBA"])
+    assert seen == [("2026-11-29", "2026-12-02"), (None, None)]

@@ -12,6 +12,7 @@ A side is where the ball was thrown, not where he lines up. Context, not a pick:
 defense. NBA shot zones and NHL shot areas need data feeds we don't have yet (see the owner note, Nov 26).
 """
 from __future__ import annotations
+import card_links as _cl  # Dec 2: every table opens its player / game card
 
 import math
 import re
@@ -179,7 +180,7 @@ def render(p: Dict, sport: str) -> None:
     for line in sentences(me, de, opp):
         st.markdown(line)
     import pandas as pd
-    st.dataframe(pd.DataFrame(table(me, de)), hide_index=True, width="stretch")
+    _cl.auto_table(pd.DataFrame(table(me, de)), hide_index=True, width="stretch")
     st.caption("This season's play-by-play (nflverse). A side is where the ball was thrown, not where he lines up. "
                "Soft / tough only when the defense's gap to the league average is bigger than chance. Context, not a "
                "pick — the projection already counts the defense.")

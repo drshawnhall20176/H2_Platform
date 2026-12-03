@@ -17,6 +17,8 @@ labeled signal is the more conservative, honest choice for a live betting board.
 import os
 
 import streamlit as st
+
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
 import components as C
 import styling  # installs theme-proof .theme_gradient (readable in light + dark)
 import pandas as pd
@@ -106,7 +108,7 @@ def load_board(sport_key: str, date_str: str):
         log = r.get("_game_log") or []
         mins = [g.get("min") for g in log[:5] if g.get("min") is not None]
         info[(r.get("Player"), r.get("Team"))] = {
-            "min": sum(mins) / len(mins) if mins else None,
+            "min": sum(mins) / len(mins) if mins else None, "pid": r.get("_pid"),
             "pra": [(g.get("pts") or 0) + (g.get("reb") or 0) + (g.get("ast") or 0) for g in log[:10]]}
     return board, len(meta), team_abbrs, info
 
@@ -157,7 +159,7 @@ with st.expander("🏥 Team injury report (tonight's slate)"):
         idf = pd.DataFrame(team_injuries)[["player", "position", "status", "return_date", "comment"]]
         idf = idf.rename(columns={"player": "Player", "position": "Pos", "status": "Status",
                                   "return_date": "Est. Return", "comment": "Comment"})
-        st.dataframe(idf, hide_index=True, width="stretch")
+        _CL.auto_table(sport=_active.key, data=idf, hide_index=True, width="stretch")
     if not any_reported:
         st.caption("No injuries currently reported for any team on tonight's slate.")
     st.caption("Sourced from ESPN/Rotowire — informational only, not folded into any score on "
@@ -225,6 +227,10 @@ if _active.key == "NBA":
         pass
     _k = KOTC.build(board, player_info, _blow, _out_names,
                     model_proj=KOTC.model_pra(MV.cached_reads(_active.key, date_str)))
+    try:                                                        # Dec 1 (owner): kept for the Discord post + grading
+        KOTC.save_snapshot(date_str, _k, player_info)
+    except Exception:                                           # noqa: BLE001
+        pass
     with st.expander("👑 King of the Court — tonight's top Pts+Reb+Ast chances", expanded=True):
         if not _k:
             st.caption("Not enough player data for tonight yet.")
@@ -389,7 +395,7 @@ df["Fatigue"] = df["Fatigue"].fillna("").replace("", "—")
 if len(df) > 600:                                               # Nov 21: the styled table's cell limit
     st.caption(f"Showing the 600 strongest of {len(df):,} props (sorted by chance).")
     df = df.head(600)
-st.dataframe(
+_CL.auto_table(sport=_active.key, data=
     df.style.format({"Form": "{:.1f}", "Opp Team Total": "{:.1f}", "Opp Pace": "{:.1f}",
                      "Opp Allows /100 Poss": "{:.1f}", "Slate Avg /100 Poss": "{:.1f}",
                      "Matchup Factor": "{:.2f}×", "Team D Factor": "{:.2f}×", "Position Matchup": "{:.2f}×",

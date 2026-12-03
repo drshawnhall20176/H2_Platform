@@ -35,6 +35,7 @@ own real sensitivity), and moving the stricter trading-access password check dow
 ONLY element 1, inline, right where the real financial data actually renders.
 """
 
+import card_links as _cl  # Dec 2: every table opens its player / game card
 import streamlit as st
 import components as C
 import pandas as pd
@@ -108,7 +109,7 @@ if sports.require_trading_access("This section"):
             _money = B.money_by_market(real_bets)
             if _money:
                 st.markdown("##### The money, by market")
-                st.dataframe(pd.DataFrame([{
+                _cl.auto_table(pd.DataFrame([{
                     "Market": m["market"], "Settled": m["settled"], "Record": f"{m['wins']}–{m['losses']}",
                     "Staked": m["staked"], "Profit": m["profit"], "ROI": (m["roi"] or 0.0) / 100,
                     "Avg CLV": (m["avg_clv"] / 100) if m["avg_clv"] is not None else None,
@@ -128,9 +129,9 @@ if sports.require_trading_access("This section"):
 # =========================================================================== element 2: the tool's own picks
 st.divider()
 C.section_header("🎯", "The tool's own picks — how the tool's recommendations graded out")
-st.caption("Rebuilt and graded against real results, filtered to C-or-better graded plays only "
-          "— the same floor Suggested Parlays and Graded Picks already use to mean 'a real "
-          "recommendation,' not every candidate the model ever considered.")
+st.caption("⚠️ Rebuilt, not the live record: past slates re-run with today's season rates and graded against real "
+          "results (C-or-better plays only). Rebuilds read better than what was actually shown — the live record "
+          "is on Track record and Model performance.")
 st.page_link("views/16_#L01f50d_Retrospective.py",
              label="🔍 Want a single night's own conviction-tier breakdown and a calibration "
                   "plot? See Retrospective →", icon="🔍")
@@ -211,7 +212,7 @@ if by_market:
         breakdown = G.grade_accuracy_by_letter(bucket_plays)
         if breakdown:
             with st.expander(f"{m['label']} — by letter grade"):
-                st.dataframe(pd.DataFrame(breakdown).rename(
+                _cl.auto_table(pd.DataFrame(breakdown).rename(
                     columns={"letter": "Grade", "tier": "Label", "n": "Plays", "hit_rate": "Hit rate"})
                     .style.format({"Hit rate": "{:.0%}"}), hide_index=True, width="stretch")
 else:
@@ -252,7 +253,7 @@ else:
                   "\"ban list\" direction.")
         overrated = [r for r in calibration if r["gap"] > 0][:15]
         if overrated:
-            st.dataframe(_cal_df(overrated).style.format(
+            _cl.auto_table(_cal_df(overrated).style.format(
                 {"Model avg": "{:.0%}", "Actual hit rate": "{:.0%}", "Gap": "{:+.0%}"}),
                 hide_index=True, width="stretch")
         else:
@@ -263,7 +264,7 @@ else:
                   "them — the mirror image, an equally real finding.")
         underrated = [r for r in calibration if r["gap"] < 0][::-1][:15]
         if underrated:
-            st.dataframe(_cal_df(underrated).style.format(
+            _cl.auto_table(_cal_df(underrated).style.format(
                 {"Model avg": "{:.0%}", "Actual hit rate": "{:.0%}", "Gap": "{:+.0%}"}),
                 hide_index=True, width="stretch")
         else:

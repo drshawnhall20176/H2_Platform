@@ -17,16 +17,75 @@ from typing import Callable, Dict, List, Optional
 import pick_records as PR
 import props_engine as PE
 
-WINNING, NEW = "✅ Winning record", "🆕 Too new to judge"
+WINNING, NEW, EVEN = "✅ Winning record", "🆕 Too new to judge", "➖ Break-even record"
 PROPS_SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB", "WNBA", "MLB")
 TOP_N = 40
 DISCLAIMER = ("Analysis, not betting advice. These are likelihoods, not certainties, and a past record does not "
-              "guarantee future results. 21+ where legal. If gambling stops being fun, call 1-800-GAMBLER.")
+              "guarantee future results. 21+ where legal. If gambling stops being fun, call 1-800-MY-RESET.")
+
+
+def clears_break_even(r: Dict) -> bool:
+    """Nov 30 (pro-desk test: Today's and All picks' "strongest reads" were pick'em-only Unders at an earned 50% --
+    the platform's own break-even for a pick'em pick is 54.25%): False when the pick's own earned chance is below what
+    its price (or a pick'em line) needs. A pick with no chance or no break-even to compare stays."""
+    ch = r.get("chance")
+    if ch is None:
+        return True
+    try:
+        import props_money as PMS
+        need = PMS.needed(r.get("price"), bool(r.get("pickem_only")) or r.get("price") is None)
+    except Exception:                                           # noqa: BLE001
+        need = None
+    return need is None or float(ch) >= need
+
+
+PICKEM_EDGES = 4
+
+
+def pickem_edges(legs, floor: float, now=None, parse_time=None, n: int = PICKEM_EDGES,
+                 one_per_game: bool = True) -> List[Dict]:
+    """Nov 30 (pro-desk decision 3: the sportsbook board is thin on many nights while the pick'em board has dozens of
+    lines clearing break-even): the strongest pick'em lines for Today. Same rules as the Pick'em board's strongest
+    entry (pickem.best_entry) -- checked against the sportsbooks, not far from the books' line, not blocked, clearing both the entry's break-even and its own price, one per game -- and never a started game."""
+    out, games = [], set()
+    for x in sorted(legs or [], key=lambda x: -((x.get("chance") or 0) - (x.get("needed") or 0.0))):
+        ch = x.get("chance")
+        if ch is None or x.get("basis") != "books" or x.get("far") or x.get("blocked"):
+            continue
+        import pick_gate as _PG                                 # Dec 2: one pick'em bar on every page
+        if ch < _PG.pickem_bar(floor, x.get("needed")) or (one_per_game and x.get("game") in games):
+            continue
+        if now is not None and parse_time is not None and x.get("kickoff"):
+            try:
+                k = parse_time(x["kickoff"])
+                if k is not None and k <= now:
+                    continue
+            except Exception:                                   # noqa: BLE001
+                pass
+        out.append(x)
+        games.add(x.get("game"))
+        if len(out) == n:
+            break
+    return out
+
+
+PICKEM_MIN_N = 100
+
+
+def pickem_proven(rec: Optional[Dict], floor: float, min_n: int = PICKEM_MIN_N) -> bool:
+    """Nov 30 (deep audit: the board's lines that cleared break-even hit 51.1% of 2,560 against a 53.2% average chance --
+    under the ~55% a 3-pick entry needs): Today leads with pick'em lines only once lines like them have actually hit at
+    the entry's break-even over the last 30 days."""
+    try:
+        n, h = int((rec or {}).get("cleared_n") or 0), int((rec or {}).get("cleared_hits") or 0)
+    except (TypeError, ValueError):
+        return False
+    return n >= min_n and h / n >= floor
 
 
 def standing(verdict: Optional[str]) -> Optional[str]:
     """The customer's label for a pick type's record; None = not shown (losing)."""
-    return WINNING if verdict == "ok" else NEW if verdict in ("new", None) else None
+    return WINNING if verdict == "ok" else NEW if verdict in ("new", None) else EVEN if verdict == "even" else None
 
 
 def _price(v) -> str:
@@ -69,12 +128,13 @@ def prop_picks(rows: List[Dict], include_new: bool = False, sports: Optional[Lis
                records_for: Optional[Callable] = None, parse_time: Optional[Callable] = None,
                top_n: int = TOP_N) -> List[Dict]:
     """Table rows for the day's prop picks: the strongest first within each start time, earliest games first."""
-    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop" and (not sports or r.get("sport") in sports)]
+    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop" and (not sports or r.get("sport") in sports)
+            and clears_break_even(r)]
     PR.annotate_props(rows, records_for or PR.tag_records)
     keep = []
     for r in rows:
         st = standing(r.get("verdict"))
-        if st is None or (st == NEW and not include_new):
+        if st is None or (st in (NEW, EVEN) and not include_new):
             continue
         keep.append((r, st))
     keep.sort(key=lambda x: (x[1] != WINNING, 0 if x[0].get("lock") else 1, -(x[0].get("chance") or 0)))
@@ -123,7 +183,7 @@ def top_cards(rows: List[Dict], records_for: Optional[Callable] = None, n: int =
     """Nov 16: the day's strongest player picks across every sport, as cards for the top of Home: pick types with a
     winning 30-day record only, locks first, then the highest chance, one per player.
     [{sport, pick, chance, price, game, time, record, lock}]"""
-    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop"]
+    rows = [dict(r) for r in rows or [] if r.get("kind") == "Prop" and clears_break_even(r)]
     PR.annotate_props(rows, records_for or PR.tag_records)
     rows = [r for r in rows if standing(r.get("verdict")) == WINNING]
     rows.sort(key=lambda r: (0 if r.get("lock") else 1, -(r.get("chance") or 0)))
@@ -151,10 +211,10 @@ def has_games(key: str, day: str):
         if key in sports.LAB_SPORTS:
             import lab_schedule as LS
             import model_store as MS
-            from datetime import timedelta as _td
             d = _dt.strptime(day, "%Y-%m-%d").date()
-            lo, hi = (d - _td(days=1)).isoformat(), (d + _td(days=2)).isoformat()   # UTC kickoffs around the ET day
-            return bool(LS.rows(key, LS.load(key, lambda lg: MS.load_game_picks(lg, since=lo, until=hi)), d))
+            # Nov 30 (live profile): one query for all the sport's leagues, that day only (was one per league)
+            got = MS.game_picks_by_sport(LS.leagues_for(key), day=day)
+            return bool(LS.rows(key, {lg: v for lg, v in got.items() if isinstance(v, list)}, d))
         if key == "UFC":                                        # Nov 25: fight days only (the free events list)
             import ufc_engine as UE
             k = odds_key()

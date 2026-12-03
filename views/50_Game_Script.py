@@ -17,6 +17,8 @@ import pandas as pd
 import pytz
 import streamlit as st
 
+import card_links as _CL   # Dec 1 (owner): tap a player or game row to open its card
+
 import best_bets_data as BBD
 import components as C
 import model_store as MS
@@ -174,7 +176,7 @@ if ctx.get("fav") or ctx.get("dog"):
                 f"Within {D['close']}": t["close"], "Avg margin": t["avg_margin"],
                 "Last 5 margins": " ".join(f"{m:+d}" for m in t["last5"]), "Back-to-back": "yes" if t["b2b"] else ""}
     with st.expander("Matchup context this season"):
-        st.dataframe(pd.DataFrame([x for x in (_ctx(f"{_nick(fav)} (fav)", ctx.get("fav")), _ctx(f"{_nick(dog)}", ctx.get("dog"))) if x]),
+        _CL.auto_table(sport=SPORT, data=pd.DataFrame([x for x in (_ctx(f"{_nick(fav)} (fav)", ctx.get("fav")), _ctx(f"{_nick(dog)}", ctx.get("dog"))) if x]),
                      hide_index=True, width="stretch")
         st.caption("Background, not part of the numbers: tested nightly against games it wasn't fit on, this season's "
                    "blowout records, schedule-adjusted margins, pace and rest haven't improved the call beyond the line "
@@ -324,7 +326,7 @@ if show or extra:
     df = df.drop(columns=[c for c in ("Min", "Usage %", "Min if") if c in df and not df[c].notna().any()])
     if "Min if" in df:
         df = df.rename(columns={"Min if": MIN_IF})
-    st.dataframe(df, hide_index=True, width="stretch",
+    _CL.auto_table(sport=SPORT, data=df, hide_index=True, width="stretch",
                  column_config={"Chance": st.column_config.NumberColumn(format="percent"),
                                 "Edge": st.column_config.NumberColumn(format="percent"),
                                 "Min": st.column_config.NumberColumn(format="%.1f"),
@@ -388,7 +390,7 @@ if roster:
                                                      "beats his own average in that stat, if the game goes this way.")
             if col in rdf:
                 rdf[col] = rdf[col] * 100
-        st.dataframe(rdf, hide_index=True, width="stretch", column_config=cfg)
+        _CL.auto_table(sport=SPORT, data=rdf, hide_index=True, width="stretch", column_config=cfg)
     st.caption("Everyone on both rosters, by recent minutes (last 10 games before this date; early in the season some "
                "are last season's). **Usage %** = share of his team's plays he finishes while on the floor (shots, free "
                "throws, turnovers). **Props today** = lines on the board for him." + (
@@ -428,7 +430,7 @@ if chosen:
     if cond != "model":
         k3.metric(f"If it goes '{SE.short(SPORT, cond)}'", f"{per[cond]:.1%}", f"that script: {sh[cond]:.0%} likely",
                   delta_color="off")
-    st.dataframe(pd.DataFrame([{"Leg": _key(x), "Chance here": x["u"]["chance"],
+    _CL.auto_table(sport=SPORT, data=pd.DataFrame([{"Leg": _key(x), "Chance here": x["u"]["chance"],
                                 "Overall (all scripts)": sum(sh[s] * SE.side_chance(x["by"], x["u"]["side"])[s] for s in SE.SCRIPTS),
                                 "Price": "" if x["u"].get("price") is None else f"{float(x['u']['price']):+.0f}",
                                 "Use here": x["u"]["use"], "Board's tag": x["r"].get("use") or "",
@@ -458,14 +460,14 @@ with st.expander(f"📈 How the pre-game calls have done ({SPORT})"):
             bands.append({"Scenario": SE.short(SPORT, cls), "Called": rng.replace("-", "–"), "Games": v["n"],
                           "Said (avg)": v["said"], "Happened": v["happened"]})
         if bands:
-            st.dataframe(pd.DataFrame(bands), hide_index=True, width="stretch",
+            _CL.auto_table(sport=SPORT, data=pd.DataFrame(bands), hide_index=True, width="stretch",
                          column_config={"Said (avg)": st.column_config.NumberColumn(format="percent"),
                                         "Happened": st.column_config.NumberColumn(format="percent")})
     else:
         st.caption("No graded calls yet: the nightly job logs each game's call before it starts and grades it after.")
     ev_ = sc.get("eval") or {}
     if ev_:
-        st.dataframe(pd.DataFrame([{"Held-out test": h, "Games": v["n"], "Table": v["table"], "Line curve": v["line"],
+        _CL.auto_table(sport=SPORT, data=pd.DataFrame([{"Held-out test": h, "Games": v["n"], "Table": v["table"], "Line curve": v["line"],
                                     "Line + matchup": v["matchup"]} for h, v in ev_.items()]),
                      hide_index=True, width="stretch")
         st.caption(f"Log loss on games each model wasn't fit on (lower is better). In use: **{SRC_TEXT.get(sc.get('source'), '—')}**. "

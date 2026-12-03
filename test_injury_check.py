@@ -27,7 +27,8 @@ def test_saved_long_shots_drop_players_ruled_out_after_the_scan():
     wade = next(r for r in got["rows"] if r["Player"] == "Dean Wade")
     assert "(questionable)" in wade["pick"] and wade["Flags"]
     assert LSS.recheck(saved, "NBA", status=lambda n: None) is saved
-    assert LSS.load("NBA", "d", get=lambda k: saved) is saved              # tests' store: no live check
+    got2 = LSS.load("NBA", "d", get=lambda k: saved)                     # tests' store: no live check
+    assert "RJ Barrett" in {r["Player"] for r in got2["rows"]}           # (Nov 30: re-read with the long shots' record)
 
 
 def test_report_is_cached(monkeypatch):

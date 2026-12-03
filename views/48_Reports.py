@@ -5,6 +5,7 @@ Pick a period; the page shows the statement (starting balance -> winnings / loss
 balance), breakdowns by sport, bet type, strategy and month, a tax summary, and the ledger, with CSV and PDF downloads.
 Real-money bets only; deposits and withdrawals come from the Progression Plan. Numbers: reports.py.
 """
+import card_links as _cl  # Dec 2: every table opens its player / game card
 from datetime import datetime
 
 import pandas as pd
@@ -80,7 +81,7 @@ def table(rows, first="Group"):
     df = pd.DataFrame([{first: r["name"], "Bets": r["bets"], "W–L–P": f"{r['wins']}–{r['losses']}–{r['pushes']}",
                         "Staked": r["staked"], "Winnings": r["winnings"], "Losses": r["losses_amt"], "Net": r["net"],
                         "ROI": r["roi"]} for r in rows])
-    st.dataframe(df, hide_index=True, width="stretch",
+    _cl.auto_table(df, hide_index=True, width="stretch",
                  column_config={k: st.column_config.NumberColumn(format="$%.2f")
                                 for k in ("Staked", "Winnings", "Losses", "Net")}
                  | {"ROI": st.column_config.NumberColumn(format="percent")})
@@ -101,7 +102,7 @@ with t7:                                                        # Nov 8: where y
     import pick_records as PR
     yours = PR.your_picks([b for b in bets if start <= str(b.get("slate_date") or "")[:10] <= end])
     if yours:
-        st.dataframe(pd.DataFrame(yours), hide_index=True, width="stretch",
+        _cl.auto_table(pd.DataFrame(yours), hide_index=True, width="stretch",
                      column_config={"Win %": st.column_config.NumberColumn(format="percent"),
                                     "Staked": st.column_config.NumberColumn(format="$%.2f"),
                                     "P/L": st.column_config.NumberColumn(format="$%.2f")})
@@ -122,7 +123,7 @@ with t5:
 with t6:
     if s["ledger"]:
         df = pd.DataFrame(s["ledger"])
-        st.dataframe(df[["date", "sport", "type", "bet", "odds", "stake", "result", "pnl", "strategy"]],
+        _cl.auto_table(df[["date", "sport", "type", "bet", "odds", "stake", "result", "pnl", "strategy"]],
                      hide_index=True, width="stretch",
                      column_config={"stake": st.column_config.NumberColumn(format="$%.2f"),
                                     "pnl": st.column_config.NumberColumn("P&L", format="$%.2f")})
