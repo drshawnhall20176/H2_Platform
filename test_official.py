@@ -76,4 +76,5 @@ def test_official_record_page_renders(monkeypatch):
     picks = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
     assert list(picks["Result"]) == ["✅ Win"] and list(picks.columns)[0] == "Result"   # Dec 3: first, colored
     assert list(picks["Player"]) == ["C Player"] and list(picks["Game"]) == ["X @ Y"]   # a tap opens his card
+    assert "Market" in picks.columns                                     # Dec 3: ... on this pick's prop
     assert list(picks["Game time (ET)"]) == ["Wed Dec 2, 7:00 PM"]                  # the listed tip
