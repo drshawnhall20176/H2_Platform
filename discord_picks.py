@@ -222,4 +222,14 @@ def summarize(rows: Iterable[Dict]) -> Dict:
         v = sum(r.get("result") in ("void", "push") for r in rs)
         return {"n": len(rs), "w": w, "l": l_, "void": v, "open": len(rs) - w - l_ - v,
                 "hit": w / (w + l_) if w + l_ else None}
-    return dict(agg(rows), by={a: agg([r for r in rows if r.get("action") == a]) for a in ("keep", "flip", "swap")})
+    return dict(agg(rows), by={a: agg([r for r in rows if r.get("action") == a]) for a in ("keep", "flip", "swap")},
+                label={c: agg([r for r in rows if label_of(r) == c]) for c in LABELS})
+
+
+LABELS = {"backed": "📈 Trend-backed", "coin": "🪙 Coin flip (suggested pass)", "few": "🩹 Few recent games"}
+
+
+def label_of(r: Dict) -> str:
+    """Dec 3 (owner: "keep a record of these categories ... to see how coin flips do"): backed / coin / few."""
+    f = str(r.get("flag") or "")
+    return "coin" if f.startswith("🪙") else "few" if f.startswith("🩹") else "backed"
