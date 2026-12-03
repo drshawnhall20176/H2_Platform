@@ -52,6 +52,19 @@ else:
             "60% for a game starting at or after 11 AM ET today.")
 
 st.markdown("#### Every official pick")
+# Dec 3 (owner): "color code ... Win Green Loss Red Void Grey" -- the whole row lightly, the result cell strongly, and
+# an icon too, so it reads on any screen and for color-blind members.
+_RES = {"win": "✅ Win", "loss": "❌ Loss", "void": "⚪ Void", "push": "⚪ Push", "open": "Open"}
+_TINT = {"✅ Win": "34, 160, 80", "❌ Loss": "220, 50, 50", "⚪ Void": "140, 140, 140", "⚪ Push": "140, 140, 140"}
+
+
+def _tint(row):
+    rgb = _TINT.get(row.get("Result"))
+    if not rgb:
+        return [""] * len(row)
+    return [f"background-color: rgba({rgb}, 0.45); font-weight: 700" if c in ("Result", "P/L (u)")
+            else f"background-color: rgba({rgb}, 0.15)" for c in row.index]
+
 def _kick_key(r):                                               # Dec 2 (owner): by game date and time, earliest first
     k = OF.kickoff(r.get("_day") or OF.BASELINE_DAY, r)
     return (k.isoformat() if k else f"{r.get('_day') or ''}T99", r.get("first_seen") or "")
@@ -83,9 +96,9 @@ if rows:
         "Pick": r.get("pick"), "Game": r.get("game"),
         "Price": None if r.get("price") is None else f"{float(r['price']):+.0f}",
         "Book / app": r.get("app") or r.get("book"), "Stake (u)": r.get("stake"),
-        "Result": r.get("result") or "open", "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)}
+        "Result": _RES.get(r.get("result") or "open", r.get("result")), "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)}
         for r in rows])
-    _cl.auto_table(df, hide_index=True, width="stretch",       # Dec 2 (owner): a tap opens the player's card
+    _cl.auto_table(df.style.apply(_tint, axis=1).format({"P/L (u)": "{:+.2f}", "Stake (u)": "{:g}"}, na_rep=""), hide_index=True, width="stretch",   # Dec 2: a tap opens the card
                    caption="Tick the box at the left of a row to open the player's card.")
 st.caption("Pick'em legs carry no price of their own: each is scored at the price that makes the app's 3-pick power "
            "entry break even (Pick6 5× → 58.5% a leg → −141; PrizePicks and Underdog 6× → 55.0% → −122). A player who doesn't play is a void. The rules behind "
