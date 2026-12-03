@@ -1,9 +1,6 @@
-"""Dec 3: memory heartbeats (sizes and counts only)."""
+"""Dec 3: memory detail heartbeats (names, sizes and counts only)."""
 import json
 import model_store as MS
 for a in ("public", "owner"):
-    v = MS.get_setting("memory:" + a, None)
-    print(a, json.dumps(v, default=str)[:1500])
-for k in ("memory:public:log", "memory:public:history", "cache_guard:public", "memory:events"):
-    v = MS.get_setting(k, None)
-    if v: print(k, json.dumps(v, default=str)[:1500])
+    print(a, json.dumps(MS.get_setting("memory:" + a, None), default=str)[:400])
+    print(a, "DETAIL", json.dumps(MS.get_setting("memory_detail:" + a, None), default=str)[:3000])
