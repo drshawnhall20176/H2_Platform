@@ -1,16 +1,31 @@
-"""Dec 3: each 📣 Discord pick, its official pick, and the recent games behind the decision (model data only)."""
-import discord_picks as DP, official as OF, todays_best as TB
+"""Dec 3 (owner walk-through): today's 📣 Discord picks re-checked with the tie fix -- the bug-made Zetterlund flip removed
+(game not started), trend labels added to the rest. Picks themselves are not changed. Model data only."""
+from datetime import datetime, timezone
+import discord_picks as DP, official as OF, pick_ledger as PL, todays_best as TB
 day = "2026-12-03"
-dps = DP.rows_between(day, day)
-offs = OF.rows_between(day, day)
-reads = {sp: TB.load_reads(sp, day) for sp in {r["sport"] for r in dps}}
-for r in dps:
-    me = DP._norm(r["player"])
-    mine = [x for x in reads[r["sport"]] if DP._norm(x.get("player")) == me]
-    print(f"\n### {r['sport']} {r['player']} | {r['action']} -> {r['pick']} | from: {r.get('from_pick')} | {r.get('game')}")
-    for o in offs:
-        if DP._norm(o.get("player")) == me:
-            print(f"  official: {o.get('market')} {o.get('side')} {o.get('line')} chance {o.get('chance')} app {o.get('app')}")
-    for x in mine:
-        v = x.get("values") or []
-        print(f"  read: {x.get('market')} {x.get('side')} {x.get('line')} ch={x.get('earned', x.get('chance'))} last10={v[:10]} n={len(v)}")
+now = datetime.now(timezone.utc)
+reads = {}
+for sp in DP.SPORTS:
+    key = PL.KEY.format(kind=DP.KIND, sport=sp, day=day)
+    cur = PL._get(key)
+    rows = dict(cur.get("rows") or {})
+    if not rows:
+        continue
+    reads[sp] = TB.load_reads(sp, day)
+    offs = {DP._norm(o["player"]): o for o in OF.rows_between(day, day) if o.get("sport") == sp}
+    changed = False
+    for k, r in list(rows.items()):
+        p = offs.get(DP._norm(r.get("player")))
+        d = DP.decide(dict(p, result=None) if p else r, reads[sp]) if p else None
+        k0 = OF.kickoff(day, r)
+        if d and d["action"] == "skip" and r.get("action") == "flip" and k0 and now < k0:
+            print("removed (bug-made flip, game not started):", r.get("pick"))
+            rows.pop(k); changed = True
+            continue
+        if d and d.get("row") and d["row"].get("market") == r.get("market") and d["row"].get("side") == r.get("side"):
+            for f in ("trend", "games", "flag"):
+                r[f] = d["row"].get(f)
+            changed = True
+        print(f"{r.get('pick')} | {r.get('action')} | {r.get('flag') or ''} | trend {r.get('trend')} of {r.get('games')}")
+    if changed:
+        PL._save(key, dict(cur, rows=rows))
