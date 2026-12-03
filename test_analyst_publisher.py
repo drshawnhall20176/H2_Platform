@@ -268,6 +268,8 @@ def test_sports_default_to_every_live_projection_sport_and_args_are_read(monkeyp
     monkeypatch.setattr(PUB, "run", lambda ks, **k: seen.update(ks=ks, **k) or 0)
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", HOOK)
     monkeypatch.delenv("ANALYST_SPORTS", raising=False)
+    import discord_plan as DP
+    monkeypatch.setattr(DP, "ALLOWED", DP.ALLOWED | {"analyst_desk"})      # Dec 3: posting is off by default
     assert PUB.main(["--post", "--sports", "nba", "nfl", "--book", "fanduel", "--date", "2026-10-11"]) == 0
     assert seen["ks"] == ["NBA", "NFL"] and seen["post"] is True and seen["book"] == "fanduel" and seen["date_str"] == "2026-10-11"
     assert seen["webhook"] == HOOK

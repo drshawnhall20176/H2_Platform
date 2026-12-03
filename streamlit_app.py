@@ -569,6 +569,7 @@ def _run():
         "82": ("Official Record", "🏁", "official_record"),   # Dec 2 (owner): the baseline P/L from Dec 2, 11 AM ET
         "83": ("Scout", "🕷️", "scout"),                 # Dec 2 (owner): the always-on spider's hunting grounds
         "84": ("DMV Daily", "📰", "dmv_daily"),          # Dec 2 (owner): the daily DMV desk report, public (media passes)
+        "85": ("Edge Reports", "📡", "edge_reports"),    # Dec 3 (owner): the alert feed, off Discord and on the site
         "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
@@ -602,7 +603,7 @@ def _run():
         SECTION_OF[k] = "🏠 START HERE"
     for k in ("1", "2", "3", "4", "61", "37", "23", "24", "39", "50", "53", "66"):
         SECTION_OF[k] = "🎯 RECOMMENDATIONS"
-    for k in ("5", "6", "54"):
+    for k in ("5", "6", "54", "85"):
         SECTION_OF[k] = "🛰️ LIVE SIGNALS"
     for k in ("7", "8", "9", "10", "11", "12", "13", "14", "15", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "43", "44", "45", "46", "47", "55", "58", "38", "62", "63", "67"):
         SECTION_OF[k] = "🔬 DEEP RESEARCH"

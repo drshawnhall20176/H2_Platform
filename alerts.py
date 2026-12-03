@@ -12,8 +12,9 @@ ruled out. Two alerts, each sent ONCE (the sent keys are kept in the model datab
                   teammates who gain the most when he sits (who_benefits.py), the minutes and shots that move first.
                   The first check of a day only notes who is already out (no flood of old news).
 
-Runs inside the live-capture job (every 10 minutes, 11 AM-2 AM ET). The webhook: DISCORD_ALERTS_WEBHOOK_URL when set
-(a separate alerts channel), else DISCORD_WEBHOOK_URL. Without either it prints what it would have sent.
+Runs inside the live-capture job (every 10 minutes, 11 AM-2 AM ET). Dec 3 (owner: the alerts were flooding the
+channel): every batch is saved to the day's feed (FEED_KEY, shown on the 📡 Edge reports page) and goes to Discord only
+when discord_plan allows "alerts" (it doesn't). The webhook then: DISCORD_ALERTS_WEBHOOK_URL, else DISCORD_WEBHOOK_URL.
 """
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")
 MAJOR_BOOKS = ("draftkings", "fanduel", "betmgm", "williamhill_us", "fanatics", "hardrockbet", "betrivers", "espnbet")
 SENT_KIND = "alert_sent"
 OUT_KEY = "alerts:out:{sport}:{day}"
+FEED_KEY = "alerts:feed:{day}"
+FEED_MAX = 200
 
 
 def _fmt_price(p) -> str:
@@ -84,7 +87,30 @@ def out_line(sport: str, e: Dict, gainers: List[Dict]) -> str:
     return s
 
 
+def save_feed(day: str, text: str, edges: int = 0, outs: int = 0, get=None, put=None,
+              now: Optional[datetime] = None) -> None:
+    """Adds one batch to the day's feed (newest last, capped at FEED_MAX)."""
+    if get is None or put is None:
+        import model_store as MS
+        get, put = get or MS.get_setting, put or MS.save_setting
+    k = FEED_KEY.format(day=day)
+    feed = list(get(k, None) or [])
+    feed.append({"ts": (now or datetime.now(timezone.utc)).isoformat(timespec="seconds"), "text": text,
+                 "edges": edges, "outs": outs})
+    put(k, feed[-FEED_MAX:])
+
+
+def feed(day: str, get=None) -> list:
+    if get is None:
+        import model_store as MS
+        get = MS.get_setting
+    return list(get(FEED_KEY.format(day=day), None) or [])
+
+
 def _send(text: str, post: Optional[Callable] = None) -> str:
+    import discord_plan as DP
+    if not DP.allowed("alerts"):
+        return "saved"
     hook = os.environ.get("DISCORD_ALERTS_WEBHOOK_URL") or os.environ.get("DISCORD_WEBHOOK_URL")
     if not hook:
         print("[ALERT, not sent: no webhook]\n" + text)
@@ -147,6 +173,10 @@ def run(day: str, now: Optional[datetime] = None, offers_for: Optional[Callable]
             parts.append(f"🚑 **{sp} ruled out**")
             parts += [out_line(sp, e, g) for e, g in gone[:MAX_LINES]]
     parts.append("_Prices move fast — check yours before betting. Small, equal stakes; edges pay over many bets._")
+    try:
+        save_feed(day, "\n".join(parts), len(edges), len(outs), get, put, now)
+    except Exception as exc:                                    # noqa: BLE001
+        print(f"alerts: couldn't save the feed ({exc})")
     sent = None
     try:
         sent = _send("\n".join(parts), post)

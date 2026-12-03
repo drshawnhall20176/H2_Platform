@@ -237,6 +237,10 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "book for the same line; side bets are the long-shot finder's best singles and same-game parlays.",
            "Tap a choice and press its button: bets go to your Bet Log at that book and price. Paste capper picks "
            "from Discord to lock them, and copy the members' poll."),
+    "85": ("Every price edge and newly ruled-out player the alert bot found, newest first.",
+           "The bot checks every half hour from 11 AM to 2 AM ET; a price edge is a major book paying 4%+ over the other "
+           "books' fair price, a ruled-out player one ESPN newly lists out who has props posted.",
+           "Pick a day to see what it found. Prices move fast, so check yours before betting."),
     "84": ("A short daily report on the Ravens, Commanders, Capitals and Wizards: last result, next game, the line, "
            "the injury report and the day's headlines.",
            "Facts come from ESPN each morning; the writer adds a take and a byline and publishes it. Every edition is "

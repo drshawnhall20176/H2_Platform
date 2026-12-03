@@ -375,7 +375,8 @@ def main(argv=None) -> int:
             print("already posted today")
             return 0
         print("board computed" if warm_board() else "the table didn't finish loading -- using the last kept board")
-        live = len(argv) > 1 and argv[1] == "live"
+        import discord_plan as DP
+        live = len(argv) > 1 and argv[1] == "live" and DP.allowed("kotc")   # Dec 3 (owner): stays on the site
         return post(day, _os.environ.get("DISCORD_WEBHOOK_URL") if live else None)
     if (argv[0] if argv else "") == "grade":
         day = argv[1] if len(argv) > 1 else (_d.fromisoformat(PE._et_today()) - _td(days=1)).isoformat()
