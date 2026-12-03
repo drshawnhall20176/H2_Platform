@@ -36,7 +36,7 @@ KEEP = ("sport", "kind", "pick", "player", "pid", "market", "side", "line", "pri
         # Dec 2 (owner): the official card's baseline (official.py)
         "lane", "app",
         # Dec 3 (owner): the 📣 Discord picks (discord_picks.py)
-        "action", "why", "from_pick")
+        "action", "why", "from_pick", "trend", "games", "flag")
 
 
 # --------------------------------------------------------------------------- storage
