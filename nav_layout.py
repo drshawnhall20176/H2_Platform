@@ -32,11 +32,13 @@ SECTION_ORDER = (TODAY, RESEARCH, RECORD, BETA)
 # Nov 16 (second pass): Today replaces Home, the player tools are one Players page (players_hub.py), plain names.
 LAYOUT: Dict[str, tuple] = {
     TODAY: (("Today", "Today"), ("Best Bets", "All picks"), ("Pick'em Board", "Pick'em"), ("Live Games", "Live"),
-            ("Long Shots", "Long shots"), ("Price Edge", "Best prices"), ("Promotions", "Promotions"),
+            ("Long Shots", "Long shots"), ("Price Edge", "Best prices"), ("Edge Reports", "Edge reports"),
+            ("Promotions", "Promotions"),
             ("UFC Fight Card", "Fight card"), ("Highlights", "My filters")),
     RESEARCH: (("Game Lab", "Games"), ("Players", "Players"), ("Soft Spots", "Weak defenses"), ("Alt Lines", "Alt-line hit rates"), ("Trends Finder", "Trends finder"),
                ("League Schedules", "Schedule"),
-               ("Analyst Desk", "Daily write-up"), ("Game Watch", "Game watch"), ("Bullpen Watch", "Bullpens")),
+               ("Analyst Desk", "Daily write-up"), ("DMV Daily", "DMV Daily"), ("Game Watch", "Game watch"),
+               ("Bullpen Watch", "Bullpens")),
     RECORD: (("Official Record", "Official record"), ("Model Record", "Pick-type history"), ("Market Guide", "Play / watch / pass"),
              ("Analyst Record", "Analyst record")),
     BETA: (("Tennis Lab", "Tennis"), ("International Hoops", "International hoops"), ("Soccer Lab", "Soccer")),

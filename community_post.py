@@ -397,7 +397,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dry = "--dry-run" in argv
     force = "--force" in argv
     argv = [a for a in argv if not a.startswith("--")]
-    return run(argv[0] if argv else "auto", dry_run=dry, force=force)
+    kind = argv[0] if argv else "auto"
+    import discord_plan as DP
+    if kind != "test" and not DP.allowed("community"):          # Dec 3 (owner): one card a day, a weekly recap
+        print("Discord posting is off for the community bot (discord_plan): nothing sent")
+        return 0
+    return run(kind, dry_run=dry, force=force)
 
 
 if __name__ == "__main__":
