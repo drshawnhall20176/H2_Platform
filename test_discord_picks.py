@@ -90,3 +90,15 @@ def test_page_renders_winners_and_losers(monkeypatch):
     assert any(m.label == "Record" and m.value == "1–1" for m in at.metric)
     past = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
     assert set(past["Result"]) == {"✅ Win", "❌ Loss"} and list(past.columns)[0] == "Result"
+
+
+def test_a_whole_number_line_leaves_ties_out():
+    # Dec 3, Zetterlund: Shots on Goal Under 2 -- three games of exactly 2 were counted as Overs, flipping the pick
+    zet = [2, 3, 1, 1, 4, 0, 4, 2, 3, 2]
+    assert DP.rate(zet, 2.0, "Over") == 4 / 7 and DP.rate(zet, 2.0, "Under") == 3 / 7
+    pick = dict(PICK, player="Fabian Zetterlund", market="Shots on Goal", side="Under", line=2.0)
+    reads = [{"player": "Fabian Zetterlund", "market": "Shots on Goal", "side": "Under", "line": 1.5, "values": zet}]
+    assert DP.decide(pick, reads)["action"] == "skip"                  # 4 of 7 isn't the 60% a flip needs
+    seth = [1, 1, 1, 3, 0, 1, 2, 4, 2, 0]
+    assert DP.rate(seth, 2.0, "Under") == 6 / 8                        # Seth Jones: a keep either way
+    assert DP.rate([1.0, 3.0, 2.0], 2.5, "Over") is None                # half lines unchanged; too few games -> None

@@ -45,17 +45,21 @@ def _norm(name) -> str:
 
 
 def rate(values: Sequence, line, side: str, n: Optional[int] = TREND_N) -> Optional[float]:
-    """Share of his recent games (newest first, the last n; all when n is None) that cleared `line` for `side`."""
-    import player_card as PC
+    """Share of his recent games (newest first, the last n; all when n is None) that went `side` of `line`. Dec 3: a
+    whole-number pick'em line (Shots on Goal 2) can tie -- the apps void a tied pick -- so a game landing exactly on it
+    counts for neither side and is left out (the props engine reads a whole line as an alt "N+" rung, which would count
+    a tie as an Over)."""
     try:
         ln = float(line)
     except (TypeError, ValueError):
         return None
     vals = [float(v) for v in (values or []) if v is not None]
     vals = vals[:n] if n else vals
+    if ln == int(ln):
+        vals = [v for v in vals if v != ln]
     if len(vals) < MIN_GAMES:
         return None
-    return sum(PC.cleared(v, ln, side) for v in vals) / len(vals)
+    return sum((v > ln) if side == "Over" else (v < ln) for v in vals) / len(vals)
 
 
 def _other(side: str) -> str:
