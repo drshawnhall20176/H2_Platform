@@ -87,6 +87,51 @@ def mark(server, label):
     time.sleep(20)                                              # the snapshot runs inside the server
 
 
+def start_server(trace=True):
+    os.makedirs(os.path.join(HERE, ".streamlit"), exist_ok=True)
+    with open(os.path.join(HERE, ".streamlit", "secrets.toml"), "w") as f:     # never printed
+        f.write('AUDIENCE = "public"\n')
+        for k in ("DATABASE_URL", "ODDS_API_KEY", "CFBD_API_KEY"):
+            if os.environ.get(k):
+                f.write(f'{k} = "{os.environ[k]}"\n')
+    sc = "/tmp/h2_sc"
+    os.makedirs(sc, exist_ok=True)
+    with open(os.path.join(sc, "sitecustomize.py"), "w") as f:
+        f.write(SITECUSTOMIZE)
+    env = dict(os.environ, PYTHONPATH=sc, H2_TRACE="1" if trace else "0",
+               H2_TRACE_FRAMES=os.environ.get("H2_TRACE_FRAMES", "12"))
+    for k in ("DATABASE_URL", "ODDS_API_KEY", "CFBD_API_KEY"):
+        env.pop(k, None)                                        # the app reads them from secrets, like the cloud
+    log = open("/tmp/h2_server.log", "w")
+    server = subprocess.Popen([sys.executable, "-m", "streamlit", "run", "streamlit_app_discord.py",
+                               "--server.headless", "true", "--server.port", str(PORT),
+                               "--browser.gatherUsageStats", "false"], cwd=HERE, env=env, stdout=log,
+                              stderr=subprocess.STDOUT)
+    for _ in range(60):
+        try:
+            urllib.request.urlopen(BASE + "/_stcore/health", timeout=5)
+            break
+        except Exception:                                       # noqa: BLE001
+            time.sleep(2)
+    return server
+
+
+def tour_once(paths, settle=SETTLE):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        for path in paths:
+            ctx = b.new_context(viewport={"width": 1280, "height": 900})
+            pg = ctx.new_page()
+            try:
+                pg.goto(f"{BASE}/{path}", wait_until="domcontentloaded", timeout=120000)
+                pg.wait_for_timeout(settle * 1000)
+            except Exception:  # noqa: BLE001
+                pass
+            ctx.close()
+        b.close()
+
+
 def main() -> int:
     try:
         return _main()
@@ -104,31 +149,7 @@ def _main() -> int:
                    stdout=subprocess.DEVNULL)
     from playwright.sync_api import sync_playwright
 
-    os.makedirs(os.path.join(HERE, ".streamlit"), exist_ok=True)
-    with open(os.path.join(HERE, ".streamlit", "secrets.toml"), "w") as f:     # never printed
-        f.write('AUDIENCE = "public"\n')
-        for k in ("DATABASE_URL", "ODDS_API_KEY", "CFBD_API_KEY"):
-            if os.environ.get(k):
-                f.write(f'{k} = "{os.environ[k]}"\n')
-    sc = "/tmp/h2_sc"
-    os.makedirs(sc, exist_ok=True)
-    with open(os.path.join(sc, "sitecustomize.py"), "w") as f:
-        f.write(SITECUSTOMIZE)
-    env = dict(os.environ, PYTHONPATH=sc, H2_TRACE=os.environ.get("H2_TRACE", "1"),
-               H2_TRACE_FRAMES=os.environ.get("H2_TRACE_FRAMES", "12"))
-    for k in ("DATABASE_URL", "ODDS_API_KEY", "CFBD_API_KEY"):
-        env.pop(k, None)                                        # the app reads them from secrets, like the cloud
-    log = open("/tmp/h2_server.log", "w")
-    server = subprocess.Popen([sys.executable, "-m", "streamlit", "run", "streamlit_app_discord.py",
-                               "--server.headless", "true", "--server.port", str(PORT),
-                               "--browser.gatherUsageStats", "false"], cwd=HERE, env=env, stdout=log,
-                              stderr=subprocess.STDOUT)
-    for _ in range(60):
-        try:
-            urllib.request.urlopen(BASE + "/_stcore/health", timeout=5)
-            break
-        except Exception:                                       # noqa: BLE001
-            time.sleep(2)
+    server = start_server(trace=os.environ.get("H2_TRACE", "1") == "1")
     pid = server.pid
     rows = []
 
