@@ -37,3 +37,26 @@ def test_the_right_game_still_grades(monkeypatch):
     res = {"date": "2026-12-03", "home_team": "St. Louis Blues", "away_team": "Chicago Blackhawks",
            "home_points": 3, "away_points": 1}
     assert _run(monkeypatch, [st_louis], [res]) == {"g2": (3, 1)}
+
+
+
+def test_a_home_and_home_takes_the_right_night(monkeypatch):
+    # Nov 28: Oilers @ Kraken (10:10 PM ET, filed by UTC date) was graded with the night before's Kraken @ Oilers
+    pick = {"game_id": "g3", "home": "Seattle Kraken", "away": "Edmonton Oilers", "kickoff": "2026-11-29T03:10:00+00:00"}
+    res = [{"date": "2026-11-28", "home_team": "Edmonton Oilers", "away_team": "Seattle Kraken", "home_points": 2,
+            "away_points": 4},
+           {"date": "2026-11-29", "home_team": "Seattle Kraken", "away_team": "Edmonton Oilers", "home_points": 2,
+            "away_points": 3}]
+    later = datetime(2026, 11, 30, tzinfo=timezone.utc)
+    assert _run(monkeypatch, [pick], res, now=later) == {"g3": (2, 3)}
+
+
+def test_the_eastern_day_wins_over_the_next_nights_rematch(monkeypatch):
+    pick = {"game_id": "g4", "home": "Portland Trail Blazers", "away": "Oklahoma City Thunder",
+            "kickoff": "2026-11-12T03:10:00+00:00"}
+    res = [{"date": "2026-11-11", "home_team": "Portland Trail Blazers", "away_team": "Oklahoma City Thunder",
+            "home_points": 123, "away_points": 103},
+           {"date": "2026-11-12", "home_team": "Portland Trail Blazers", "away_team": "Oklahoma City Thunder",
+            "home_points": 118, "away_points": 108}]
+    later = datetime(2026, 11, 14, tzinfo=timezone.utc)
+    assert _run(monkeypatch, [pick], res, now=later) == {"g4": (123, 103)}

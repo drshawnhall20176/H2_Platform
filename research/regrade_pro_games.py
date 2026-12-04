@@ -34,13 +34,7 @@ for lg in IP.PRO_LEAGUES:
             if WRITE:
                 MS.ungrade_game_pick(lg, p["game_id"])
             continue
-        hit = None
-        for d in IP._game_days(p["kickoff"]):
-            for g in by_day.get(d.isoformat(), []):
-                if IP._pro_same(g["home_team"], p["home"]) and IP._pro_same(g["away_team"], p["away"]):
-                    hit = (g["home_points"], g["away_points"])
-                elif IP._pro_same(g["home_team"], p["away"]) and IP._pro_same(g["away_team"], p["home"]):
-                    hit = (g["away_points"], g["home_points"])
+        hit = IP.pro_result(p, results)
         if hit is None:
             print(f"  {lg} no same-day result, graded {p['final_away']:g}-{p['final_home']:g}: {game} -> clear")
             cleared += 1
