@@ -112,3 +112,12 @@ def test_a_table_links_only_where_the_sport_has_that_card():
     assert not CL.linkable({"Fighter": "Jones"}, "UFC")
     assert CL.linkable({"Player": "Sinner", "Game": "Sinner vs Alcaraz"}, "TENNIS")   # tennis: the match card
     assert CL.linkable({"Game": "A @ B", "Sport": "NHL"}, "MLB")         # the row's own sport wins
+
+
+def test_best_prices_rows_name_their_bet_for_the_card():
+    # Dec 4 (owner): "when a player is selected from best prices, the player card does not open on the bet" -- the
+    # All sports table (the default since Dec 3) and sharp-vs-retail carry each row's market (hidden) to the card
+    src = open("views/66_Price_Edge.py").read()
+    assert src.count('"Market": r["market"]}') >= 2 and src.count("column_order=") >= 2
+    import card_links as CL
+    assert "Market" in CL._CARD_FIELDS
