@@ -1,25 +1,26 @@
-"""Dec 4 morning readiness (counts/sizes only)."""
+"""Dec 4: is game_calibration fixing NBA totals / NCAAMB margins? Corrected vs raw on games since the fix (model data)."""
 import model_store as MS
-import pick_ledger as PL
-import official as OF
-DAY = "2026-12-04"
-for a in ("public", "owner"):
-    m = MS.get_setting("memory:" + a, None) or {}
-    print("mem", a, {k: m.get(k) for k in ("at", "rss_mb", "peak_mb", "clears")})
-rows = OF.rows_between(DAY, DAY)
-by = {}
-for r in rows:
-    by[r.get("sport")] = by.get(r.get("sport"), 0) + 1
-print("official today", len(rows), by, "first kickoff", min((str(r.get("kickoff")) for r in rows), default=None))
-print("discord today", sum(len(PL.rows("discord", s, DAY)) for s in ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB")))
-rs = MS.get_setting("rules:scoreboard", None) or {}
-print("scoreboard", rs.get("day"), rs.get("at"), len(rs.get("rules") or []),
-      [r["key"] for r in rs.get("rules") or [] if r["key"].endswith("|ALL")])
-for k in ("morning_review:" + DAY, "daily_review:" + DAY):
-    v = MS.get_setting(k, None)
-    print(k, "saved" if v else "missing")
-for sp in ("NBA", "NHL", "NCAAMB", "NFL", "NCAAF"):
-    try:
-        print(sp, "snapshot dates last", (MS.snapshot_dates(sp) or [None])[-1])
-    except Exception as e:
-        print(sp, "snapshot err", type(e).__name__)
+def slope(pairs):
+    if len(pairs) < 20: return None
+    mx = sum(a for a, _ in pairs) / len(pairs); my = sum(b for _, b in pairs) / len(pairs)
+    sxx = sum((a - mx) ** 2 for a, _ in pairs)
+    return round(sum((a - mx) * (b - my) for a, b in pairs) / sxx, 2) if sxx else None
+for lg in ("NBA", "NCAAMB", "NHL", "NFL", "NCAAF"):
+    print(lg, "fit", {k: v for k, v in (MS.get_setting(f"gamecal:{lg}", None) or {}).items() if k != "at"},
+          (MS.get_setting(f"gamecal:{lg}", None) or {}).get("at"))
+    recs = MS.load_game_picks(lg)
+    for since, lab in (("2026-11-20", "14d window"), ("2026-12-01", "since fix")):
+        g = [r for r in recs if str(r.get("kickoff") or "")[:10] >= since and r.get("final_home") is not None
+             and r.get("model_margin") is not None]
+        if not g: print(" ", lab, "none"); continue
+        has_raw = sum(r.get("model_total_raw") is not None for r in g)
+        tot = [(float(r["model_total"]) - (r["final_home"] + r["final_away"])) for r in g if r.get("model_total") is not None]
+        raw = [(float(r.get("model_total_raw", r["model_total"])) - (r["final_home"] + r["final_away"])) for r in g if r.get("model_total") is not None]
+        mkt = [(float(r["line_total"]) - (r["final_home"] + r["final_away"])) for r in g if r.get("line_total") is not None]
+        act = lambda r: r["final_home"] - r["final_away"]
+        print(f"  {lab}: n={len(g)} with_raw={has_raw} total err model {sum(tot)/len(tot):+.1f} raw {sum(raw)/len(raw):+.1f}"
+              f" market {sum(mkt)/len(mkt) if mkt else float('nan'):+.1f}  margin slope model {slope([(float(r['model_margin']), act(r)) for r in g])}"
+              f" raw {slope([(float(r.get('model_margin_raw', r['model_margin'])), act(r)) for r in g])}"
+              f" market {slope([(-float(r['home_spread']), act(r)) for r in g if r.get('home_spread') is not None])}")
+    up = [r for r in recs if str(r.get("kickoff") or "")[:10] >= "2026-12-04"]
+    print("  upcoming", len(up), "with_raw", sum(r.get("model_total_raw") is not None for r in up))
