@@ -688,6 +688,19 @@ def grade_game_pick(sport: str, game_id: str, home_pts: float, away_pts: float, 
         return False
 
 
+def ungrade_game_pick(sport: str, game_id: str, db_path: Optional[str] = None) -> bool:
+    """Dec 4: clear a wrong grade (a game graded with another game's score) so the right one can land."""
+    if _test_run(db_path):
+        return False
+    try:
+        with _conn(db_path) as (con, ph):
+            con.cursor().execute(f"UPDATE game_picks SET final_home=NULL, final_away=NULL, result=NULL, ts={ph} "
+                                 f"WHERE sport={ph} AND game_id={ph}", [_now(), sport, str(game_id)])
+        return True
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
 # --------------------------------------------------------------------------- calibration (calibration.py)
 def approve_calibration(sport: str, s: float, details: Optional[Dict] = None, db_path: Optional[str] = None) -> bool:
     """Turn on an honest-chance factor for a sport (replacing the active one)."""

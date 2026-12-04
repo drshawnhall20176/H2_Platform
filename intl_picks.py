@@ -667,7 +667,7 @@ def hoops_capture(league: str, api_key: str, fetch: Callable = _http, now: Optio
     missed = [f"{e.get('away_team')} @ {e.get('home_team')}" for e in future if str(e.get("id")) not in got]
     saved = MS.save_game_picks(recs, db_path=db_path)
     graded = hoops_grade(league, MS.load_results(league, since=(now.date() - timedelta(days=10)).isoformat(),
-                                                 db_path=db_path), db_path=db_path)
+                                                 db_path=db_path), db_path=db_path, now=now)
     ERRORS.clear()
     try:
         settled = settle_logged(league, db_path=db_path)
@@ -827,18 +827,70 @@ def _team_is(a: str, b: str, loose: bool = False) -> bool:
     return I.find_team([a], b, loose) is not None
 
 
-def hoops_grade(league: str, results: Sequence[Dict], db_path: Optional[str] = None) -> int:
+# Dec 4 (owner: "the 7pm hockey game is not listed"): Sharks @ Islanders was graded with the Sharks' game at the
+# RANGERS the night before -- "New York" + "Sharks" matched by shared words, a day either side was allowed, and nothing
+# checked the game had been played -- so Today and Schedule dropped it as finished. Pro leagues now need the same
+# team (exact name or the same nickname), the result must be on the game's own day, and only games already played
+# are graded.
+PRO_LEAGUES = ("NBA", "NHL", "WNBA")
+GRADE_AFTER_H = 2
+
+
+def _nickname(name: Optional[str]) -> str:
+    import re
+    words = [w for w in re.split(r"[^a-z0-9]+", str(name or "").lower()) if w]
+    return words[-1] if words else ""
+
+
+def _pro_same(a: Optional[str], b: Optional[str]) -> bool:
+    return I._key(a) == I._key(b) or (bool(_nickname(a)) and _nickname(a) == _nickname(b))
+
+
+def _game_days(kickoff) -> set:
+    """The calendar days a result for this kickoff may be filed under: its US/Eastern day and its UTC day."""
+    try:
+        k = datetime.fromisoformat(str(kickoff).replace("Z", "+00:00"))
+        if k.tzinfo is None:
+            k = k.replace(tzinfo=timezone.utc)
+        import pytz
+        return {k.astimezone(timezone.utc).date(), k.astimezone(pytz.timezone("US/Eastern")).date()}
+    except (TypeError, ValueError):
+        return set()
+
+
+def hoops_grade(league: str, results: Sequence[Dict], db_path: Optional[str] = None,
+                now: Optional[datetime] = None) -> int:
     import model_store as MS
+    now = now or datetime.now(timezone.utc)
+    pro = league in PRO_LEAGUES
     n = 0
     for p in MS.load_game_picks(league, ungraded=True, db_path=db_path):
-        day = str(p.get("kickoff"))[:10]
+        try:
+            ko = datetime.fromisoformat(str(p.get("kickoff")).replace("Z", "+00:00"))
+            if ko.tzinfo is None:
+                ko = ko.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        if ko > now - timedelta(hours=GRADE_AFTER_H):            # not played yet: never graded
+            continue
+        days = _game_days(p.get("kickoff"))
         for g in results:
-            if abs((date.fromisoformat(g["date"]) - date.fromisoformat(day)).days) > 1:
+            try:
+                gd = date.fromisoformat(str(g["date"])[:10])
+            except (KeyError, TypeError, ValueError):
                 continue
-            lz = league != "NCAAMB"
-            if _team_is(g["home_team"], p["home"], lz) and _team_is(g["away_team"], p["away"], lz):
+            if pro:
+                if gd not in days:
+                    continue
+                same = _pro_same
+            else:
+                if abs((gd - ko.date()).days) > 1:
+                    continue
+                lz = league != "NCAAMB"
+                same = lambda a, b, lz=lz: _team_is(a, b, lz)   # noqa: E731
+            if same(g["home_team"], p["home"]) and same(g["away_team"], p["away"]):
                 hp, ap = g["home_points"], g["away_points"]
-            elif _team_is(g["home_team"], p["away"], lz) and _team_is(g["away_team"], p["home"], lz):
+            elif same(g["home_team"], p["away"]) and same(g["away_team"], p["home"]):
                 hp, ap = g["away_points"], g["home_points"]
             else:
                 continue
