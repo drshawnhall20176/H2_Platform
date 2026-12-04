@@ -40,7 +40,14 @@ LABELS = {"money_props": "💰 Money props", "lock": "🔒 Most probable", "mone
           "longshot_single": "🎯 Long shots as singles", "longshot_ticket": "🎟️ Long-shot ticket",
           "longshot_def": "🛡️ Defensive long shots", "pickem_entry": "📱 Pick'em entry lines",
           "live_prop": "📡 Live player props", "live_spread": "📡 Live spreads", "live_total": "📡 Live totals",
-          "live_moneyline": "📡 Live moneylines"}
+          "live_moneyline": "📡 Live moneylines",
+          "official_all": "📋 Official record (all)", "official_overs": "🧪 Official record, Overs only",
+          "official_no_nhl": "🧪 Official record without NHL", "discord_all": "📣 Discord picks (all)",
+          "discord_no_few": "🧪 Discord picks without 🩹 few-games picks"}
+# Dec 4 (owner, "yes"): three splits of the official record and the 📣 picks, measured FORWARD from today beside their
+# full records -- Dec 2-3 suggested Overs (17-8) beat Unders (27-34), NHL (3-9) drags, and 🩹 few-games picks went 1-3.
+# Paper only: never MANAGED, so no gate moves them and nothing members see changes. Decided at the Christmas check-up.
+SPLIT_FROM = "2026-12-04"
 DEF_MARKETS = ("Sacks", "Solo Tackles", "Tackles + Assists")
 
 
@@ -119,6 +126,36 @@ def from_close_gap(start: str, end: str, get=None) -> List:
     for p in PP.ledger_picks("cand", ("NCAAMB",), start, end, get):
         if p["result"] in ("win", "loss"):
             out.append([p["day"], 1 if p["result"] == "win" else 0, round(p.get("dec") or _dec(-110), 4), None])
+    return out
+
+
+def from_official_splits(start: str, end: str, get=None) -> Dict[str, List]:
+    """{"official_*|ALL" / "discord_*|ALL": picks} -- the full official and 📣 records and their Dec 4 splits, graded
+    picks from `start` through `end`, at the prices they carried (a 📣 flip has none: its app's pick'em leg price)."""
+    import discord_picks as DP
+    import official as OF
+    out: Dict[str, List] = {k: [] for k in ("official_all|ALL", "official_overs|ALL", "official_no_nhl|ALL",
+                                            "discord_all|ALL", "discord_no_few|ALL")}
+
+    def pick(r):
+        price = r.get("price")
+        if price is None and r.get("app"):
+            price = OF.leg_price(r["app"])
+        return _p(r.get("_day") or "", r["result"] == "win", price if price is not None else -122)
+    for r in OF.rows_between(start, end, get):
+        if r.get("result") not in ("win", "loss"):
+            continue
+        out["official_all|ALL"].append(pick(r))
+        if r.get("side") == "Over":
+            out["official_overs|ALL"].append(pick(r))
+        if r.get("sport") != "NHL":
+            out["official_no_nhl|ALL"].append(pick(r))
+    for r in DP.rows_between(start, end, get):
+        if r.get("result") not in ("win", "loss"):
+            continue
+        out["discord_all|ALL"].append(pick(r))
+        if DP.label_of(r) != "few":
+            out["discord_no_few|ALL"].append(pick(r))
     return out
 
 
@@ -365,6 +402,13 @@ def run(today: Optional[str] = None) -> Dict:
                 extra.setdefault(k, []).extend(v)
         except Exception as exc:                                # noqa: BLE001
             print(f"{f.__name__}: failed ({type(exc).__name__})")
+    try:
+        end = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+        if end >= SPLIT_FROM:
+            for k, v in from_official_splits(SPLIT_FROM, end).items():
+                extra.setdefault(k, []).extend(v)
+    except Exception as exc:                                    # noqa: BLE001
+        print(f"from_official_splits: failed ({type(exc).__name__})")
     rec = build(graded_by, games, today, stages=stages, extra=extra)
     new, moves = advance(rec, stages, today)                     # Nov 27: the Rulebook's gates move rules by themselves
     if moves:
