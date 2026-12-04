@@ -35,6 +35,8 @@ BACKOFF_S = 900                    # a clear that didn't help: no more clears fo
 DETAIL_EVERY = 300                 # seconds between the heartbeat's "what holds the memory" detail
 BEAT_KEY = "memory:{audience}"
 DETAIL_KEY = "memory_detail:{audience}"
+HISTORY_KEY = "memory_history:{audience}"      # Dec 3: the flight recorder -- one point per DETAIL_EVERY, 48 hours
+HISTORY_MAX = 576
 TRIM_EVERY = 60                    # seconds between hand-backs of freed memory (tidy)
 ARENAS = 2
 
@@ -227,12 +229,62 @@ def safe_import(name: str, tries: int = 3):
 # Owner: "it is unacceptable for functionality to be below an A." The members' site went over its memory limit twice
 # without anyone seeing it coming. Each site now saves its memory use once a minute (and the day's peak), so Data Health
 # and the audits can see the trend -- before Streamlit shows its over-limit page.
-def heartbeat(now: float | None = None, save=None, audience: str | None = None) -> bool:
+def record_history(audience: str, d: dict, win_peak: float, save=None, get=None) -> None:
+    """Dec 3 (owner: "find the cause and fix it, not patch it"): the members' site went over its limit from 10 PM to
+    1 AM and the heartbeat only kept the latest minute, so nothing showed what climbed. One compact point per detail
+    (every 5 minutes) for the last 48 hours: memory now and the highest since the last point, sessions, threads, the
+    biggest in-process tables (module_tables) and Streamlit's caches. Never raises."""
+    try:
+        if get is None:
+            import model_store as MS
+            get = MS.get_setting
+        if "hist" not in _STATE:                                # once per process: continue the saved series
+            _STATE["hist"] = list(get(HISTORY_KEY.format(audience=audience), None) or [])
+        point = {"at": d.get("at"), "rss": d.get("rss_mb"), "peak": win_peak, "sess": d.get("sessions"),
+                 "active": d.get("active_sessions"), "thr": d.get("threads"), "cache": d.get("cache_mb_total"),
+                 "tables": d.get("module_tables"), "pid": os.getpid()}
+        _STATE["hist"] = (_STATE["hist"] + [point])[-HISTORY_MAX:]
+        save(HISTORY_KEY.format(audience=audience), _STATE["hist"])
+    except Exception:                                           # noqa: BLE001
+        pass
+
+
+def module_tables(n: int = 8, floor: int = 2000) -> list:
+    """The project's biggest in-process tables: module-level dicts/lists with at least `floor` entries, counting one
+    level down (a memo of {key: (time, rows)} counts the rows). Names and counts only -- cheap (len, no sizing)."""
+    import sys
+    out = []
+    try:
+        root = os.path.dirname(os.path.abspath(__file__))
+        for name, mod in list(sys.modules.items()):
+            f = getattr(mod, "__file__", None) or ""
+            if not f.startswith(root) or "site-packages" in f:
+                continue
+            for attr, v in list(vars(mod).items()):
+                if attr.startswith("__") or not isinstance(v, (dict, list)):
+                    continue
+                total = len(v)
+                try:
+                    for x in list(v.values() if isinstance(v, dict) else v)[:50]:
+                        for y in (x if isinstance(x, tuple) else (x,)):
+                            if isinstance(y, (dict, list)):
+                                total += len(y)
+                except Exception:                               # noqa: BLE001
+                    pass
+                if total >= floor:
+                    out.append([f"{name}.{attr}", total])
+    except Exception:                                           # noqa: BLE001
+        pass
+    return sorted(out, key=lambda x: -x[1])[:n]
+
+
+def heartbeat(now: float | None = None, save=None, audience: str | None = None, get=None) -> bool:
     """Save {"at", "rss_mb", "peak_mb", "limit_mb", "clears"} at most once a minute. True when it saved."""
     now = time.time() if now is None else now
     used = rss_mb()
     if used is not None:
         _STATE["peak"] = max(_STATE["peak"], used)
+        _STATE["win_peak"] = max(_STATE.get("win_peak", 0.0), used)   # the highest since the last history point
     if now - _STATE["beat"] < BEAT_EVERY or used is None:
         return False
     _STATE["beat"] = now
@@ -252,7 +304,10 @@ def heartbeat(now: float | None = None, save=None, audience: str | None = None) 
         save(BEAT_KEY.format(audience=audience), rec)
         if now - _STATE.get("detail", 0.0) >= DETAIL_EVERY:     # its own key: the minute's beat would overwrite it
             _STATE["detail"] = now
-            save(DETAIL_KEY.format(audience=audience), dict(detail(), at=rec["at"], rss_mb=rec["rss_mb"]))
+            d = dict(detail(), at=rec["at"], rss_mb=rec["rss_mb"])
+            save(DETAIL_KEY.format(audience=audience), d)
+            record_history(audience, d, round(_STATE.get("win_peak") or used), save=save, get=get)
+            _STATE["win_peak"] = used
         return True
     except Exception:                                           # noqa: BLE001
         return False
@@ -261,6 +316,13 @@ def heartbeat(now: float | None = None, save=None, audience: str | None = None) 
 def after_run() -> None:
     """After every page run: clear caches if this run pushed memory over the limit (the next visitor gets a clean
     process, not the over-limit page), then the heartbeat. Never raises."""
+    try:                                                        # Dec 3: every run feeds the recorder's peak
+        used = rss_mb()
+        if used is not None:
+            _STATE["peak"] = max(_STATE["peak"], used)
+            _STATE["win_peak"] = max(_STATE.get("win_peak", 0.0), used)
+    except Exception:                                           # noqa: BLE001
+        pass
     try:
         watchdog()
     except Exception:                                           # noqa: BLE001
@@ -319,6 +381,7 @@ def detail() -> dict:
             if isinstance(c, dict):
                 mods[f"{name}.{attr}"] = len(c)
         out["module_caches"] = mods
+        out["module_tables"] = module_tables()
     except Exception:                                           # noqa: BLE001
         pass
     try:                                                        # (no object census: walking a 2 GB heap took

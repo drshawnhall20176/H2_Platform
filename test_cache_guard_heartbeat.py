@@ -36,3 +36,39 @@ def test_a_clear_that_does_not_help_backs_off(monkeypatch):
 def test_detail_never_raises():
     d = CG.detail()
     assert isinstance(d, dict) and "module_caches" in d
+
+
+def test_history_keeps_a_point_every_five_minutes_with_the_peak_between(monkeypatch):
+    saved = {}
+    use = iter([900.0, 1800.0, 1000.0, 1000.0, 1000.0])
+    monkeypatch.setattr(CG, "rss_mb", lambda: next(use))
+    monkeypatch.setattr(CG, "detail", lambda: {"sessions": 3, "active_sessions": 2, "threads": 40,
+                                               "cache_mb_total": 11.0, "module_tables": [["line_history._INDEX_MEMO", 90000]]})
+    for k in ("beat", "detail"):
+        monkeypatch.setitem(CG._STATE, k, 0.0)
+    monkeypatch.setitem(CG._STATE, "win_peak", 0.0)
+    CG._STATE.pop("hist", None)
+    get = lambda k, d=None: [{"at": "earlier", "rss": 1}] if k.startswith("memory_history") else d   # noqa: E731
+    save = lambda k, v: saved.__setitem__(k, v)                                                       # noqa: E731
+    assert CG.heartbeat(now=1000.0, save=save, audience="public", get=get)
+    CG.heartbeat(now=1100.0, save=save, audience="public", get=get)          # the 1.8 GB spike between points
+    assert CG.heartbeat(now=1400.0, save=save, audience="public", get=get)
+    h = saved["memory_history:public"]
+    assert h[0]["at"] == "earlier" and len(h) == 3                            # continues the saved series
+    assert h[1]["rss"] == 900 and h[2]["peak"] == 1800 and h[2]["tables"][0][0] == "line_history._INDEX_MEMO"
+    CG._STATE.pop("hist", None)
+
+
+def test_module_tables_names_the_big_in_process_tables():
+    import sys
+    import types
+    m = types.ModuleType("h2_fake_memo")
+    m.__file__ = CG.__file__.replace("cache_guard.py", "h2_fake_memo.py")
+    m._BIG = {"k": (1.0, list(range(5000)))}
+    m._small = {"a": 1}
+    sys.modules["h2_fake_memo"] = m
+    try:
+        t = dict((n, c) for n, c in CG.module_tables())
+        assert t.get("h2_fake_memo._BIG", 0) >= 5000 and "h2_fake_memo._small" not in t
+    finally:
+        del sys.modules["h2_fake_memo"]

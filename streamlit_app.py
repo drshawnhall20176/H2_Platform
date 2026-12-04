@@ -570,6 +570,7 @@ def _run():
         "83": ("Scout", "🕷️", "scout"),                 # Dec 2 (owner): the always-on spider's hunting grounds
         "84": ("DMV Daily", "📰", "dmv_daily"),          # Dec 2 (owner): the daily DMV desk report, public (media passes)
         "85": ("Edge Reports", "📡", "edge_reports"),    # Dec 3 (owner): the alert feed, off Discord and on the site
+        "86": ("Discord Picks", "📣", "discord_picks"),  # Dec 3 (owner): the record's picks, trend-checked, own record
         "67": ("Trends Finder", "🔎", "trends"),         # how a kind of read has done (Nov 29)
         "59": ("Promotions", "🎁", "promotions"),       # the books' recurring promotions + the tools that play them (Nov 17)
         "58": ("Players", "👤", "players"),              # every player tool behind one switcher (commercial only, Nov 16)
@@ -612,7 +613,7 @@ def _run():
         SECTION_OF[k] = "🔍 SELF-GRADING & PROOF"
     for k in ("20", "21", "22"):
         SECTION_OF[k] = "📣 OPS & CONTENT"
-    for k in ("84",):
+    for k in ("84", "86"):
         SECTION_OF[k] = "📰 H2 MEDIA"               # Dec 2 (owner): public on both builds -- the media credential record
     for k in ("49",):
         SECTION_OF[k] = "💼 INVESTOR RELATIONS"     # Nov 6: material for investors (owner only)

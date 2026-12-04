@@ -34,7 +34,9 @@ KEEP = ("sport", "kind", "pick", "player", "pid", "market", "side", "line", "pri
         # Dec 1 (owner): H2's own number (h2_line.py) and the capper league (league.py)
         "projection", "capper",
         # Dec 2 (owner): the official card's baseline (official.py)
-        "lane", "app")
+        "lane", "app",
+        # Dec 3 (owner): the 📣 Discord picks (discord_picks.py)
+        "action", "why", "from_pick", "trend", "games", "flag")
 
 
 # --------------------------------------------------------------------------- storage
@@ -539,7 +541,8 @@ def game_close(r: Dict, full: Dict) -> Optional[Dict]:
     return close_mark("spread", None, r.get("money_line"), r.get("price"), it.get("bet_line"), it.get("price"))
 
 
-def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league", "official"), sports_=None, get=None,
+def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league", "official", "discord"), sports_=None,
+              get=None,
               save=None) -> Dict[str, str]:
     """Grades every ledger of `day` and stores the results. {ledger key: "w-l (ungraded u)"}."""
     out: Dict[str, str] = {}
@@ -550,6 +553,7 @@ def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "leagu
     targets += [("games", s) for s in sp_list] * ("games" in kinds)
     targets += [("cand", s) for s in sp_list] * ("cand" in kinds)    # Nov 23: candidate rules (candidate_rules.py)
     targets += [("official", s) for s in sp_list] * ("official" in kinds)   # Dec 2: the official card (official.py)
+    targets += [("discord", s) for s in sp_list] * ("discord" in kinds)     # Dec 3: 📣 Discord picks (discord_picks.py)
     if "league" in kinds:                                       # Dec 1: the capper league (league.py)
         try:
             import league as _LG
