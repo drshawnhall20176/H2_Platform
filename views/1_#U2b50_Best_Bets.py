@@ -22,6 +22,13 @@ _active = sports.active()
 E, P = _active.engine, _active.projections
 
 C.base_css()
+import sport_scope as _SC  # noqa: E402                          Dec 4 (owner): All picks opens on 🌐 All sports
+if _SC.current() in (_SC.ALL, _SC.MANY):
+    C.page_header("⭐", "All picks", "🌐 All sports — every sport's playable picks and game lines in one list, the "
+                                     "strongest first within each start time")
+    import all_sports_views as _AV  # noqa: E402
+    _AV.picks()
+    st.stop()
 C.page_header("⭐", "Best Bets",
              f"Today's open positions, ranked by conviction. The model's strongest leans "
              f"across the slate — ranked, reasoned, and by time slot "
@@ -30,6 +37,10 @@ st.caption("💡 **Conviction**, in one line: how many times more likely this pl
           "a typical play in that same market — a 3.2× means this specific pick's real "
           "probability is 3.2 times the usual rate for that stat, not a 0–100 score. Full "
           "explanation in \"How 'best' is defined here\" at the bottom of this page.")
+
+if st.button("🌐 Back to all sports", key="bb_all_sports"):
+    _SC.choose(_SC.ALL)
+    st.rerun()
 
 if not sports.require_live_engine("Best Bets"):
     st.stop()

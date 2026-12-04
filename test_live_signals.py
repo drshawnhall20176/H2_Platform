@@ -215,7 +215,8 @@ def test_one_sport_choice_for_the_whole_site():
     SC.seed_single("g", ["All", "NBA"], "All")
     assert ss["g"] == "All"
     SC.pick_from_sidebar(SC.ALL, multi=False)                    # All sports on a one-sport page opens Today
-    assert ss["_goto_page"] == "today" and SC.current() == SC.ALL
+    # Dec 4 (owner): All sports on a one-league page no longer jumps to Today -- it stays and says why
+    assert "_goto_page" not in ss and ss.get(SC.NOTE_KEY)
 
 
 def test_player_card_header_shows_the_coach_grade():

@@ -848,6 +848,19 @@ def _rg_settings():
 def _page_extras(audience, slug) -> None:
     """Dec 1 (owner): count the page view (usage.py: counts only) and, on his switch, the responsible-gaming line in
     the members' sidebar."""
+    try:                                                        # Dec 4 (owner): a one-league tool says which league
+        import sport_scope as _SCX
+        if _SCX.is_one_sport(slug):
+            import sports as _SPX
+            _sp = _SPX.get(st.session_state.get("sport") or "")
+            if _sp is not None:
+                st.caption(f"{_sp.icon} Showing **{_sp.label}** — this page covers one league at a time. Change it "
+                           "with **Sport** in the sidebar.")
+            if st.session_state.pop(_SCX.NOTE_KEY, False):
+                st.toast("This page shows one league at a time. 🌐 All sports is on Today, All picks, Pick'em, Live, "
+                         "Schedule and the records.", icon="🌐")
+    except Exception:                                           # noqa: BLE001
+        pass
     try:
         import uuid as _uuid
         import usage as _US
