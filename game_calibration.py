@@ -31,6 +31,10 @@ LEAGUES = ("NCAAMB", "NBA", "NHL", "NFL", "NCAAF", "EUROLEAGUE", "NBL", "WNBA")
 DAYS = 45
 MIN_N = 100
 K = 150                       # shrink: n games count n / (n + K) -- 150 games is half weight
+# Dec 4 (owner: "not every user is going to know to discount the picks"): a total's average miss is far steadier than a
+# margin's slope (NBA: 218 games, +-1.2 points), but it was shrunk with the margin's K -- a 2.8-point high bias was cut
+# to 1.7 and NBA totals still ran 2.6 high after the fix (the market: 0.9). Totals get their own, lighter shrink.
+K_TOT = 30
 SCALE_RANGE = (0.6, 1.5)
 TOTAL_MAX_SHARE = 0.06        # a total shift never more than 6% of the league's average total
 CACHE_S = 600
@@ -74,7 +78,7 @@ def fit(recs: Iterable[Dict], today: str, days: int = DAYS) -> Dict:
     if len(t) >= MIN_N:
         bias = sum(a - b for a, b in t) / len(t)
         avg = sum(b for _, b in t) / len(t)
-        w = len(t) / (len(t) + K)
+        w = len(t) / (len(t) + K_TOT)
         cap = abs(avg) * TOTAL_MAX_SHARE
         out.update(raw_shift=round(bias, 2), total_shift=round(max(-cap, min(cap, bias * w)), 2))
     return out

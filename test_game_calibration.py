@@ -71,3 +71,13 @@ def test_hoops_build_applies_the_correction_and_keeps_raw(monkeypatch):
 
 def test_daily_review_refits():
     assert "python game_calibration.py fit" in open(".github/workflows/daily-review.yml").read()
+
+
+
+def test_a_total_bias_is_corrected_nearly_in_full():
+    # Dec 4: NBA totals ran 2.8 high over 218 games; K=150 shrink left most of it in place (1.7)
+    import game_calibration as GC
+    recs = [{"kickoff": "2026-11-20T00:00:00Z", "model_margin": float(i % 9 - 4), "model_total": 233.0,
+             "final_home": 115 + (i % 9 - 4), "final_away": 115} for i in range(218)]
+    f = GC.fit(recs, "2026-12-04")
+    assert abs(f["raw_shift"] - 3.0) < 0.1 and 2.6 <= f["total_shift"] <= 3.05

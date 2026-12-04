@@ -133,3 +133,21 @@ def test_parlay_ticket_price_past_10000_is_real_nov30():
     assert DC.check_prices([dict(hdr, entry_odds=50)], [], "2026-11-30")          # still impossible
     assert DC.check_prices([{"id": 2, "slate_date": "2026-11-28", "market": "Points", "entry_odds": 25000}], [],
                            "2026-11-30")
+
+
+
+def test_bias_check_judges_the_corrected_games_once_there_are_enough():
+    # Dec 4: the 14-day window was mostly pre-correction games, so the alert kept naming a bias already fixed
+    from datetime import datetime, timezone
+    import data_checks as DC
+    old = [{"kickoff": "2026-11-25T00:00:00Z", "model_margin": 0.0, "model_total": 240.0, "home_spread": -2.0,
+            "final_home": 112 + (i % 5), "final_away": 113 - (i % 5)} for i in range(80)]
+    new = [{"kickoff": "2026-12-02T00:00:00Z", "model_margin": 0.0, "model_margin_raw": 0.0, "model_total": 225.0,
+            "model_total_raw": 240.0, "home_spread": -2.0, "final_home": 112 + (i % 5), "final_away": 113 - (i % 5)}
+           for i in range(70)]
+    now = datetime(2026, 12, 4, 15, tzinfo=timezone.utc)
+    msgs = [i["msg"] if isinstance(i, dict) and "msg" in i else str(i)
+            for i in DC.check_bias("2026-12-04", load=lambda lg: old + new if lg == "NBA" else [], now=now)]
+    assert not any("NBA game model's totals" in m for m in msgs), msgs
+    msgs = [str(i) for i in DC.check_bias("2026-12-04", load=lambda lg: old + new[:20] if lg == "NBA" else [], now=now)]
+    assert any("before the Dec 1 correction" in m for m in msgs), msgs
