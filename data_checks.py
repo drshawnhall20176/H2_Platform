@@ -185,9 +185,15 @@ def check_bias(today: str, load: Optional[Callable] = None, now: Optional[dateti
         # Nov 22 (owner: "enact methods to keep it from reintroducing itself"): totals running high or low, and margins
         # too extreme or too timid (the slope of actual margins on the model's: 1 = right size)
         tots, pairs = [], []
-        for r in recs or []:
-            if str(r.get("kickoff") or "")[:10] < since or r.get("final_home") is None or r.get("model_margin") is None:
-                continue
+        graded = [r for r in recs or [] if str(r.get("kickoff") or "")[:10] >= since and r.get("final_home") is not None
+                  and r.get("model_margin") is not None]
+        # Dec 4: judge the numbers members see NOW -- once enough games carry the Dec 1 correction (game_calibration:
+        # they keep model_*_raw beside it), only those; until then say how much of the window is the old model
+        fixed = [r for r in graded if r.get("model_margin_raw") is not None]
+        use = fixed if len(fixed) >= 60 else graded
+        old_ = "" if use is fixed or not fixed else (f"; {len(graded) - len(fixed)} of these {len(graded)} games came "
+                                                    "before the Dec 1 correction")
+        for r in use:
             act_m = float(r["final_home"]) - float(r["final_away"])
             pairs.append((float(r["model_margin"]), act_m))
             if r.get("model_total") is not None:
@@ -198,7 +204,7 @@ def check_bias(today: str, load: Optional[Callable] = None, now: Optional[dateti
             tsd = (sum((t - tm) ** 2 for t in tots) / (len(tots) - 1)) ** 0.5
             if abs(tm) > tlim and tsd and abs(tm) / (tsd / len(tots) ** 0.5) >= 2.5:
                 out.append(_issue("model bias", "warn", f"{lg} game model's totals run {abs(tm):.1f} "
-                                  f"{'high' if tm > 0 else 'low'} (last {BIAS_DAYS} days, {len(tots)} games)"))
+                                  f"{'high' if tm > 0 else 'low'} (last {BIAS_DAYS} days, {len(tots)} games{old_})"))
         if len(pairs) >= 60:
             mx = sum(a for a, _ in pairs) / len(pairs)
             my = sum(b for _, b in pairs) / len(pairs)
@@ -226,7 +232,7 @@ def check_bias(today: str, load: Optional[Callable] = None, now: Optional[dateti
                        else " — the market misses it too"))
                 out.append(_issue("model bias", "warn", f"{lg} game model's margins are too "
                                   f"{'extreme' if slope < 1 else 'timid'}: actual margins run {slope:.2f}x "
-                                  f"the model's (last {BIAS_DAYS} days, {len(pairs)} games; 1.00 = the right size){ctx}"))
+                                  f"the model's (last {BIAS_DAYS} days, {len(pairs)} games; 1.00 = the right size{old_}){ctx}"))
         if len(errs) >= BIAS_MIN_N:
             m = sum(errs) / len(errs)
             sd = (sum((e - m) ** 2 for e in errs) / (len(errs) - 1)) ** 0.5
