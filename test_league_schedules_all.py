@@ -1,0 +1,20 @@
+"""Dec 4 (owner): League Schedules opens on All sports -- every league that plays that day."""
+from datetime import datetime
+
+
+def test_all_sports_shows_every_league_with_games(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    import schedule_board as SB
+    import sport_scope as SC
+    game = lambda h, a: {"home": h, "away": a, "dt": datetime(2026, 12, 5, 0, 10)}     # noqa: E731
+    fake = {"NBA": {"grouped": {"East": {None: [game("Knicks", "Nets")]}}, "other": [], "has_divisions": False},
+            "NHL": {"grouped": {}, "other": [game("Caps", "Rangers")], "has_divisions": False},
+            "NCAAMB": {"grouped": {}, "other": [], "has_divisions": False}}               # no games: left out
+    monkeypatch.setattr(SB, "todays_schedule", lambda sp, d: fake.get(sp))
+    assert SC.is_multi("league_schedules")
+    at = AppTest.from_file("views/28_League_Schedules.py", default_timeout=60)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(b.label == "🌐 All sports" and b.proto.type == "primary" for b in at.button)
+    shown = " ".join(m.value for m in at.markdown)
+    assert "Knicks" in shown and "Caps" in shown

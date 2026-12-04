@@ -27,7 +27,8 @@ MULTI_PAGES = ("today", "test_list", "rule_scoreboard", "analyst_record", "my_co
                "pickem_board",                                   # Nov 27: the Pick'em board spans sports
                "long_shots",                                     # Nov 30 (owner): all sports' long shots in one list
                "price_edge",                                     # Dec 2 (owner): best prices across every sport
-               "official_record", "discord_picks")               # Dec 3 (owner): All sports by default, a sport filters
+               "official_record", "discord_picks",               # Dec 3 (owner): All sports by default, a sport filters
+               "league_schedules")                               # Dec 4 (owner): every sport's games for a day
 
 
 def _ss():
