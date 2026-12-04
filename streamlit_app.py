@@ -246,15 +246,28 @@ div[role="dialog"] [data-testid="stBaseButton-tertiary"] p { text-align: left !i
 """
 
 
+def _page_path() -> str:
+    try:
+        from urllib.parse import urlparse
+        return urlparse(st.context.url).path.rsplit("/", 1)[-1] or "today"
+    except Exception:                                           # noqa: BLE001
+        return "?"
+
+
 def run():
     """Every page run, on both sites (streamlit_app_discord.py calls this too). Nov 30: ?profile=1 on the owner site
     profiles the run live; after the page, the memory watchdog runs again and the heartbeat is saved."""
     import live_profile as _LP
     _lp = _LP.begin()
+    _before = getattr(_CG, "rss_mb", lambda: None)()            # Dec 3: which page adds memory (cache_guard.note_run)
     try:
         _run()
     finally:
         _LP.end(_lp)
+        try:
+            getattr(_CG, "note_run", lambda *a: None)(_page_path(), _before, _CG.rss_mb())
+        except Exception:                                       # noqa: BLE001
+            pass
         getattr(_CG, "after_run", lambda: None)()
         try:                                                    # Nov 30: the cards' one-time work, in the background
             import card_warm as _CW

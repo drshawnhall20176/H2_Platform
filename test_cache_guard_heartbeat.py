@@ -72,3 +72,14 @@ def test_module_tables_names_the_big_in_process_tables():
         assert t.get("h2_fake_memo._BIG", 0) >= 5000 and "h2_fake_memo._small" not in t
     finally:
         del sys.modules["h2_fake_memo"]
+
+
+def test_note_run_attributes_growth_to_pages():
+    CG._STATE["grow"] = {}
+    CG.note_run("today", 1000, 1040)
+    CG.note_run("today", 1040, 1030)
+    CG.note_run("games", 1030, 1100)
+    assert CG._STATE["grow"] == {"today": (2, 40.0), "games": (1, 70.0)}
+    CG.note_run("x", None, 5)
+    assert "x" not in CG._STATE["grow"]
+    CG._STATE["grow"] = {}
