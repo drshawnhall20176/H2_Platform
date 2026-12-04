@@ -1,12 +1,41 @@
-"""Dec 4 (after the tennis fix + reboot): the members' recorder around the live crowd test (sizes, counts, page names only)."""
-import model_store as MS
-h = MS.get_setting("memory_history:public", None) or []
-tot = {}
-for p in h:
-    if str(p.get("at")) >= "2026-12-04T12:55":
-        print(p.get("at"), "rss", p.get("rss"), "peak", p.get("peak"), "sess", p.get("sess"), "pid", p.get("pid"), "grew", p.get("grew"))
-        for page, n, mb in p.get("grew") or []:
-            a = tot.setdefault(page, [0, 0]); a[0] += n; a[1] += mb
-print("=== by page")
-for page, (n, mb) in sorted(tot.items(), key=lambda x: -x[1][1]):
-    print(f"  {page:22s} {n:4d} runs {mb:6.0f} MB ({mb / max(n, 1):.1f}/run)")
+"""Dec 4: how the MODEL's public ledgers graded on Dec 3 (counts only; model picks, never the owner's bets)."""
+import pick_ledger as PL
+import official as OF
+import discord_picks as DP
+
+DAY = "2026-12-03"
+SP = ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB", "WNBA")
+
+
+def agg(rs):
+    w = sum(r.get("result") == "win" for r in rs); l_ = sum(r.get("result") == "loss" for r in rs)
+    v = sum(r.get("result") in ("void", "push") for r in rs)
+    return f"{w}-{l_} void {v} open {len(rs) - w - l_ - v}" + (f" hit {w / (w + l_):.0%}" if w + l_ else "")
+
+
+for kind, sports in (("official", SP), ("discord", SP), ("money", SP), ("games", SP), ("cand", SP),
+                     ("strong", ("ALL",)), ("hot", ("ALL",))):
+    allr = []
+    for sp in sports:
+        rs = PL.rows(kind, sp, DAY)
+        if rs:
+            print(f"{kind:9s} {sp:7s} n={len(rs):3d}  {agg(rs)}")
+            allr += rs
+    print(f"{kind:9s} TOTAL   n={len(allr):3d}  {agg(allr)}")
+    if kind == "official":
+        s = OF.summarize(allr)
+        print("  official summary:", {k: v for k, v in s.items() if not isinstance(v, (list, dict))})
+        lanes = {}
+        for r in allr:
+            lanes.setdefault(r.get("lane"), []).append(r)
+        for ln, rs in lanes.items():
+            print(f"  lane {ln}: {agg(rs)}")
+    if kind == "discord":
+        s = DP.summarize(allr)
+        for a in ("keep", "flip", "swap"):
+            print(f"  {a}: {s['by'][a]}")
+        for c in DP.LABELS:
+            print(f"  {c}: {s['label'][c]}")
+    print()
+off = OF.summarize(OF.rows_between(OF.BASELINE_DAY, DAY))
+print("official to date:", {k: v for k, v in off.items() if not isinstance(v, (list, dict))})
