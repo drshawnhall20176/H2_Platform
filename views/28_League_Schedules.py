@@ -67,13 +67,54 @@ current = st.session_state.get("sport", sports.DEFAULT_SPORT)
 if current not in keys:
     current = sports.default_selectable(_owner) if keys else sports.DEFAULT_SPORT
 
+import sport_scope as _SC  # noqa: E402                          Dec 4 (owner): "there is no All Sports selection"
+_all = _SC.current() in (_SC.ALL, _SC.MANY)
+
 C.section_header("🏟", "Select League")
 with st.container(horizontal=True, horizontal_alignment="left"):
+    if st.button("🌐 All sports", key="league_sched_sport_btn_all", type="primary" if _all else "secondary",
+                 width="content"):
+        _SC.choose(_SC.ALL)
+        st.rerun()
     for s in live:
         if st.button(f"{s.icon} {s.label}", key=f"league_sched_sport_btn_{s.key}",
-                     type="primary" if current == s.key else "secondary", width="content"):
-            st.session_state["sport"] = s.key
+                     type="primary" if (not _all and current == s.key) else "secondary", width="content"):
+            _SC.choose(s.key)                                   # the same choice as the sidebar picker
             st.rerun()
+
+
+def _count(x) -> int:
+    """Games in a schedule_board result (groups nest conference -> division -> games)."""
+    if isinstance(x, dict):
+        return sum(_count(v) for k, v in x.items() if k != "has_divisions")
+    if isinstance(x, (list, tuple)):
+        return sum(1 if isinstance(g, dict) and ("home" in g or "away" in g or "home_team" in g) else _count(g)
+                   for g in x)
+    return 0
+
+
+if _all:                                                        # Dec 4 (owner): one day, every league that plays
+    _day = st.date_input("Date", datetime.now(eastern), key="ls_all_day")
+    _ds = _day.strftime("%Y-%m-%d")
+    _shown = 0
+    for s in live:
+        if s.key not in SB.SUPPORTED_SPORTS:
+            continue
+        try:
+            _res = SB.todays_schedule(s.key, _ds)
+        except Exception:                                       # noqa: BLE001
+            _res = None
+        if not _res or not _count(_res):
+            continue
+        _shown += 1
+        C.todays_schedule_board(_res, s.icon, s.label, heading=f"{s.icon} {s.label} — {_ds}")
+    if not _shown:
+        st.info(f"No games scheduled in any league for {_ds}.")
+    st.caption("Pick a league above for its full season, week by week, and its game cards.")
+    st.divider()
+    st.caption("Read-only schedule data — this page doesn't feed any projection, pick, grade, or "
+               "the calibration feedback loop. It's its own process, not part of the model pipeline.")
+    st.stop()
 
 # ----------------------------------------------------------------- the labs (Nov 18): Tennis, International Hoops, Soccer
 if current in sports.LAB_SPORTS:
