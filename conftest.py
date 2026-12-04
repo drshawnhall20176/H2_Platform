@@ -112,3 +112,23 @@ def _espn_range_query_on(monkeypatch):
         monkeypatch.setattr(_BB, "RANGE_QUERY", True)
     except Exception:                                           # noqa: BLE001
         pass
+
+
+@pytest.fixture(autouse=True)
+def _one_sport_pages_open_on_their_sport(monkeypatch, request):
+    """Dec 4: All picks and Live open on 🌐 All sports (sport_scope.MULTI_PAGES). The tests written for one sport's
+    board set session_state["sport"]; for them that sport is the member's choice (cc_all off), as when a member picks
+    it. test_all_sports_views tests the All sports view itself."""
+    if request.module.__name__.endswith("test_all_sports_views"):
+        return
+    from streamlit.testing.v1 import AppTest
+    orig = AppTest.from_file.__func__ if hasattr(AppTest.from_file, "__func__") else None
+    if orig is None:
+        return
+
+    def from_file(cls, script_path, *a, **k):
+        at = orig(cls, script_path, *a, **k)
+        if any(p in str(script_path) for p in ("Best_Bets.py", "54_Live_Games.py")):
+            at.session_state["cc_all"] = False
+        return at
+    monkeypatch.setattr(AppTest, "from_file", classmethod(from_file))

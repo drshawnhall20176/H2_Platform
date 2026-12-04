@@ -29,6 +29,14 @@ if True:                                                         # Nov 13: inter
     _on = _IP.slate_leagues()
     if _on:
         _SPORT_LEAGUES["INTL"] = [k for k in LG.INTL if k in _on]
+import sport_scope as _SC  # noqa: E402                          Dec 4 (owner): Live opens on 🌐 All sports
+if _SC.current() in (_SC.ALL, _SC.MANY):
+    import all_sports_views as _AV  # noqa: E402
+    _AV.live()
+    st.stop()
+if st.button("🌐 Back to all sports", key="live_all_sports"):
+    _SC.choose(_SC.ALL)
+    st.rerun()
 _key = sports.active_key()
 _choices = _SPORT_LEAGUES.get(_key)
 if not _choices:

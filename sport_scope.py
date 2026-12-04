@@ -28,7 +28,17 @@ MULTI_PAGES = ("today", "test_list", "rule_scoreboard", "analyst_record", "my_co
                "long_shots",                                     # Nov 30 (owner): all sports' long shots in one list
                "price_edge",                                     # Dec 2 (owner): best prices across every sport
                "official_record", "discord_picks",               # Dec 3 (owner): All sports by default, a sport filters
-               "league_schedules")                               # Dec 4 (owner): every sport's games for a day
+               "league_schedules",                               # Dec 4 (owner): every sport's games for a day
+               "best_bets", "live_games")                        # Dec 4 (owner, "yes"): All picks and Live too
+# Dec 4: tools that study one league's numbers -- they say which league they show, and All sports isn't offered as a
+# jump to Today from them any more
+ONE_SPORT_PAGES = ("players", "soft_spots", "alt_lines", "trends", "market_guide", "model_record", "analyst_desk")
+NOTE_KEY = "_scope_one_sport_note"
+
+
+def is_one_sport(url_path: Optional[str]) -> bool:
+    p = url_path or ""
+    return p in ONE_SPORT_PAGES or p.endswith("_game_lab")
 
 
 def _ss():
@@ -175,10 +185,13 @@ def pick_from_sidebar(k: Optional[str], multi: bool, office: bool = False, sport
     all-sports version of that page."""
     if not k:
         return
-    choose(k)
     if k == ALL and not multi and not office:
-        _ss()["_goto_page"] = "today"
-    elif k != ALL and sport_goto:                               # a page with no sport filter of its own (the classic
+        # Dec 4 (owner): All sports used to jump to Today without a word. A one-league page stays put and says why;
+        # the picker goes back to the league shown on the next run (sidebar_value).
+        _ss()[NOTE_KEY] = True
+        return
+    choose(k)
+    if k != ALL and sport_goto:                               # a page with no sport filter of its own (the classic
         _ss()["_goto_page"] = sport_goto                        # Today) opens that sport's desk
 
 
