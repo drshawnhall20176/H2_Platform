@@ -549,7 +549,9 @@ def load_football(sport_key: str, date_str: str, home: str, away: str, use_previ
         src = rows
     # A slate page builds every game: convert the season's lines once per (source, week), not once per game. Keyed
     # on the source object itself, so refreshed (or different) data is never served from an old conversion.
-    memo_key = (sport_key, stats_season, before_week, id(src)) if src is not None else None
+    # Dec 3: keyed by (sport, season, week) -- not by the source's id, which put one more full season in memory each
+    # time the source came back as a new copy. A different source replaces the entry; it never adds one.
+    memo_key = (sport_key, stats_season, before_week) if src is not None else None
     if memo_key is not None and memo_key in _FOOTBALL_PGAMES and _FOOTBALL_PGAMES[memo_key][0] is src:
         pgames = _FOOTBALL_PGAMES[memo_key][1]
     elif sport_key == "NFL":
@@ -597,7 +599,7 @@ _NFL_PRIOR: Dict[Tuple, Tuple] = {}
 def _nfl_props_extras(eng, season: int, week: int, weekly, teams, notes: List[str]) -> Dict:
     """Last season's offensive lines (thin-sample players borrow them), kicker / defender lines both seasons, and
     each team's kicker + defenders with injury status -- the inputs the kicking and defensive props read."""
-    key = (season, week, id(weekly))
+    key = (season, week)                                        # Dec 3: not id(weekly) -- see _FOOTBALL_PGAMES
     if key in _NFL_PRIOR and _NFL_PRIOR[key][0] is weekly:
         prior, special, special_prior = _NFL_PRIOR[key][1]
     else:

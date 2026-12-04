@@ -212,3 +212,28 @@ if __name__ == "__main__":
         except Exception as e:  # noqa: BLE001
             print(f"ERROR {t.__name__}: {type(e).__name__}: {e}")
     print(f"\n{passed}/{len(tests)} tests passed")
+
+
+def test_weekly_stats_load_once_per_season_and_memos_never_stack_copies(monkeypatch):
+    """Dec 3: a fresh copy of the season per call, kept by an id-keyed memo, put one more season in memory per card."""
+    import pandas as pd
+    import nfl_engine as E
+    import position_data as PD
+    calls = []
+    monkeypatch.setattr(E, "_load_season_weekly_stats", lambda s: calls.append(s) or pd.DataFrame({"week": [1, 2]}))
+    E._WEEKLY.clear()
+    a, b = E.load_season_weekly_stats(2026), E.load_season_weekly_stats(2026)
+    assert a is b and calls == [2026]                                       # one copy, one load
+    E.load_season_weekly_stats(2025)
+    E.load_season_weekly_stats(2023)
+    assert set(E._WEEKLY) == {2023}                                         # two seasons at most (2023 drops 2025)
+    monkeypatch.setattr(E, "WEEKLY_TTL", -1)
+    E.load_season_weekly_stats(2026)
+    assert calls[-1] == 2026                                                # a stale copy is reloaded
+    PD._FOOTBALL_PGAMES.clear()
+    src1, src2 = object(), object()
+    PD._FOOTBALL_PGAMES[("NFL", 2026, 14)] = (src1, [1])
+    PD._FOOTBALL_PGAMES[("NFL", 2026, 14)] = (src2, [2])                    # same key: replaced, not stacked
+    assert len(PD._FOOTBALL_PGAMES) == 1
+    E._WEEKLY.clear()
+    PD._FOOTBALL_PGAMES.clear()
