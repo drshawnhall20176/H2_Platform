@@ -740,6 +740,7 @@ def _run():
         # Nov 25 (owner, the day it went live: "there is no way to return to a sports selector"): a real sport picker
         # in the customer sidebar -- Today's bar was the only way to change sport
         _cnav = st.navigation(sections)
+        _SC.on_page(getattr(_cnav, "url_path", ""))             # Dec 4 (owner): every page opens on All sports
         sports.render_sport_selector(picker=True, multi=_SC.is_multi(getattr(_cnav, "url_path", "")),
                                      slot=_sport_slot)
         # Nov 27: Today's "Live now" strip changes the sport and parks the Live page here (it only exists in the
@@ -773,6 +774,7 @@ def _run():
             OF.leave(st.session_state)
             st.rerun()
         page = st.navigation(office_nav)
+        _SC.on_page(getattr(page, "url_path", ""))              # Dec 4 (owner): every page opens on All sports
         st.session_state["_office_mode_sport_picker"] = True     # Nov 25: a real sport picker inside the Office
         try:
             sports.render_sport_selector(multi=_SC.is_multi(getattr(page, "url_path", "")), slot=_sport_slot)   # Nov 27 (owner): Sport at the top, as everywhere
@@ -791,6 +793,7 @@ def _run():
     if office:
         hidden["🔐 OWNER OFFICE"] = [p for ps in office.values() for p in ps]
     target = st.navigation(hidden, position="hidden")
+    _SC.on_page(getattr(target, "url_path", ""))                # Dec 4 (owner): every page opens on All sports
     if st.session_state.get("_goto_page") == "today":
         st.session_state.pop("_goto_page", None)
         today = next((p for p in sections["🏠 START HERE"] if getattr(p, "title", None) == "Today"), None)
