@@ -18,3 +18,10 @@ def test_all_sports_shows_every_league_with_games(monkeypatch):
     assert any(b.label == "🌐 All sports" and b.proto.type == "primary" for b in at.button)
     shown = " ".join(m.value for m in at.markdown)
     assert "Knicks" in shown and "Caps" in shown
+
+
+def test_schedule_is_on_the_owner_site_only():
+    # Dec 4 (owner): Today already shows each day's games -- Schedule leaves the members' sidebar
+    import nav_layout as NL
+    src = open("streamlit_app.py").read()
+    assert "League Schedules" in NL.OWNER_SITE_ONLY and 'NL, "OWNER_SITE_ONLY"' in src and 'audience != "owner"' in src

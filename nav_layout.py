@@ -47,6 +47,9 @@ LAYOUT: Dict[str, tuple] = {
 # the menu -- registered hidden. Hot Hand Engine holds the 👑 King of the Court table that Promotions opens.
 HIDDEN_PAGES = {"Hot Hand Engine": TODAY}
 COMMERCIAL_ONLY = ("Today", "Players")          # customer pages: not in the owner or public Discord sidebars
+# Dec 4 (owner, "yes"): Today already shows each day's games -- Schedule stays on the owner site only (the season
+# view for planning) and leaves the members' sidebar
+OWNER_SITE_ONLY = ("League Schedules",)
 _SECTION_OF = {title: sec for sec, pairs in LAYOUT.items() for title, _ in pairs}
 _LABEL = {title: label for pairs in LAYOUT.values() for title, label in pairs}
 _RANK = {label: i for pairs in LAYOUT.values() for i, (_, label) in enumerate(pairs)}
