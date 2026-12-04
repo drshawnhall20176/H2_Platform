@@ -183,3 +183,20 @@ def test_retired_match_is_void_and_trend_arrows():
     assert LG._void_reason({"name": "STATUS_FINAL", "detail": "Final"}) is None
     up, down, flat = LG.trend(0.8, 0.6), LG.trend(0.4, 0.6), LG.trend(0.61, 0.6)
     assert up["arrow"] == "▲" and down["arrow"] == "▼" and flat["arrow"] == "▬" and abs(up["delta"] - 0.2) < 1e-9
+
+
+def test_tennis_reads_do_not_grow_memory():
+    # Dec 4: the tennis math kept every serve-chance pair it ever saw (unbounded caches) -- the members' site's leak
+    import random
+    import tracemalloc
+    rnd = random.Random(4)
+    LM.tennis(0.6, "atp", 3, [3], [2])
+    tracemalloc.start()
+    before = tracemalloc.get_traced_memory()[0]
+    for _ in range(300):
+        LM.tennis(rnd.uniform(0.05, 0.95), rnd.choice(["atp", "wta"]), rnd.choice([3, 5]),
+                  [rnd.randint(0, 6)], [rnd.randint(0, 6)])
+    grew = tracemalloc.get_traced_memory()[0] - before
+    tracemalloc.stop()
+    assert grew < 5_000_000, grew
+    assert LM._serve_points.cache_info().maxsize == 2048

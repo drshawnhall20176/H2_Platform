@@ -228,57 +228,102 @@ def hold(s: float) -> float:
     return s ** 4 * (1 + 4 * q + 10 * q * q) + 20 * s ** 3 * q ** 3 * deuce
 
 
-@_lru(maxsize=None)
+# Dec 4: these used to be process-wide @lru_cache(maxsize=None) caches keyed by the serve-point chances -- floats that
+# differ for every match, every price move and every one of serve_points' 50 bisection steps, so the caches never
+# stopped growing (+105 MB per 300 reads in the lab; the Live page re-reads every match on every refresh). The memo now
+# lives for one (sa, sb) tree and is thrown away with it; only serve_points' answer is cached, bounded.
+class _Tree:
+    __slots__ = ("sa", "sb", "hs", "hb", "tb", "st", "mt")
+
+    def __init__(self, sa: float, sb: float):
+        self.sa, self.sb = sa, sb
+        self.hs, self.hb = hold(sa), hold(sb)
+        self.tb, self.st, self.mt = {}, {}, {}
+
+    def tiebreak(self, a: int, b: int, n: int) -> float:
+        """Chance A wins a tiebreak from a-b with point n next (A serves point 0, then they alternate in pairs)."""
+        k = (a, b, n)
+        if k in self.tb:
+            return self.tb[k]
+        sa, sb = self.sa, self.sb
+        if a >= 7 and a - b >= 2:
+            v = 1.0
+        elif b >= 7 and b - a >= 2:
+            v = 0.0
+        elif a >= 6 and b >= 6 and a == b:                      # deuce-like: two serves each from here on average
+            pa = sa * (1 - sb)
+            pb = (1 - sa) * sb
+            v = pa / (pa + pb) if pa + pb > 0 else 0.5
+        else:
+            p = sa if (n % 4) in (0, 3) else 1 - sb
+            v = p * self.tiebreak(a + 1, b, n + 1) + (1 - p) * self.tiebreak(a, b + 1, n + 1)
+        self.tb[k] = v
+        return v
+
+    def set(self, ga: int, gb: int, a_serves: bool) -> tuple:
+        """(chance A wins the set, expected games still to play) from ga-gb with A serving the next game if a_serves."""
+        k = (ga, gb, a_serves)
+        if k in self.st:
+            return self.st[k]
+        if (ga >= 6 and ga - gb >= 2) or ga == 7:
+            v = (1.0, 0.0)
+        elif (gb >= 6 and gb - ga >= 2) or gb == 7:
+            v = (0.0, 0.0)
+        elif ga == 6 and gb == 6:
+            v = (self.tiebreak(0, 0, 0 if a_serves else 1), 1.0)
+        else:
+            p = self.hs if a_serves else 1 - self.hb
+            w1, e1 = self.set(ga + 1, gb, not a_serves)
+            w2, e2 = self.set(ga, gb + 1, not a_serves)
+            v = (p * w1 + (1 - p) * w2, 1 + p * e1 + (1 - p) * e2)
+        self.st[k] = v
+        return v
+
+    def set_avg(self, ga: int, gb: int) -> tuple:
+        x, y = self.set(ga, gb, True), self.set(ga, gb, False)
+        return (x[0] + y[0]) / 2, (x[1] + y[1]) / 2
+
+    def match(self, a_sets: int, b_sets: int, need: int) -> tuple:
+        """(chance A wins, expected games still to play) from a set score, at the start of a set."""
+        k = (a_sets, b_sets, need)
+        if k in self.mt:
+            return self.mt[k]
+        if a_sets >= need:
+            v = (1.0, 0.0)
+        elif b_sets >= need:
+            v = (0.0, 0.0)
+        else:
+            ps, es = self.set_avg(0, 0)
+            w1, e1 = self.match(a_sets + 1, b_sets, need)
+            w2, e2 = self.match(a_sets, b_sets + 1, need)
+            v = (ps * w1 + (1 - ps) * w2, es + ps * e1 + (1 - ps) * e2)
+        self.mt[k] = v
+        return v
+
+
 def _tiebreak(sa: float, sb: float, a: int, b: int, n: int) -> float:
-    """Chance A wins a tiebreak from a-b with point n next (A serves point 0, then they alternate in pairs)."""
-    if a >= 7 and a - b >= 2:
-        return 1.0
-    if b >= 7 and b - a >= 2:
-        return 0.0
-    if a >= 6 and b >= 6 and a == b:                            # deuce-like: two serves each from here on average
-        pa = sa * (1 - sb)
-        pb = (1 - sa) * sb
-        return pa / (pa + pb) if pa + pb > 0 else 0.5
-    a_serves = (n % 4) in (0, 3)
-    p = sa if a_serves else 1 - sb
-    return p * _tiebreak(sa, sb, a + 1, b, n + 1) + (1 - p) * _tiebreak(sa, sb, a, b + 1, n + 1)
+    return _Tree(sa, sb).tiebreak(a, b, n)
 
 
-@_lru(maxsize=None)
 def _set(sa: float, sb: float, ga: int, gb: int, a_serves: bool) -> tuple:
-    """(chance A wins the set, expected games still to play) from ga-gb with A serving the next game if a_serves."""
-    if (ga >= 6 and ga - gb >= 2) or ga == 7:
-        return 1.0, 0.0
-    if (gb >= 6 and gb - ga >= 2) or gb == 7:
-        return 0.0, 0.0
-    if ga == 6 and gb == 6:
-        return _tiebreak(sa, sb, 0, 0, 0 if a_serves else 1), 1.0
-    p = hold(sa) if a_serves else 1 - hold(sb)
-    w1, e1 = _set(sa, sb, ga + 1, gb, not a_serves)
-    w2, e2 = _set(sa, sb, ga, gb + 1, not a_serves)
-    return p * w1 + (1 - p) * w2, 1 + p * e1 + (1 - p) * e2
+    return _Tree(sa, sb).set(ga, gb, a_serves)
 
 
 def _set_avg(sa: float, sb: float, ga: int, gb: int) -> tuple:
-    x, y = _set(sa, sb, ga, gb, True), _set(sa, sb, ga, gb, False)
-    return (x[0] + y[0]) / 2, (x[1] + y[1]) / 2
+    return _Tree(sa, sb).set_avg(ga, gb)
 
 
-@_lru(maxsize=None)
 def _match(sa: float, sb: float, a_sets: int, b_sets: int, need: int) -> tuple:
-    """(chance A wins, expected games still to play) from a set score, at the start of a set."""
-    if a_sets >= need:
-        return 1.0, 0.0
-    if b_sets >= need:
-        return 0.0, 0.0
-    ps, es = _set_avg(sa, sb, 0, 0)
-    w1, e1 = _match(sa, sb, a_sets + 1, b_sets, need)
-    w2, e2 = _match(sa, sb, a_sets, b_sets + 1, need)
-    return ps * w1 + (1 - ps) * w2, es + ps * e1 + (1 - ps) * e2
+    return _Tree(sa, sb).match(a_sets, b_sets, need)
 
 
 def serve_points(p_match: float, tour: str, best_of: int = 3) -> tuple:
-    """Serve-point chances (A, B) that reproduce the pre-match chance for A."""
+    """Serve-point chances (A, B) that reproduce the pre-match chance for A. Cached (bounded) on the chance to 4 places."""
+    return _serve_points(round(float(p_match), 4), tour, int(best_of))
+
+
+@_lru(maxsize=2048)
+def _serve_points(p_match: float, tour: str, best_of: int) -> tuple:
     base = SERVE_AVG.get(tour, 0.62)
     need = best_of // 2 + 1
     lo, hi = -0.35, 0.35
@@ -315,13 +360,14 @@ def tennis(p_pre: float, tour: str, best_of: int, sets_a: Sequence[int], sets_b:
     if final or a_sets >= need or b_sets >= need:
         return {"win_a": 1.0 if a_sets > b_sets else 0.0, "games_played": played, "total_games": float(played),
                 "serve": (sa, sb), "sets": (a_sets, b_sets)}
+    t = _Tree(sa, sb)
     if cur is None:
-        w, e = _match(sa, sb, a_sets, b_sets, need)
+        w, e = t.match(a_sets, b_sets, need)
     else:
         # Nov 12: ESPN says who's serving the game in progress -- use it when known, else average both ways
-        ps, es = _set(sa, sb, cur[0], cur[1], a_serving) if a_serving is not None else _set_avg(sa, sb, *cur)
-        w1, e1 = _match(sa, sb, a_sets + 1, b_sets, need)
-        w2, e2 = _match(sa, sb, a_sets, b_sets + 1, need)
+        ps, es = t.set(cur[0], cur[1], a_serving) if a_serving is not None else t.set_avg(*cur)
+        w1, e1 = t.match(a_sets + 1, b_sets, need)
+        w2, e2 = t.match(a_sets, b_sets + 1, need)
         w, e = ps * w1 + (1 - ps) * w2, es + ps * e1 + (1 - ps) * e2
     return {"win_a": w, "games_played": played, "total_games": played + e, "serve": (sa, sb),
             "sets": (a_sets, b_sets), "current_set": cur}
