@@ -700,6 +700,8 @@ def _run():
                       # projections_only_titles' own comment above for the real, reported gap this closes
         if title in owner_only_titles and (audience != "owner" or commercial):
             continue  # Bet Log / Media Room / Podcast Studio / Edge Board / Matchup Lab / Track Record: owner deployment only
+        if title in getattr(NL, "OWNER_SITE_ONLY", ()) and audience != "owner":
+            continue  # Dec 4 (owner): Schedule -- Today shows each day's games; the season view is the owner's
         if title in NL.COMMERCIAL_ONLY and not commercial:
             continue  # Today / Players are the customer's pages; the owner and Discord sidebars keep their own
         if key == "58" and active_sport not in PH.SPORTS:
