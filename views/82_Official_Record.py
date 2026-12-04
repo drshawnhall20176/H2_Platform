@@ -31,8 +31,19 @@ if _want:
     rec = dict(OF.summarize(_mine), rows=_mine)
     st.caption(f"Showing {', '.join(sorted(_want))} only. Pick 🌐 All sports in the sidebar for the whole record.")
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Record", f"{rec['w']}–{rec['l']}" + (f"–{rec['p']}" if rec["p"] else ""))
+# Dec 4 (owner): the total record, and the prior day's beside it
+from datetime import timedelta as _td  # noqa: E402
+_yday = (datetime.now(pytz.timezone("US/Eastern")) - _td(days=1)).strftime("%Y-%m-%d")
+_yrows = [r for r in rec["rows"] if r.get("_day") == _yday]
+_y = OF.summarize(_yrows)
+c1, c0, c2, c3, c4 = st.columns(5)
+c1.metric("Record (total)", f"{rec['w']}–{rec['l']}" + (f"–{rec['p']}" if rec["p"] else ""),
+          help="Every graded official pick since the baseline (pushes last)")
+c0.metric(f"Yesterday ({datetime.strptime(_yday, '%Y-%m-%d'):%a %b %-d})",
+          (f"{_y['w']}–{_y['l']}" + (f"–{_y['p']}" if _y["p"] else "")) if _y["w"] + _y["l"] + _y["p"] else "—",
+          delta=f"{_y['units']:+.2f} u" if _y["w"] + _y["l"] else None,
+          help="The official picks for yesterday's games and their profit in units"
+               + (f"; {_y['open']} still open" if _y["open"] else ""))
 c2.metric("Profit", f"{rec['units']:+.2f} u", help=f"At ${OF.UNIT_DOLLARS} a unit: ${rec['dollars']:+,.0f}")
 c3.metric("ROI", "—" if rec["roi"] is None else f"{rec['roi']:+.1%}", help="Profit ÷ units staked on settled picks")
 c4.metric("Open / void", f"{rec['open']} / {rec['void']}")

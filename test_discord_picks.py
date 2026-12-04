@@ -87,7 +87,7 @@ def test_page_renders_winners_and_losers(monkeypatch):
     at = AppTest.from_file("views/86_Discord_Picks.py", default_timeout=60)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any(m.label == "Record" and m.value == "1–1" for m in at.metric)
+    assert any(m.label == "Record (total)" and m.value == "1–1" for m in at.metric)
     past = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
     assert set(past["Result"]) == {"✅ Win", "❌ Loss"} and list(past.columns)[0] == "Result"
 
@@ -135,8 +135,28 @@ def test_a_sidebar_sport_filters_the_page(monkeypatch):
     monkeypatch.setattr(DP, "rows_between", lambda a, b, get=None: rows)
     at = AppTest.from_file("views/86_Discord_Picks.py", default_timeout=60)
     at.run()
-    assert any(m.label == "Record" and m.value == "1–1" for m in at.metric)       # a new visit: All sports
+    assert any(m.label == "Record (total)" and m.value == "1–1" for m in at.metric)       # a new visit: All sports
     at.session_state["cc_all"] = False
     at.session_state["sport"] = "NHL"
     at.run()
-    assert any(m.label == "Record" and m.value == "0–1" for m in at.metric)
+    assert any(m.label == "Record (total)" and m.value == "0–1" for m in at.metric)
+
+
+
+def test_the_prior_day_sits_beside_the_total(monkeypatch):
+    # Dec 4 (owner): "the record ... total and ... one next to it that shows the record from the prior day"
+    from datetime import datetime, timedelta
+    import pytz
+    from streamlit.testing.v1 import AppTest
+    y = (datetime.now(pytz.timezone("US/Eastern")) - timedelta(days=1)).strftime("%Y-%m-%d")
+    base = {"action": "keep", "pick": "X Points Over 10.5", "sport": "NBA", "game": "X @ Y", "market": "Points",
+            "kickoff": "2026-12-03T00:10:00Z"}
+    rows = [dict(base, result="win", player="A", _day=y), dict(base, result="loss", player="B", _day=y),
+            dict(base, result="win", player="C", _day="2026-12-02")]
+    monkeypatch.setattr(DP, "rows_between", lambda a, b, get=None: rows)
+    at = AppTest.from_file("views/86_Discord_Picks.py", default_timeout=60)
+    at.session_state["cc_all"] = True
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    m = {x.label.split(" (")[0]: x.value for x in at.metric}
+    assert m["Record"] == "2–1" and m["Yesterday"] == "1–1"
