@@ -846,6 +846,25 @@ def _pro_same(a: Optional[str], b: Optional[str]) -> bool:
     return I._key(a) == I._key(b) or (bool(_nickname(a)) and _nickname(a) == _nickname(b))
 
 
+def pro_result(p: Dict, results: Sequence[Dict]) -> Optional[tuple]:
+    """(home points, away points) for a pro game pick: the same home AND away team (pro feeds never swap sides -- a
+    home-and-home's other night has them reversed), filed on the game's US/Eastern day first, else its UTC day (some
+    results are filed by UTC date)."""
+    try:
+        k = datetime.fromisoformat(str(p.get("kickoff")).replace("Z", "+00:00"))
+        if k.tzinfo is None:
+            k = k.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    import pytz
+    for d in (k.astimezone(pytz.timezone("US/Eastern")).date(), k.astimezone(timezone.utc).date()):
+        for g in results:
+            if str(g.get("date"))[:10] == d.isoformat() and _pro_same(g.get("home_team"), p.get("home")) \
+                    and _pro_same(g.get("away_team"), p.get("away")):
+                return g.get("home_points"), g.get("away_points")
+    return None
+
+
 def _game_days(kickoff) -> set:
     """The calendar days a result for this kickoff may be filed under: its US/Eastern day and its UTC day."""
     try:
@@ -872,6 +891,13 @@ def hoops_grade(league: str, results: Sequence[Dict], db_path: Optional[str] = N
         except (TypeError, ValueError):
             continue
         if ko > now - timedelta(hours=GRADE_AFTER_H):            # not played yet: never graded
+            continue
+        if pro:
+            got = pro_result(p, results)
+            if got and got[0] is not None and got[1] is not None:
+                hp, ap = got
+                if MS.grade_game_pick(league, p["game_id"], hp, ap, "home" if hp > ap else "away", db_path=db_path):
+                    n += 1
             continue
         days = _game_days(p.get("kickoff"))
         for g in results:
