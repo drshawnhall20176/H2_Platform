@@ -160,7 +160,9 @@ def clear_module_caches() -> int:
         memo.clear()
     for mod, attr in (("pick_records", "_TAG_MEMO"), ("pick_records", "_LEAN_MEMO"), ("model_record", "_LH_MEMO"),
                       ("grading_history", "_RECORDED_MEMO"), ("betlog", "_BETS_MEMO"), ("model_store", "_READ_MEMO"),
-                      ("line_history", "_INDEX_MEMO"), ("shown_cal", "_CACHE"), ("bet_timing", "_MEMO")):   # Nov 30: morning-review reads
+                      ("line_history", "_INDEX_MEMO"), ("shown_cal", "_CACHE"), ("bet_timing", "_MEMO"),
+                      ("nfl_engine", "_WEEKLY"), ("position_data", "_FOOTBALL_PGAMES"),   # Dec 3: one season each
+                      ("position_data", "_NFL_PRIOR")):   # Nov 30: morning-review reads
         m = sys.modules.get(mod)
         c = getattr(m, attr, None) if m else None
         if isinstance(c, dict):
@@ -242,7 +244,10 @@ def record_history(audience: str, d: dict, win_peak: float, save=None, get=None)
             _STATE["hist"] = list(get(HISTORY_KEY.format(audience=audience), None) or [])
         point = {"at": d.get("at"), "rss": d.get("rss_mb"), "peak": win_peak, "sess": d.get("sessions"),
                  "active": d.get("active_sessions"), "thr": d.get("threads"), "cache": d.get("cache_mb_total"),
-                 "tables": d.get("module_tables"), "pid": os.getpid()}
+                 "tables": d.get("module_tables"), "pid": os.getpid(),
+                 "grew": sorted(([p, n, round(mb)] for p, (n, mb) in (_STATE.get("grow") or {}).items()),
+                                key=lambda x: -x[2])[:6]}       # since the last point: page, runs, MB gained
+        _STATE["grow"] = {}
         _STATE["hist"] = (_STATE["hist"] + [point])[-HISTORY_MAX:]
         save(HISTORY_KEY.format(audience=audience), _STATE["hist"])
     except Exception:                                           # noqa: BLE001
@@ -311,6 +316,20 @@ def heartbeat(now: float | None = None, save=None, audience: str | None = None, 
         return True
     except Exception:                                           # noqa: BLE001
         return False
+
+
+def note_run(page: str, before, after) -> None:
+    """Dec 3 (the members' site climbed ~240 MB an hour with one visitor, and no lab run reproduced it): count, per page,
+    the runs and the memory each left behind (after - before, gains only), so the flight recorder names the page that
+    climbs. Never raises."""
+    try:
+        if before is None or after is None:
+            return
+        g = _STATE.setdefault("grow", {})
+        n, mb = g.get(page, (0, 0.0))
+        g[page] = (n + 1, mb + max(0.0, float(after) - float(before)))
+    except Exception:                                           # noqa: BLE001
+        pass
 
 
 def after_run() -> None:

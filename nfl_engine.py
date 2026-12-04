@@ -361,7 +361,29 @@ _IDP_STAT_COLS = ["def_tackles_solo", "def_tackles_with_assist", "def_tackles_fo
                  "def_fumbles_forced", "def_tds", "def_safeties"]
 
 
+_WEEKLY: Dict = {}                 # Dec 3: season -> (loaded at, DataFrame), see load_season_weekly_stats
+WEEKLY_TTL = 6 * 3600
+
+
 def load_season_weekly_stats(season: int) -> pd.DataFrame:
+    """Dec 3 (the members' site climbed from 1.4 to 2.7 GB on a Thursday-night-football evening with one visitor): this
+    built a fresh copy of the whole season's table on every call, and position_data keeps a memo keyed by that copy's
+    id -- so every football card on the slate held another full season in memory until the memo filled. Now one copy
+    per season per process, refreshed every WEEKLY_TTL (the file changes weekly). Callers treat it as read-only.
+    """
+    import time as _time
+    hit = _WEEKLY.get(season)
+    if hit is not None and _time.time() - hit[0] < WEEKLY_TTL:
+        return hit[1]
+    df = _load_season_weekly_stats(season)
+    if df is not None and len(df):
+        for k in [k for k in _WEEKLY if k not in (season, season - 1)]:
+            _WEEKLY.pop(k, None)                                 # two seasons at most
+        _WEEKLY[season] = (_time.time(), df)
+    return df
+
+
+def _load_season_weekly_stats(season: int) -> pd.DataFrame:
     """The season's full weekly player-stats table, loaded ONCE — see module docstring for why
     this matters (the performance bug this replaces). Callers (build_slate) load this a single
     time per build and pass the DataFrame around; nothing in this module re-fetches per player.
