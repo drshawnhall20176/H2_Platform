@@ -82,8 +82,13 @@ open_ = sorted([r for r in everything if not r.get("result")], key=_kick)
 done = sorted([r for r in everything if r.get("result")], key=_kick, reverse=True)
 
 s = DP.summarize(everything)
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Record", f"{s['w']}–{s['l']}")
+_yday = (datetime.now(ET) - timedelta(days=1)).strftime("%Y-%m-%d")         # Dec 4 (owner): the prior day beside it
+_y = DP.summarize([r for r in everything if r.get("_day") == _yday])
+c1, c0, c2, c3, c4 = st.columns(5)
+c1.metric("Record (total)", f"{s['w']}–{s['l']}", help="Every graded 📣 pick since they started")
+c0.metric(f"Yesterday ({datetime.strptime(_yday, '%Y-%m-%d'):%a %b %-d})",
+          f"{_y['w']}–{_y['l']}" if _y["w"] + _y["l"] else "—",
+          help="The 📣 picks for yesterday's games" + (f"; {_y['open']} still open" if _y["open"] else ""))
 c2.metric("Hit rate", "—" if s["hit"] is None else f"{s['hit']:.0%}")
 c3.metric("Open", s["open"])
 c4.metric("Kept / flipped / swapped", " / ".join(str(s["by"][a]["n"]) for a in ("keep", "flip", "swap")))

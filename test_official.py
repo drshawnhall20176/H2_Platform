@@ -70,7 +70,7 @@ def test_official_record_page_renders(monkeypatch):
     at = AppTest.from_file("views/82_Official_Record.py", default_timeout=60)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any(m.label == "Record" and m.value == "1–0" for m in at.metric)
+    assert any(m.label == "Record (total)" and m.value == "1–0" for m in at.metric)
     assert any("Past official picks (1)" in m.value for m in at.markdown)
     assert any("Open picks (0)" in m.value for m in at.markdown)
     picks = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
@@ -94,4 +94,24 @@ def test_official_record_filters_by_the_sidebar_sport(monkeypatch):
     at.session_state["sport"] = "NBA"
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any(m.label == "Record" and m.value == "1–0" for m in at.metric)
+    assert any(m.label == "Record (total)" and m.value == "1–0" for m in at.metric)
+
+
+def test_official_record_shows_the_prior_day_beside_the_total(monkeypatch):
+    # Dec 4 (owner): the total record, and the prior day's next to it
+    from datetime import datetime, timedelta
+    import pytz
+    from streamlit.testing.v1 import AppTest
+    y = (datetime.now(pytz.timezone("US/Eastern")) - timedelta(days=1)).strftime("%Y-%m-%d")
+    base = {"price": -122, "stake": 1.0, "lane": "pickem", "sport": "NBA", "pick": "C Points Under 20.5",
+            "player": "C", "game": "X @ Y", "kickoff": "2026-12-03T00:10:00Z"}
+    rows = [dict(base, result="win", _day=y), dict(base, result="loss", _day=y), dict(base, result="loss", _day=y),
+            dict(base, result="win", _day="2026-12-02")]
+    monkeypatch.setattr(OF, "record", lambda day=None, get=None: dict(OF.summarize(rows), rows=rows))
+    monkeypatch.setattr(OF, "archive", lambda get=None, save=None: {"from": "2026-11-21", "to": "2026-12-01",
+                                                                     "snapped": "2026-12-02", "ledgers": []})
+    at = AppTest.from_file("views/82_Official_Record.py", default_timeout=60)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    m = {x.label.split(" (")[0]: x for x in at.metric}
+    assert m["Record"].value == "2–2" and m["Yesterday"].value == "1–2"
