@@ -1,9 +1,9 @@
-"""Dec 4: refit game_calibration with the repaired total shrink (the morning job's own step), then re-run the bias check."""
-import os, sys; sys.path.insert(0, os.getcwd())  # the repo copy, never tools/game_calibration.py
-import game_calibration as GC
-import data_checks as DC
-print("using", GC.__file__, "K_TOT", getattr(GC, "K_TOT", None))
-for lg, f in GC.refit("2026-12-04").items():
-    print("refit", lg, {k: f.get(k) for k in ("scale", "raw_scale", "total_shift", "raw_shift", "n")})
-for i in DC.check_bias("2026-12-04"):
-    print("bias", i)
+"""Dec 4: the fields on saved 'every playable pick' rows (keys and counts only)."""
+import os, sys; sys.path.insert(0, os.getcwd())
+import todays_best as TB
+for sp in ("NBA", "NHL", "NCAAMB", "NFL", "NCAAF"):
+    rs = TB.load_all_props(sp, "2026-12-04")
+    print(sp, len(rs), sorted(rs[0].keys()) if rs else None)
+    if rs:
+        r = rs[0]; print("  sample types", {k: type(v).__name__ for k, v in r.items()})
+        print("  kinds", sorted({x.get("kind") for x in rs}), "markets", sorted({str(x.get("Market") or x.get("market")) for x in rs})[:12])
