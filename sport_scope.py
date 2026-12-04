@@ -43,6 +43,35 @@ def wanted() -> Optional[set]:
     return set(many()) if cur == MANY else {cur}
 
 
+PAGE_KEY = "_scope_page"
+KEEP_KEY = "_scope_keep"
+
+
+def on_page(url_path: Optional[str]) -> None:
+    """Dec 4 (owner: "all tabs in the sidebar open with all sports as a default ... when a sport is selected then
+    navigate to a different tab and then return to the original, it is not defaulting back to all sports"): a sport
+    choice holds on the page it was made on; opening another page starts it on All sports again. One-sport pages keep
+    showing the last sport ("sport" is left alone). A move the choice itself asked for -- picking a sport that opens
+    its desk, the Live strip parking the Live page (both park "_goto_page") -- carries the choice across. Never raises."""
+    try:
+        ss = _ss()
+        here = url_path or ""
+        if ss.get("_goto_page"):                                # this run hands off to another page: keep the choice
+            ss[KEEP_KEY] = True
+        last = ss.get(PAGE_KEY)
+        if last is not None and last != here:
+            if ss.get(KEEP_KEY):
+                ss[KEEP_KEY] = False
+            else:
+                ss[MANY_KEY] = []
+                ss[FLAG] = True
+        elif last == here and not ss.get("_goto_page"):
+            ss[KEEP_KEY] = False
+        ss[PAGE_KEY] = here
+    except Exception:                                           # noqa: BLE001
+        pass
+
+
 def is_multi(url_path: Optional[str]) -> bool:
     """Does this page span sports? ("" = the default page, Today in the customer layout.)"""
     return (url_path or "") in MULTI_PAGES
