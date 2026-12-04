@@ -1,20 +1,18 @@
-"""Dec 4 evening: tonight's open official + discord picks (model picks only), games not started."""
+"""Dec 4 evening: saved long-shot scans, NBA + NHL, +400 or longer, games not started (model data)."""
 import os, sys; sys.path.insert(0, os.getcwd())
 from datetime import datetime, timezone
-import official as OF
-import discord_picks as DP
+import long_shots_scan as S
 now = datetime.now(timezone.utc)
-DAY = "2026-12-04"
-def later(r):
-    k = OF.kickoff(DAY, r)
-    return k and k > now, k
-print("NOW", now.isoformat())
-for name, rows in (("OFF", OF.rows_between(DAY, DAY)), ("DSC", DP.rows_between(DAY, DAY))):
-    for r in rows:
-        ok, k = later(r)
-        if r.get("result") or not ok:
+for sp in ("NBA", "NHL"):
+    sv = S.load(sp, "2026-12-04")
+    print("SCAN", sp, (sv or {}).get("at"), len(S.sorted_rows(sv)))
+    for r in S.sorted_rows(sv):
+        try:
+            pr = float(r.get("price") or 0)
+        except (TypeError, ValueError):
             continue
-        print(name, k.strftime("%H:%M"), r.get("sport"), "|", r.get("player"), "|", r.get("market"), "|", r.get("side"),
-              "|", r.get("line"), "|", r.get("price"), "|", r.get("app") or r.get("book"), "|",
-              round(float(r.get("chance") or 0), 3), "|", r.get("lane"), "|", r.get("action"), "|", r.get("flag"),
-              "|", r.get("trend"), "|", r.get("game"))
+        if pr < 400:
+            continue
+        print("LS", sp, "|", r.get("time"), "|", r.get("pick") or f"{r.get('player')} {r.get('market')} {r.get('side')} {r.get('line')}",
+              "|", f"{pr:+.0f}", "|", r.get("book_name") or r.get("bookmaker") or "", "| honest", r.get("chance") or r.get("honest"),
+              "| book", r.get("implied") or r.get("book"), "| value", r.get("value") or r.get("edge"), "| agrees", S.agrees(r), "|", r.get("game"))
