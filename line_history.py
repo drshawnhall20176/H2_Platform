@@ -28,6 +28,7 @@ the capture).
 
 from __future__ import annotations
 
+import sys
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -219,19 +220,37 @@ def _pg_series(sport, player, market, side=None, book=None) -> List[Dict]:
         raise
 
 
-def _pg_index(sport, since=None) -> List[Dict]:
+_SHARED_TEXT = ("captured_at", "commence_time", "game", "player", "market", "side", "book")
+
+
+def _compact(r: Dict) -> Dict:
+    """Dec 4 (members' site 1.35 -> 2.2 GB in a day): a day's snapshots repeat the same few hundred names, games and
+    capture times tens of thousands of times -- one shared copy of each text instead of one per row."""
+    for k in _SHARED_TEXT:
+        v = r.get(k)
+        if type(v) is str:
+            r[k] = sys.intern(v)
+    return r
+
+
+def _pg_index(sport, since=None, after_id=None) -> List[Dict]:
+    """Rows with their `id` (the caller drops it): every snapshot for the sport since `since`, or only those added
+    after `after_id` (Dec 4: the memo tops itself up instead of re-reading the whole day every 5 minutes)."""
     from psycopg2.extras import RealDictCursor
     # Nov 21: the columns readers use, not every column (the page audit's biggest memory line)
     # Nov 30: + commence_time -- prop_moves needs each game's start; without it every move was skipped (the Today
     # page's market watch was empty from Nov 21 on)
-    q, params = ("SELECT captured_at, commence_time, game, player, market, side, line, price, book FROM line_snapshots "
-                 "WHERE sport=%s"), [sport]
+    q, params = ("SELECT id, captured_at, commence_time, game, player, market, side, line, price, book "
+                 "FROM line_snapshots WHERE sport=%s"), [sport]
     if since:
         q += " AND captured_at>=%s"
         params.append(since)
+    if after_id is not None:
+        q += " AND id>%s"
+        params.append(after_id)
     with _pg_conn() as con, con.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute(q + " ORDER BY id ASC", params)
-        return [dict(r) for r in cur.fetchall()]
+        return [_compact(dict(r)) for r in cur.fetchall()]
 
 
 def _sqlite_index(db_path, sport, since=None) -> List[Dict]:
@@ -362,15 +381,26 @@ def sport_index(sport: str, since: Optional[str] = None, db_path: Optional[str] 
         # Nov 30 (first visits after a restart: the Daily write-up and Pick'em each read the day's snapshots, ~1 s on
         # the runner and 3-4 s live): one copy per (sport, since) for INDEX_TTL seconds, shared by every page and
         # loaded ahead of time by card_warm. Callers get their own dict; the rows inside are shared read-only.
+        # Dec 4 (members' site: the Pick'em board re-read a whole day of snapshots -- tens of thousands of rows --
+        # every 5 minutes for each sport, and the churn left the server ~800 MB bigger by night): an expired copy is
+        # topped up with only the rows added since (snapshots arrive hourly), keeping the rows it already holds.
         import time as _t
         key = (sport, since)
         hit = _INDEX_MEMO.get(key)
-        if hit and _t.time() - hit[0] < INDEX_TTL:
+        now = _t.time()
+        if hit and now - hit[0] < INDEX_TTL:
             return dict(hit[1])
-        out = _index(sport, since, db_path)
-        if len(_INDEX_MEMO) >= INDEX_MAX:
+        if hit:
+            try:
+                out, top = _grow(dict(hit[1]), _pg_index(sport, since, after_id=hit[2]), hit[2])
+                _INDEX_MEMO[key] = (now, out, top)
+                return dict(out)
+            except Exception:                                   # noqa: BLE001 -- fall back to a full read
+                pass
+        out, top = _grow({}, _pg_index(sport, since), -1)
+        if key not in _INDEX_MEMO and len(_INDEX_MEMO) >= INDEX_MAX:
             _INDEX_MEMO.pop(min(_INDEX_MEMO, key=lambda k: _INDEX_MEMO[k][0]))
-        _INDEX_MEMO[key] = (_t.time(), out)
+        _INDEX_MEMO[key] = (now, out, top)
         return dict(out)
     return _index(sport, since, db_path)
 
@@ -378,6 +408,22 @@ def sport_index(sport: str, since: Optional[str] = None, db_path: Optional[str] 
 INDEX_TTL = 300.0
 INDEX_MAX = 8
 _INDEX_MEMO: Dict[tuple, tuple] = {}
+
+
+def _grow(out: Dict, rows: List[Dict], top: int) -> tuple:
+    """Adds rows (oldest first, each with its `id`, dropped here) to an index; a key that gains rows gets a new list,
+    so a copy a caller already holds never changes under it. -> (index, highest id seen)."""
+    fresh = set()
+    for r in rows:
+        rid = r.pop("id", None)
+        if rid is not None and rid > top:
+            top = rid
+        k = (r["player"], r["market"])
+        if k not in fresh:                                      # once per key: a new list (a copy if it had rows)
+            out[k] = list(out.get(k, ()))
+            fresh.add(k)
+        out[k].append(r)
+    return out, top
 
 
 def _index(sport: str, since: Optional[str], db_path: Optional[str]) -> Dict[Tuple[str, str], List[Dict]]:
