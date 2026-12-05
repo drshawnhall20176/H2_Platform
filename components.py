@@ -1112,3 +1112,12 @@ def tracked_groups_pair(title: str = "Tracked picks") -> None:
     st.caption(" · ".join(f"{g['label']}: {_wl(g['total']['w'], g['total']['l'], g['total']['p'])} total, "
                           f"yesterday {_wl(g['yday']['w'], g['yday']['l'], g['yday']['p']) if g['yday']['w'] + g['yday']['l'] + g['yday']['p'] else '—'}"
                           for g in groups))
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner="Grading the pocket plays' record (the first look each morning takes a "
+                                          "minute)…", max_entries=2)
+def pocket_record(today: str, days: int = 30) -> Dict:
+    """Dec 5: pocket.record shared by Pocket Plays and the Records scoreboard (one grading, not two)."""
+    from datetime import date
+    import pocket as PK
+    return PK.record(date.fromisoformat(today), days=days)

@@ -16,10 +16,8 @@ C.base_css()
 C.page_header("👝", "Pocket Plays", "Small-stake long shots worth their price on a normal night — a few dollars each")
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner="Grading the pocket plays' record (the first look each morning takes a "
-                                         "minute)…", max_entries=2)
 def _rec(d, days=30):
-    return PK.record(date.fromisoformat(d), days=days)
+    return C.pocket_record(d, days)                             # Dec 5: shared with the Records scoreboard
 
 
 def _pk_sum(r):
