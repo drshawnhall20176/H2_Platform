@@ -54,6 +54,25 @@ def best_price(pick: Dict, snaps: Iterable[Dict]) -> Optional[float]:
     return max(float(s["price"]) for s in same)
 
 
+def late_price(pick: Dict, snaps: Iterable[Dict], kickoff: Optional[datetime]) -> Optional[float]:
+    """The best book price for the pick's exact side and line in the last snapshot before the game."""
+    try:
+        line = float(pick.get("line"))
+    except (TypeError, ValueError):
+        return None
+    side = str(pick.get("side") or "").lower()
+    same = [s for s in snaps or [] if str(s.get("side") or "").lower() == side and s.get("line") is not None
+            and abs(float(s["line"]) - line) < 1e-9 and s.get("price") is not None
+            and (t := _t(s.get("captured_at"))) is not None and (kickoff is None or t < kickoff)]
+    if not same:
+        return None
+    last = max(_t(s["captured_at"]) for s in same)
+    return max(float(s["price"]) for s in same if _t(s["captured_at"]) == last)
+
+
+MOVE = 5                           # a later price 5+ cents better for the pick = the market moved against it
+
+
 def priced(rows: List[Dict], index_for=None) -> List[Dict]:
     """Each graded official row with "best_price": the better of its own price and the book's when it was posted."""
     import props_engine as PE
@@ -75,7 +94,15 @@ def priced(rows: List[Dict], index_for=None) -> List[Dict]:
                 pass
             by[k] = idx
         own = r.get("price")
-        bp = best_price(r, by[k].get((PE.norm_name(r.get("player")), canon(r.get("market")))) or [])
+        snaps = by[k].get((PE.norm_name(r.get("player")), canon(r.get("market")))) or []
+        bp = best_price(r, snaps)
         best = own if bp is None or (own is not None and float(own) >= bp) else bp
-        out.append(dict(r, best_price=best, book_better=bp is not None and (own is None or bp > float(own))))
+        try:
+            import official as OF
+            ko = OF.kickoff(r.get("_day"), r)
+        except Exception:                                       # noqa: BLE001
+            ko = None
+        lp = late_price(r, snaps, ko)
+        out.append(dict(r, best_price=best, book_better=bp is not None and (own is None or bp > float(own)),
+                        late_price=lp, moved_against=bp is not None and lp is not None and lp >= bp + MOVE))
     return out

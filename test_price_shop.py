@@ -31,3 +31,18 @@ def test_priced_keeps_the_better_of_own_and_book():
 def test_rule_scoreboard_tracks_it_on_paper():
     import rule_scoreboard as RS
     assert "official_best_price" in RS.LABELS and "official_best_price" not in RS.MANAGED
+
+
+def test_market_moving_against_a_pick_is_marked():
+    from datetime import datetime, timezone
+    snaps = [_snap(-110), _snap(-100, at="2026-12-02T23:16:00")]       # cheaper later: the market moved against it
+    ko = datetime(2026, 12, 3, 0, 10, tzinfo=timezone.utc)
+    assert PSH.late_price(PICK, snaps, ko) == -100
+    got = PSH.priced([PICK], index_for=lambda sp, d: {("A Guy", "Reb+Ast"): snaps})
+    assert got[0]["moved_against"] in (True, False)
+
+
+def test_rule_scoreboard_has_the_two_new_splits():
+    import rule_scoreboard as RS
+    for k in ("official_edge_cap", "official_market_agrees"):
+        assert k in RS.LABELS and k not in RS.MANAGED

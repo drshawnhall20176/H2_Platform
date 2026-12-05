@@ -123,5 +123,7 @@ st.caption(f"Rules: a pick is kept when the player cleared its line in at least 
            f"{DP.TREND_N} and {DP.FLIP_ALL_RATE:.0%}+ of all his games; swapped to his best other prop the model has "
            f"at {DP.SWAP_CHANCE:.0%}+ that he's cleared in {DP.SWAP_RATE:.0%}+ of his last {DP.TREND_N}. Otherwise "
            "he's skipped. 🪙 a keep his recent games split on (50-59%) is a coin flip -- a suggested pass. 🩹 fewer than "
-           f"{DP.MIN_GAMES} recent games (just back from injury, a new role): the model alone, no trend to check. Beta: "
+           f"{DP.MIN_GAMES} recent games (just back from injury, a new role): the model alone, no trend to check. "
+           f"🚩 Since Dec 5: a pick the model rates {DP.BIG_GAP * 100:.0f}+ points above the book's price is skipped — "
+           "when the model and a sharp market disagree that much, the model is usually the one that's wrong. Beta: "
            "tracking only, not proven. 21+, bet with your head.")
