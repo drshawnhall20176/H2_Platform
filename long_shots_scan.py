@@ -443,3 +443,64 @@ def run(day: Optional[str] = None, force: bool = False) -> Dict[str, Dict]:
 if __name__ == "__main__":
     for k, v in run(force="--force" in sys.argv).items():
         print(k, v)
+
+
+# --------------------------------------------------------------------------- Dec 5: the lead cards' record
+RECORD_KEY = "lsrecord:{sport}:{date}"
+
+
+def _lead_rows(saved: Optional[Dict], n: int = TOP_N) -> List[Dict]:
+    """The scan rows behind lead_cards (same order): what the Long Shots page shows members first."""
+    top = list((saved or {}).get("top") or [])
+    top.sort(key=lambda r: (not r.get("tested"), -(r.get("Honest chance") or 0)))
+    return top[:n]
+
+
+def day_record(sport: str, day: str, get=None, save=None, grade=None) -> Dict:
+    """Dec 5 (owner: "please include the members long shots"): the day's lead long shots graded from the box scores,
+    one unit each at the price shown -> {w, l, units, open}. Graded once and saved (a small summary per sport and day),
+    so the page adds up saved numbers instead of re-reading box scores on the members' server."""
+    import model_store as MS
+    get = get or MS.get_setting
+    save = save or MS.save_setting
+    key = RECORD_KEY.format(sport=sport, date=day)
+    try:
+        got = get(key)
+    except Exception:                                           # noqa: BLE001
+        got = None
+    if got:
+        return got
+    picks = _lead_rows(load(sport, day, live=False))
+    graded = (grade or grade_saved)(picks, sport, day) if picks else []
+    out = {"w": 0, "l": 0, "units": 0.0, "open": 0}
+    for r in graded:
+        if r.get("Hit") == "✅":
+            out["w"] += 1
+            out["units"] += float(r.get("Price") or 0) / 100
+        elif r.get("Hit") == "❌":
+            out["l"] += 1
+            out["units"] -= 1
+        else:
+            out["open"] += 1
+    if not out["open"]:                                         # settled (or nothing listed): never graded again
+        try:
+            save(key, out)
+        except Exception:                                       # noqa: BLE001
+            pass
+    return out
+
+
+def record(today: str, sports_: Sequence[str] = SPORTS, days: int = 30, get=None, save=None, grade=None) -> Dict:
+    """{"total": {w, l, units}, "yday": {w, l, units}} over the last `days` days (yesterday back)."""
+    from datetime import date, timedelta
+    t0 = date.fromisoformat(today)
+    tot, yd = {"w": 0, "l": 0, "units": 0.0}, {"w": 0, "l": 0, "units": 0.0}
+    for i in range(1, days + 1):
+        d = (t0 - timedelta(days=i)).isoformat()
+        for sp in sports_:
+            r = day_record(sp, d, get=get, save=save, grade=grade)
+            for acc in ((tot, yd) if i == 1 else (tot,)):
+                acc["w"] += r.get("w", 0)
+                acc["l"] += r.get("l", 0)
+                acc["units"] += r.get("units", 0.0)
+    return {"total": tot, "yday": yd}
