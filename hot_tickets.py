@@ -45,7 +45,9 @@ POTW_NAME = {"NCAAF": "College Football", "NFL": "NFL"}
 
 # --------------------------------------------------------------------------- choosing
 def candidates(day: str, now: Optional[datetime] = None, keys: Optional[Sequence[str]] = None, load_props=None,
-               games=None, off=None) -> List[Dict]:
+               games=None, off=None, near: bool = False) -> List[Dict]:
+    """The picks that clear the rule (the model's earned chance at least what the price needs), best first. near=True
+    (Dec 5): the ones that DIDN'T clear it, closest first -- for the no-card note."""
     import pick_ledger as PL
     import props_money as PM
     if load_props is None:
@@ -76,7 +78,7 @@ def candidates(day: str, now: Optional[datetime] = None, keys: Optional[Sequence
         if price < MAX_FAV:
             continue
         need = PM.needed(price)
-        if need is None or float(r["earned"]) < need:
+        if need is None or (float(r["earned"]) < need) != near:
             continue
         kind = "games" if r.get("money_market") else "lock"
         try:
@@ -85,6 +87,9 @@ def candidates(day: str, now: Optional[datetime] = None, keys: Optional[Sequence
         except Exception:                                       # noqa: BLE001
             pass
         out.append(dict(r, need=need))
+    if near:
+        out.sort(key=lambda r: r["need"] - float(r["earned"]))
+        return out
     out.sort(key=lambda r: (-float(r["earned"]), -float(r["earned"]) + r["need"]))
     return out
 
@@ -150,10 +155,90 @@ def _pick(r: Dict) -> str:
     return p.replace(str(who), f"{who} ({team})", 1) if who and team and not r.get("money_market") else p
 
 
+def trend_label(r: Dict, reads_for=None) -> str:
+    """Dec 5 (owner: members pick their own risk): the 📣 trend check's label for a player prop -- 📈 his recent games
+    back it, 🪙 they split (a coin flip), 🩹 too few recent games, 🚩 the model far above the book. "" for game lines
+    or when there's nothing to read."""
+    if r.get("money_market") or not r.get("player"):
+        return ""
+    try:
+        import discord_picks as DP
+        if DP.big_gap(r):
+            return "🚩 big gap — the model is far above the book; likelier a model error"
+        if reads_for is None:
+            import todays_best as TB
+
+            def reads_for(sp):
+                return TB.load_reads(sp, r.get("_day") or "")
+        d = DP.decide(r, reads_for(r.get("sport")) or [])
+        row = d.get("row") or {}
+        if d.get("action") == "keep":
+            f = row.get("flag")
+            if f:
+                return f.split(" -- ")[0].split(" — ")[0]
+            g, t = row.get("games") or 0, row.get("trend")
+            return f"📈 trend-backed ({round(t * g)} of his last {g})" if t is not None and g else "📈 trend-backed"
+        if d.get("action") == "flip":
+            return "🔁 his recent games lean the other way — fade or skip"
+        return "🪙 his recent games don't back it"
+    except Exception:                                           # noqa: BLE001 -- a label never stops the card
+        return ""
+
+
 def pick_line(r: Dict) -> str:
     bk = _book(r)
+    lab = r.get("_label") or ""
+    if r.get("_lineup"):                                        # Dec 5 (owner): ⏰ check the lineup before tip
+        lab = (lab + " · " if lab else "") + r["_lineup"]
     return (f"{r.get('sport')} · **{_pick(r)}** ({_price(r.get('price'))}{', ' + bk if bk else ''}){_time(r)}\n"
-            f"   about {float(r['earned']):.0%} to cash by the model's earned chance (the price needs {r['need']:.0%})")
+            f"   about {float(r['earned']):.0%} to cash by the model's earned chance (the price needs {r['need']:.0%})"
+            + (f"\n   {lab}" if lab else ""))
+
+
+def label_all(ch: Dict, day: str, reads_for=None) -> Dict:
+    """Adds each single's trend label (once per sport's reads)."""
+    cache: Dict[str, List] = {}
+
+    def rf(sp):
+        if sp not in cache:
+            import todays_best as TB
+            cache[sp] = (reads_for or (lambda s: TB.load_reads(s, day)))(sp) or []
+        return cache[sp]
+    for r in ch.get("singles") or []:
+        r["_label"] = trend_label(dict(r, _day=day), rf)
+        if not r.get("money_market"):
+            try:
+                import injury_check as IC
+                r["_lineup"] = IC.lineup_badge(r.get("sport"), r.get("player"))
+            except Exception:                                   # noqa: BLE001
+                r["_lineup"] = ""
+    if ch.get("potw") is not None and "_label" not in ch["potw"]:
+        ch["potw"]["_label"] = trend_label(dict(ch["potw"], _day=day), rf)
+    return ch
+
+
+NO_CARD_AFTER = (10, 15)   # Dec 5 (owner): the last morning run posts a no-card note when nothing cleared the bar
+
+
+def no_card_text(day: str, near: Sequence[Dict], record_line: str = "") -> str:
+    """Dec 5 (owner: a silent channel looks dead): no Hot Ticket today, the closest miss and why -- passing is part of
+    the plan, said out loud."""
+    import analyst_tools as AT
+    lines = [f"🔥 **H2 SPORTS HOT TICKETS** · {_nice_day(day)}",
+             "**No Hot Ticket today.** Nothing cleared the bar: a pick only makes the card when the model gives it at "
+             "least the chance its price needs to pay.", ""]
+    if near:
+        r = near[0]
+        bk = _book(r)
+        lines += ["Closest miss:",
+                  f"{r.get('sport')} · **{_pick(r)}** ({_price(r.get('price'))}{', ' + bk if bk else ''}){_time(r)}",
+                  f"   the model has it at {float(r['earned']):.0%}; the price needs {r['need']:.0%}. A pass, not a play.",
+                  ""]
+    lines += ["Passing is part of the plan — the record only counts picks that clear the bar.", ""]
+    if record_line:
+        lines += [record_line, ""]
+    lines.append(f"_{AT.DISCLAIMER}_")
+    return "\n".join(lines)
 
 
 def _nice_day(day: str) -> str:
@@ -334,9 +419,28 @@ def run(post: bool = False, now: Optional[datetime] = None, webhook: Optional[st
         out("today's Hot Tickets already posted")
         return code
     ch = choose(candidates(today, now), today)
-    text = post_text(today, ch, record_line(record(yest)) if yest >= START else "")
+    rl = record_line(record(yest)) if yest >= START else ""
+    if ch.get("singles"):
+        label_all(ch, today)                                    # Dec 5 (owner): 📈 / 🪙 / 🩹 / 🚩 on each pick
+    text = post_text(today, ch, rl)
     if not text:
-        out("no pick cleared the Hot Tickets rule yet")
+        if (et.hour, et.minute) < NO_CARD_AFTER:
+            out("no pick cleared the Hot Tickets rule yet")
+            return code
+        text = no_card_text(today, candidates(today, now, near=True), rl)
+        if not post:
+            out(f"--- no card today (dry run) ---\n{text}\n")
+            return code
+        if not AL.claim_post("hot", "ALL", today):
+            out("today's Hot Tickets already posted")
+            return code
+        try:
+            AT.post_to_discord(webhook, text, post=send)
+        except RuntimeError as exc:
+            AL.release_post("hot", "ALL", today)
+            out(f"no-card note failed: {exc}")
+            return 1
+        out("no Hot Ticket today: the no-card note was posted")
         return code
     if not post:
         out(f"--- Hot Tickets (dry run) ---\n{text}\n")

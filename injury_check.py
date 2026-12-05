@@ -164,5 +164,16 @@ def screen(rows: Iterable[Dict], sport_of: Callable[[Dict], str], name_of: Calla
         return rows
 
 
+def lineup_badge(sport: Optional[str], name, report_fn=None) -> str:
+    """Dec 5 (owner): a pick on a player whose night is in doubt says so -- "⏰ check the lineup before tip" for a
+    questionable / game-time decision, "🚑 ruled out — skip it" for out / doubtful. "" otherwise or on any failure."""
+    try:
+        s = (report_fn or status)(sport, name) if sport and name else None
+    except Exception:                                           # noqa: BLE001
+        s = None
+    return {"questionable": "⏰ Questionable — check the lineup before tip",
+            "out": "🚑 Ruled out — skip it"}.get(s or "", "")
+
+
 def chip(state: Optional[str]) -> str:
     return {"out": "🚑 Out tonight", "questionable": "⚠️ Questionable tonight"}.get(state or "", "")

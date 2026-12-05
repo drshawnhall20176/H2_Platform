@@ -224,6 +224,27 @@ def render_card_lines(player: str, sport: str, key: str) -> None:
         pass
 
 
+def same_game(slip: Sequence[Dict]) -> List[List[Dict]]:
+    """Dec 5 (owner): the legs that share a game, in groups of 2+ -- they tend to win or lose together (one slow game or
+    blowout sinks every Over in it), so the entry is riskier than its odds read."""
+    by: Dict[str, List[Dict]] = {}
+    for x in slip or []:
+        g = str(x.get("game") or "").strip()
+        if g:
+            by.setdefault(g, []).append(x)
+    return [v for v in by.values() if len(v) > 1]
+
+
+def same_game_note(slip: Sequence[Dict]) -> Optional[str]:
+    groups = same_game(slip)
+    if not groups:
+        return None
+    parts = [" + ".join(str(x.get("player") or "?") for x in g) + f" ({g[0].get('game')})" for g in groups]
+    return ("🔗 **Same game:** " + "; ".join(parts) + ". These picks tend to win or lose together — one bad game "
+            "(a blowout, a slow pace, a star sitting) can sink them all, so this entry is riskier than its odds show. "
+            "Spreading picks across games is the safer build.")
+
+
 def _et():
     import pytz
     return pytz.timezone("US/Eastern")
@@ -244,11 +265,20 @@ def render_slip(app: str, n_default: Optional[int] = None, key: str = "pks", rer
         return
     for i, x in enumerate(slip):
         c1, c2 = st.columns([6, 1])
+        try:                                                    # Dec 5 (owner): ⏰ check the lineup before tip
+            import injury_check as _IC
+            _lb = _IC.lineup_badge(x.get("sport"), x.get("player"))
+        except Exception:                                       # noqa: BLE001
+            _lb = ""
         c1.markdown(f"**{x['player']}** {x['side']} {float(x['app_line']):g} {x.get('market') or ''} — "
-                    f"{float(x.get('chance') or 0):.0%} · {x.get('sport') or ''} · {x.get('game') or ''}")
+                    f"{float(x.get('chance') or 0):.0%} · {x.get('sport') or ''} · {x.get('game') or ''}"
+                    + (f"  \n{_lb}" if _lb else ""))
         if c2.button("✖", key=f"{key}_rm_{i}", help="Remove"):
             remove(legs().index(x))
             st.rerun(scope=rerun_scope)
+    _sg = same_game_note(slip)                                  # Dec 5 (owner): legs that win or lose together
+    if _sg:
+        st.warning(_sg)
     n = len(slip)
     power = (cfg.get("power") or {}).get(n)
     flex_t = (cfg.get("flex") or {}).get(n)

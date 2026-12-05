@@ -12,6 +12,7 @@ import streamlit as st
 import card_links as _cl
 import components as C
 import discord_picks as DP
+import injury_check as _IC
 import official as OF
 
 C.base_css()
@@ -58,6 +59,7 @@ def _table(rs):
     return pd.DataFrame([{
         "Result": _RES.get(r.get("result"), "Open"), "Game time (ET)": _when(r), "Sport": r.get("sport"),
         "📣": ACT.get(r.get("action"), r.get("action")), "Player": r.get("player"), "Pick": r.get("pick"),
+        "Lineup": "" if r.get("result") else _IC.lineup_badge(r.get("sport"), r.get("player")),     # Dec 5 (owner)
         "Trend note": r.get("flag") or ("" if r.get("trend") is None else
                                        f"{round(r['trend'] * (r.get('games') or 0))} of {r.get('games')} recent games"),
         "Game": r.get("game"), "Market": r.get("market"), "Why": r.get("why"),
@@ -89,9 +91,11 @@ c1.metric("Record (total)", f"{s['w']}–{s['l']}", help="Every graded 📣 pick
 c0.metric(f"Yesterday ({datetime.strptime(_yday, '%Y-%m-%d'):%a %b %-d})",
           f"{_y['w']}–{_y['l']}" if _y["w"] + _y["l"] else "—",
           help="The 📣 picks for yesterday's games" + (f"; {_y['open']} still open" if _y["open"] else ""))
-c2.metric("Hit rate", "—" if s["hit"] is None else f"{s['hit']:.0%}")
+c2.metric("Graded", s["w"] + s["l"])                             # Dec 5: the hit rate sits beside its break-even below
 c3.metric("Open", s["open"])
 c4.metric("Kept / flipped / swapped", " / ".join(str(s["by"][a]["n"]) for a in ("keep", "flip", "swap")))
+C.hit_vs_need(everything, lambda r: r.get("price") if r.get("price") is not None else
+              (OF.leg_price(r["app"]) if r.get("app") else None))      # Dec 5 (owner): hit rate vs what prices need
 by = [{"How it was chosen": ACT[a], "Picks": s["by"][a]["n"], "Record": f"{s['by'][a]['w']}–{s['by'][a]['l']}",
        "Hit rate": s["by"][a]["hit"]} for a in ("keep", "flip", "swap") if s["by"][a]["n"]]
 by += [{"How it was chosen": DP.LABELS[c], "Picks": s["label"][c]["n"],               # Dec 3: how each label does
