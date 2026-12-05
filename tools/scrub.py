@@ -1,7 +1,7 @@
-"""Dec 5: preview today's no-card note (model picks only)."""
-import os, sys; sys.path.insert(0, os.getcwd())
-import hot_tickets as HT
-day = "2026-12-05"
-near = HT.candidates(day, near=True)
-print("NEARN", len(near))
-print(HT.no_card_text(day, near, HT.record_line(HT.record("2026-12-04"))))
+"""Dec 5: Providence / Rhode Island game (public schedule)."""
+import requests
+j = requests.get("https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard",
+                 params={"dates": "20261205", "groups": "50", "limit": 400}, timeout=20).json()
+for e in j.get("events", []):
+    if "Providence" in e["name"] or "Rhode Island" in e["name"]:
+        print("GAME", e["date"], e["name"])
