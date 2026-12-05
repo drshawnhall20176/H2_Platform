@@ -47,6 +47,7 @@ c0.metric(f"Yesterday ({datetime.strptime(_yday, '%Y-%m-%d'):%a %b %-d})",
 c2.metric("Profit", f"{rec['units']:+.2f} u", help=f"At ${OF.UNIT_DOLLARS} a unit: ${rec['dollars']:+,.0f}")
 c3.metric("ROI", "—" if rec["roi"] is None else f"{rec['roi']:+.1%}", help="Profit ÷ units staked on settled picks")
 c4.metric("Open / void", f"{rec['open']} / {rec['void']}")
+C.hit_vs_need(rec["rows"])                                      # Dec 5 (owner): hit rate vs what the prices need
 st.caption(f"Baseline started {OF.BASELINE.astimezone(pytz.timezone('US/Eastern')):%b %-d, %-I:%M %p} ET. "
            f"Stakes: Core {OF.STAKE['core']:g} u, Value {OF.STAKE['value']:g} u, pick'em {OF.STAKE['pickem']:g} u. "
            f"Dollars at ${OF.UNIT_DOLLARS} a unit.")
@@ -105,12 +106,16 @@ if rows:
             return datetime.fromisoformat(str(ts)).astimezone(et).strftime("%b %-d %-I:%M %p")
         except (TypeError, ValueError):
             return ""
+    import injury_check as _IC  # noqa: E402                     Dec 5 (owner): ⏰ check the lineup before tip
+
     def _table(rs):
         return pd.DataFrame([{
             "Result": _RES.get(r.get("result") or "open", r.get("result")),
             "Game time (ET)": _game_time(r), "Captured (ET)": _when(r.get("first_seen")), "Sport": r.get("sport"),
             "Lane": names.get(f"lane:{r.get('lane')}", r.get("lane")), "Player": r.get("player"),
-            "Pick": r.get("pick"), "Game": r.get("game"), "Market": r.get("market"),
+            "Pick": r.get("pick"),
+            "Lineup": "" if r.get("result") else _IC.lineup_badge(r.get("sport"), r.get("player")),  # Dec 5 (owner)
+            "Game": r.get("game"), "Market": r.get("market"),
             "Price": None if r.get("price") is None else f"{float(r['price']):+.0f}",
             "Book / app": r.get("app") or r.get("book"), "Stake (u)": r.get("stake"),
             "P/L (u)": None if OF.pnl(r) is None else round(OF.pnl(r), 2)} for r in rs])

@@ -52,3 +52,34 @@ def test_long_shots_record_grades_each_day_once(monkeypatch):
     assert round(r["yday"]["be"], 3) == round(0.25 + 0.2, 3)                      # +300 and +400 break-evens
     LSS.record("2026-12-05", ("NBA", "NHL"), days=2, get=get, save=save, grade=grade)
     assert sorted(graded_days) == ["2026-12-03", "2026-12-04"]                 # saved: never graded twice
+
+
+def test_hit_rate_beside_what_the_prices_need():
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        import components as C
+        C.hit_vs_need([{"result": "win", "price": -124}] * 51 + [{"result": "loss", "price": -124}] * 45)
+    at = AppTest.from_function(page)
+    at.run()
+    m = {x.label: x.value for x in at.metric}
+    assert m["Hit rate"] == "53.1%" and m["Needs to win"] == "55.4%"
+    assert any("can still lose money" in c.value for c in at.caption)
+
+
+def test_same_game_legs_are_called_out():
+    import pickem_slip as PKS
+    slip = [{"player": "Barlow", "game": "76ers @ Hawks"}, {"player": "Wiggins", "game": "76ers @ Hawks"},
+            {"player": "Kyrie", "game": "Spurs @ Mavericks"}]
+    assert [len(g) for g in PKS.same_game(slip)] == [2]
+    note = PKS.same_game_note(slip)
+    assert "Barlow + Wiggins (76ers @ Hawks)" in note and "win or lose together" in note
+    assert PKS.same_game_note(slip[1:]) is None
+
+
+def test_lineup_badge():
+    import injury_check as IC
+    st = {"A": "questionable", "B": "out"}
+    f = lambda sp, n: st.get(n)                                                   # noqa: E731
+    assert IC.lineup_badge("NBA", "A", f).startswith("⏰") and IC.lineup_badge("NBA", "B", f).startswith("🚑")
+    assert IC.lineup_badge("NBA", "C", f) == "" and IC.lineup_badge(None, "A", f) == ""

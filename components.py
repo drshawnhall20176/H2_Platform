@@ -1121,3 +1121,39 @@ def pocket_record(today: str, days: int = 30) -> Dict:
     from datetime import date
     import pocket as PK
     return PK.record(date.fromisoformat(today), days=days)
+
+
+# --------------------------------------------------------------------------- Dec 5: hit rate vs needs to win
+def needs_to_win(rows, price_of=lambda r: r.get("price")) -> Optional[float]:
+    """The hit rate the graded picks' prices need to break even (their average implied chance; -110 when none)."""
+    vals = []
+    for r in rows or []:
+        if r.get("result") not in ("win", "loss"):
+            continue
+        try:
+            a = float(price_of(r) if price_of(r) is not None else -110)
+        except (TypeError, ValueError):
+            a = -110.0
+        if -100 < a < 100:
+            a = -110.0
+        vals.append(100 / (a + 100) if a > 0 else -a / (-a + 100))
+    return sum(vals) / len(vals) if vals else None
+
+
+def hit_vs_need(rows, price_of=lambda r: r.get("price")) -> None:
+    """Dec 5 (owner): members see whether a record makes money, not just whether it wins more than it loses."""
+    w = sum(r.get("result") == "win" for r in rows or [])
+    l_ = sum(r.get("result") == "loss" for r in rows or [])
+    need = needs_to_win(rows, price_of)
+    if not (w + l_) or need is None:
+        return
+    hit = w / (w + l_)
+    c1, c2 = st.columns(2)
+    c1.metric("Hit rate", f"{hit:.1%}", delta=f"{(hit - need) * 100:+.1f} pts vs needed",
+              delta_color="normal")
+    c2.metric("Needs to win", f"{need:.1%}", help="The hit rate these picks' prices need to break even. At -124 a win "
+                                                 "pays $0.81 per $1 and a loss costs $1.00, so 55% just breaks even.")
+    st.caption(("✅ Winning often enough to beat the price." if hit >= need else
+                f"⚠️ Winning {hit:.0%} — the prices need {need:.0%}. A winning record can still lose money: what "
+                "matters is beating the price, not winning more than you lose.") +
+               " Graded picks only, one unit each at the price shown.")

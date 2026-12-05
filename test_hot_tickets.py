@@ -155,3 +155,39 @@ def test_a_ticket_names_the_players_team_and_game():
     r = dict(_r("Alpha Over", "NBA", 0.64, -150, "A @ B"), player="Alpha", team="BOS", need=0.6)
     line = HT.pick_line(r)
     assert "**Alpha (BOS) Over**" in line and "· A @ B, 7:00 PM ET" in line
+
+
+def test_no_card_today_posts_the_closest_miss_on_the_last_morning_run(store, monkeypatch):
+    # Dec 5 (owner): a silent channel looks dead -- say there's no card, and why
+    import props_engine as PE
+    monkeypatch.setattr(PE, "_et_today", lambda: DAY)
+    near = [dict(_r("Gamma Over", "NBA", 0.50, -150, "E @ F"), need=0.60)]
+    monkeypatch.setattr(HT, "candidates", lambda day, now=None, near_=None, **k: near if k.get("near") else [])
+    sent, out = [], []
+
+    def send(url, json=None, timeout=None):
+        sent.append(json["content"])
+
+        class R:
+            status_code = 204
+        return R()
+    hook = "https://discord.com/api/webhooks/1/abc"
+    nine = datetime(2026, 11, 22, 14, 23, tzinfo=timezone.utc)                    # 9:23 AM New York: wait
+    assert HT.run(post=True, webhook=hook, send=send, out=out.append, now=nine) == 0 and not sent
+    assert "no pick cleared" in out[-1]
+    late = datetime(2026, 11, 22, 15, 23, tzinfo=timezone.utc)                    # 10:23 AM: the note goes out
+    assert HT.run(post=True, webhook=hook, send=send, out=out.append, now=late) == 0 and len(sent) == 1
+    assert "No Hot Ticket today" in sent[0] and "Gamma Over" in sent[0] and "the price needs 60%" in sent[0]
+    assert HT.run(post=True, webhook=hook, send=send, out=out.append, now=late) == 0 and len(sent) == 1
+
+
+def test_each_pick_on_the_card_carries_its_trend_label():
+    reads = {"NBA": [{"player": "Alpha", "market": "Points", "values": [12, 14, 9, 11, 13, 8, 15, 12, 7, 11]}]}
+    ch = HT.choose(_cands(), DAY)
+    HT.label_all(ch, DAY, reads_for=lambda sp: reads.get(sp, []))
+    assert ch["singles"][0]["_label"].startswith("📈 trend-backed (7 of his last 10)")
+    assert ch["singles"][1]["_label"].startswith("🩹")                 # Kappa: no recent games read
+    t = HT.post_text(DAY, ch)
+    assert "📈 trend-backed" in t
+    big = _r("Big Over", "NBA", 0.80, -110, "X @ Y")
+    assert HT.trend_label(big, lambda sp: []).startswith("🚩")
