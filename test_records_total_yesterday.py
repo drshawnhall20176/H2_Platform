@@ -31,5 +31,22 @@ def test_tracked_groups_add_up(monkeypatch):
 
 def test_the_pick_pages_carry_it():
     for f, needle in (("views/64_Test_List.py", "C.tracked_groups_pair("), ("views/79_Owners_Card.py", "C.tracked_groups_pair("),
-                      ("views/68_Pocket_Plays.py", "C.record_pair("), ("views/80_Long_Shot_Finder.py", "C.record_pair(")):
+                      ("views/68_Pocket_Plays.py", "C.record_pair("), ("views/80_Long_Shot_Finder.py", "C.record_pair("), ("views/53_Long_Shots.py", "C.record_pair(")):
         assert needle in open(f).read(), f
+
+
+def test_long_shots_record_grades_each_day_once(monkeypatch):
+    import long_shots_scan as LSS
+    store, graded_days = {}, []
+    monkeypatch.setattr(LSS, "load", lambda sp, d, live=None: {"top": [{"Player": "A", "Price": 400, "Honest chance": .2},
+                                                                     {"Player": "B", "Price": 300, "Honest chance": .25}]}
+                        if sp == "NBA" else None)
+
+    def grade(rows, sp, d):
+        graded_days.append(d)
+        return [dict(rows[0], Hit="✅"), dict(rows[1], Hit="❌")]
+    get, save = store.get, store.__setitem__
+    r = LSS.record("2026-12-05", ("NBA", "NHL"), days=2, get=get, save=save, grade=grade)
+    assert r["yday"] == {"w": 1, "l": 1, "units": 2.0} and r["total"] == {"w": 2, "l": 2, "units": 4.0}   # +300 hit, -1
+    LSS.record("2026-12-05", ("NBA", "NHL"), days=2, get=get, save=save, grade=grade)
+    assert sorted(graded_days) == ["2026-12-03", "2026-12-04"]                 # saved: never graded twice

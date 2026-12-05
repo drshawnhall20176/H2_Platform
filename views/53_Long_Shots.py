@@ -29,6 +29,23 @@ C.page_header("💎", "Long Shots", "Alternate lines (8+ assists, 100+ rush yard
 import sport_scope as _SCP
 import long_shots_scan as _LSS_ALL
 _scope = _SCP.current()
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner="Reading the long shots' record…", max_entries=4)
+def _ls_record(day, sports_):
+    return _LSS_ALL.record(day, sports_)
+
+
+try:                                                            # Dec 5 (owner): the total record and yesterday's
+    _rec_sports = tuple(k for k in _LSS_ALL.SPORTS if _scope == _SCP.ALL or
+                        (_scope == _SCP.MANY and k in _SCP.many()) or k == _active.key)
+    if _rec_sports:
+        _lr = _ls_record(datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d"), _rec_sports)
+        C.record_pair(_lr["total"], _lr["yday"], total_label="Top long shots (30 days)",
+                      total_help="The lead long shots this page showed each night (up to 4 per sport), one unit each "
+                                 "at the price shown, graded from the box scores")
+except Exception:                                               # noqa: BLE001
+    pass
 if _scope in (_SCP.ALL, _SCP.MANY):
     _want = [k for k in _LSS_ALL.SPORTS if _scope == _SCP.ALL or k in _SCP.many()]
     _today_s = datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
