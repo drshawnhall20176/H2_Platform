@@ -11,7 +11,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import memory_soak as MSK  # noqa: E402
 
-REPEATS = int(os.environ.get("PK_REPEATS", "120"))
+REPEATS = int(os.environ.get("PK_REPEATS", "80"))
+os.environ.setdefault("H2_TRACE_FRAMES", "1")
 
 
 def main() -> int:
@@ -43,6 +44,10 @@ def main() -> int:
                 if (i + 1) % 20 == 0:
                     print(f"run {i + 1:4d}  {MSK.rss(pid):7.0f} MB  ({time.time() - t0:.0f}s)", flush=True)
             MSK.mark(server, f"after {REPEATS} more board runs")
+            for _ in range(24):                                  # the growth snapshot can take a while: wait for it
+                if "more board runs" in open(MSK.TRACE_OUT).read():
+                    break
+                time.sleep(10)
             print(f"end    {MSK.rss(pid):7.0f} MB", flush=True)
             b.close()
     finally:
