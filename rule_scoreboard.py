@@ -43,7 +43,8 @@ LABELS = {"money_props": "💰 Money props", "lock": "🔒 Most probable", "mone
           "live_moneyline": "📡 Live moneylines",
           "official_all": "📋 Official record (all)", "official_overs": "🧪 Official record, Overs only",
           "official_no_nhl": "🧪 Official record without NHL", "discord_all": "📣 Discord picks (all)",
-          "discord_no_few": "🧪 Discord picks without 🩹 few-games picks"}
+          "discord_no_few": "🧪 Discord picks without 🩹 few-games picks",
+          "official_best_price": "💲 Official record at the best book price when posted"}
 # Dec 4 (owner, "yes"): three splits of the official record and the 📣 picks, measured FORWARD from today beside their
 # full records -- Dec 2-3 suggested Overs (17-8) beat Unders (27-34), NHL (3-9) drags, and 🩹 few-games picks went 1-3.
 # Paper only: never MANAGED, so no gate moves them and nothing members see changes. Decided at the Christmas check-up.
@@ -135,16 +136,22 @@ def from_official_splits(start: str, end: str, get=None) -> Dict[str, List]:
     import discord_picks as DP
     import official as OF
     out: Dict[str, List] = {k: [] for k in ("official_all|ALL", "official_overs|ALL", "official_no_nhl|ALL",
-                                            "discord_all|ALL", "discord_no_few|ALL")}
+                                            "discord_all|ALL", "discord_no_few|ALL", "official_best_price|ALL")}
 
     def pick(r):
         price = r.get("price")
         if price is None and r.get("app"):
             price = OF.leg_price(r["app"])
         return _p(r.get("_day") or "", r["result"] == "win", price if price is not None else -122)
-    for r in OF.rows_between(start, end, get):
-        if r.get("result") not in ("win", "loss"):
-            continue
+    graded = [r for r in OF.rows_between(start, end, get) if r.get("result") in ("win", "loss")]
+    try:                                                        # Dec 5 (owner, "yes"): the same picks, best book price
+        import price_shop as PSH
+        for r in PSH.priced(graded):
+            out["official_best_price|ALL"].append(_p(r.get("_day") or "", r["result"] == "win",
+                                                     r["best_price"] if r.get("best_price") is not None else -122))
+    except Exception as exc:                                    # noqa: BLE001
+        print(f"official_best_price: failed ({type(exc).__name__})")
+    for r in graded:
         out["official_all|ALL"].append(pick(r))
         if r.get("side") == "Over":
             out["official_overs|ALL"].append(pick(r))
