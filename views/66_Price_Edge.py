@@ -107,8 +107,10 @@ def _all_sports_board():
     _cl.auto_table(pd.DataFrame([{                              # each row's Sport opens the right player card
         "Sport": r["_sport"], "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}",
         "Price": f"{float(r['price']):+.0f}", "Book": _bk(r["book"]), "Edge per $1": r["ev"],
-        "Fair chance": r["fair"], "Starts": _when(r), "Game": r.get("game")} for r in out[:150]]),
+        "Fair chance": r["fair"], "Starts": _when(r), "Game": r.get("game"),
+        "Market": r["market"]} for r in out[:150]]),                # Dec 4 (owner): the card opens on this bet
         hide_index=True, width="stretch",
+        column_order=["Sport", "Player", "Bet", "Price", "Book", "Edge per $1", "Fair chance", "Starts", "Game"],
         column_config={"Edge per $1": st.column_config.NumberColumn(format="percent"),
                        "Fair chance": st.column_config.NumberColumn(format="percent")})
     st.caption(f"{len(out)} prices across every sport playing today, best edge first. Pick one sport in the sidebar for "
@@ -262,8 +264,11 @@ def _market_tools():
                 "Sharp chance": r["sharp"], "Retail chance": r["retail"], "Gap": r["gap"],
                 "Sharp books": ", ".join(_bk(b) for b in r["sharp_books"]),
                 "Best retail price": f"{r['best_price']:+.0f} at {_bk(r['best_book'])}",
-                "Edge there": r["ev_at_best"], "Game": r["game"]} for r in sv[:25]]),
-                hide_index=True, width="stretch", column_config={
+                "Edge there": r["ev_at_best"], "Game": r["game"],
+                "Market": r["market"]} for r in sv[:25]]),          # Dec 4 (owner): the card opens on this bet
+                hide_index=True, width="stretch",
+                column_order=["Player", "Bet", "Sharp chance", "Retail chance", "Gap", "Sharp books",
+                              "Best retail price", "Edge there", "Game"], column_config={
                     "Sharp chance": st.column_config.NumberColumn(format="percent"),
                     "Retail chance": st.column_config.NumberColumn(format="percent"),
                     "Gap": st.column_config.NumberColumn(format="percent"),
