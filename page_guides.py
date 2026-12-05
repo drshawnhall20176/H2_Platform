@@ -237,6 +237,10 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "book for the same line; side bets are the long-shot finder's best singles and same-game parlays.",
            "Tap a choice and press its button: bets go to your Bet Log at that book and price. Paste capper picks "
            "from Discord to lock them, and copy the members' poll."),
+    "87": ("Every pick section's record in one table: the total, yesterday's, and a stoplight for each.",
+           "One row per place the platform makes picks: the official record, Discord picks, the tested groups, Hot "
+           "Tickets, Pocket Plays, the Long-shot finder and the members' Long Shots. One unit a pick at its price.",
+           "Check it each morning: green is winning, yellow is even or too few to call, red is losing."),
     "86": ("The official record's picks, checked against each player's recent games: kept, flipped or swapped.",
            "One pick per player. Kept when his recent games back the official pick, flipped when they clearly back the "
            "other side, swapped to another prop the model has at 60%+ that his games also back. Its own graded record.",

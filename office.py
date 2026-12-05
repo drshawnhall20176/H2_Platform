@@ -17,6 +17,7 @@ from typing import Optional
 
 # page number -> the Office section it sits in
 PAGES = {
+    "87": "📒 MONEY",  # Dec 5 (owner): every pick record in one table, heads the section
     "64": "📒 MONEY", "68": "📒 MONEY", "80": "📒 MONEY", "18": "📒 MONEY", "19": "📒 MONEY", "42": "📒 MONEY", "48": "📒 MONEY", "51": "📒 MONEY",
     "16": "🔍 GRADING & PROOF", "17": "🔍 GRADING & PROOF", "40": "🔍 GRADING & PROOF", "41": "🔍 GRADING & PROOF",
     "56": "🔍 GRADING & PROOF", "65": "🔍 GRADING & PROOF",
@@ -26,7 +27,7 @@ PAGES = {
     "70": "🎼 CONDUCTOR", "71": "🎼 CONDUCTOR", "72": "🎼 CONDUCTOR", "73": "🎼 CONDUCTOR", "74": "🎼 CONDUCTOR",
     "75": "🎼 CONDUCTOR", "79": "🎼 CONDUCTOR", "81": "🎼 CONDUCTOR", "83": "🎼 CONDUCTOR", "76": "💼 INVESTOR RELATIONS", "77": "💼 INVESTOR RELATIONS", "78": "💼 INVESTOR RELATIONS",
 }
-FIRST_IN_SECTION = ("79", "81")   # Dec 1 (owner): Options for you, then the Owner's card, lead the desk
+FIRST_IN_SECTION = ("79", "81", "87")   # Dec 1 (owner): Options for you, then the Owner's card, lead the desk
 SECTION_ORDER = ("🔐 OWNER OFFICE", "🎼 CONDUCTOR", "📒 MONEY", "🔍 GRADING & PROOF", "📣 OPS & CONTENT",
                  "💼 INVESTOR RELATIONS")
 SECRET = "OWNER_OFFICE_PASSWORD"

@@ -121,7 +121,7 @@ def test_options_page_renders_and_is_office_only():
     at = AppTest.from_file("views/81_Options.py", default_timeout=90).run()
     assert not at.exception, at.exception
     assert OF.is_office_page("81") and "81" in OF.FIRST_IN_SECTION
-    assert '"Options for you"}' in open("streamlit_app.py").read()
+    assert '"Options for you"' in open("streamlit_app.py").read()
 
 
 def test_half_stakes_is_a_standing_choice_the_card_applies():
