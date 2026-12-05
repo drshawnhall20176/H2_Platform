@@ -60,13 +60,25 @@ def plays(saved_by_sport: Dict[str, Optional[Dict]], started: Optional[Callable]
     return out
 
 
+def _be(price) -> float:
+    """The share of plays a price must win to break even (implied chance); 0 when unknown."""
+    try:
+        a = float(price)
+    except (TypeError, ValueError):
+        return 0.0
+    if -100 < a < 100:
+        return 0.0
+    return 100 / (a + 100) if a > 0 else -a / (-a + 100)
+
+
 def record(today: date, days: int = 30, sports_: Iterable[str] = None, load=None, grade=None) -> Dict[str, Dict]:
     """{tier: {"n", "w", "units"}} -- every pocket play the rule would have listed on each saved scan (one per player
     and day, his best), one unit each at the price shown, graded from the box scores."""
     import long_shots_scan as LSS
     load = load or (lambda sp, d: LSS.load(sp, d, live=False))
     grade = grade or LSS.grade_saved
-    out: Dict[str, Dict] = {PROVEN: {"n": 0, "w": 0, "units": 0.0}, UNPROVEN: {"n": 0, "w": 0, "units": 0.0}}
+    out: Dict[str, Dict] = {PROVEN: {"n": 0, "w": 0, "units": 0.0, "be": 0.0},
+                            UNPROVEN: {"n": 0, "w": 0, "units": 0.0, "be": 0.0}}
     for sp in (sports_ or LSS.SPORTS):
         for i in range(1, days + 1):
             d = (today - timedelta(days=i)).isoformat()
@@ -80,6 +92,7 @@ def record(today: date, days: int = 30, sports_: Iterable[str] = None, load=None
                     continue
                 t = out[r.get("tier") or tier(r, sp)]
                 t["n"] += 1
+                t["be"] += _be(r.get("Price"))                  # Dec 5: the hit rate the price needs, summed
                 if r["Hit"] == "✅":
                     t["w"] += 1
                     t["units"] += float(r.get("Price") or 0) / 100

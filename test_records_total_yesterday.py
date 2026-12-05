@@ -47,6 +47,8 @@ def test_long_shots_record_grades_each_day_once(monkeypatch):
         return [dict(rows[0], Hit="✅"), dict(rows[1], Hit="❌")]
     get, save = store.get, store.__setitem__
     r = LSS.record("2026-12-05", ("NBA", "NHL"), days=2, get=get, save=save, grade=grade)
-    assert r["yday"] == {"w": 1, "l": 1, "units": 2.0} and r["total"] == {"w": 2, "l": 2, "units": 4.0}   # +300 hit, -1
+    core = lambda d: {k: d[k] for k in ("w", "l", "units")}                       # noqa: E731
+    assert core(r["yday"]) == {"w": 1, "l": 1, "units": 2.0} and core(r["total"]) == {"w": 2, "l": 2, "units": 4.0}
+    assert round(r["yday"]["be"], 3) == round(0.25 + 0.2, 3)                      # +300 and +400 break-evens
     LSS.record("2026-12-05", ("NBA", "NHL"), days=2, get=get, save=save, grade=grade)
     assert sorted(graded_days) == ["2026-12-03", "2026-12-04"]                 # saved: never graded twice

@@ -27,7 +27,8 @@ def test_record():
     saved = {"rows": [_r("Irving", "Rush Yards", 1000, 0.1, 0.1, 100, 84.5)]}
     grade = lambda rows, sp, d: [dict(r, Hit="✅" if d.endswith("29") else "❌") for r in rows]   # noqa: E731
     rec = PK.record(date(2026, 11, 30), days=3, sports_=["NFL"], load=lambda sp, d: saved, grade=grade)
-    assert rec[PK.PROVEN] == {"n": 3, "w": 1, "units": 10.0 - 2}
+    assert {k: rec[PK.PROVEN][k] for k in ("n", "w", "units")} == {"n": 3, "w": 1, "units": 10.0 - 2}
+    assert rec[PK.PROVEN]["be"] > 0                                    # Dec 5: the hit rate the prices need, summed
     assert rec[PK.UNPROVEN]["n"] == 0
 
 
