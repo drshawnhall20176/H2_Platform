@@ -29,3 +29,9 @@ jobs:
               v = model_store.get_setting('memory:' + a)
               print(a, json.dumps(v, default=str)[:300])
           PY
+      - name: Diagnostic script (tools/scrub.py)
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: PYTHONPATH=. python tools/scrub.py
