@@ -7,7 +7,7 @@ rows = [r for r in OF.rows_between(OF.BASELINE_DAY, "2026-12-04") if r.get("resu
 print("ROWS", len(rows), "apps", sorted({r.get("app") or r.get("book") for r in rows}))
 print("SAMPLE", [(r.get("sport"), r.get("market"), r.get("side"), r.get("line"), r.get("price")) for r in rows[:3]])
 idx_cache = {}
-hit = 0; own = best = 0.0; miss = []; gains = []
+dbg = []; hit = 0; own = best = 0.0; miss = []; gains = []
 def units(res, a):
     a = float(a); d = 1 + (a / 100 if a > 0 else 100 / -a)
     return d - 1 if res == "win" else -1.0
@@ -36,6 +36,9 @@ for r in rows:
     cands = [s["price"] for s in snaps if s.get("side") == r.get("side") and s.get("line") is not None
              and abs(float(s["line"]) - float(r["line"])) < 1e-9 and s.get("price") is not None
              and (not ko or str(s.get("captured_at")) < ko.replace("+00:00", ""))]
+    if snaps and len(dbg) < 6:
+        dbg.append((r.get("market"), r.get("side"), r.get("line"), ko[:16], sorted({(x.get("side"), x.get("line")) for x in snaps})[:8],
+                    min(str(x.get("captured_at")) for x in snaps)[:16], max(str(x.get("captured_at")) for x in snaps)[:16]))
     p0 = r.get("price") if r.get("price") is not None else OF.leg_price(r.get("app")) or -122
     own += units(r["result"], p0)
     if cands:
@@ -46,6 +49,7 @@ for r in rows:
         bp = float(p0)
     best += units(r["result"], bp)
 print("SNAP MARKETS", mk)
+for x in dbg: print("DBG", x)
 print("MISS sample", sorted(set(miss))[:12])
 print("PRICE GAIN avg cents", round(sum(gains) / len(gains), 1) if gains else None, "better on", sum(g > 0 for g in gains))
 print("MATCHED", hit, "of", len(rows), "| units own", round(own, 2), "best", round(best, 2))
