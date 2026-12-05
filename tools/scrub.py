@@ -9,8 +9,10 @@ pts = [p for p in pts if str(p.get("at", ""))[:16] >= "2026-12-04T13:00"]
 print("POINTS", len(pts))
 tot = {}
 for i, p in enumerate(pts):
-    if i % 3 == 0 or p.get("rss_mb", 0) >= 1700:
-        print("PT", str(p.get("at"))[:16], "rss", p.get("rss_mb"), "peak", p.get("peak_mb"), "sess", p.get("sessions"), "pid", p.get("pid"))
+    if i == 0:
+        print("KEYS", sorted(p.keys()))
+    if i % 4 == 0:
+        print("PT", str(p.get("at"))[:16], {k: v for k, v in p.items() if k not in ("at", "grew", "tables")})
     for g in p.get("grew") or []:
         try:
             pg, runs, mb = g
