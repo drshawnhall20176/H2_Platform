@@ -15,6 +15,28 @@ ET = pytz.timezone("US/Eastern")
 C.base_css()
 C.page_header("🎰", "Long-shot finder",
               "Side bets from every player's alt ladder — singles and same-game parlays — at pocket stakes")
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _hist(d):
+    return PS.history(datetime.fromisoformat(d).date())
+
+
+def _ls_sum(boards):
+    r = PS.record(boards)
+    return {"w": r["s_w"] + r["p_won"], "l": (r["s_n"] - r["s_w"]) + (r["p_n"] - r["p_won"]),
+            "units": r["s_units"] + r.get("p_units", 0.0)}
+
+
+try:                                                            # Dec 5 (owner): the total record and yesterday's
+    _ls_day = datetime.now(pytz.timezone("US/Eastern")).date().isoformat()
+    _ls_h = _hist(_ls_day)
+    _ls_y = C.yesterday_et()
+    C.record_pair(_ls_sum(_ls_h), _ls_sum([b for b in _ls_h if str(b.get("_key", "")).endswith(_ls_y)]),
+                  total_label="Record (30 days)",
+                  total_help="Board singles and parlays, one unit each at the price shown, last 30 days")
+except Exception:                                               # noqa: BLE001
+    pass
 st.caption("The bot reads the full alt ladders (the same rungs and honest chances the player cards show), not only the "
            "+400 list. **Singles:** rungs worth more than their price. **Same-game parlays:** one or two value long "
            "shots as anchors, plus the likeliest pieces of the same game script. Side bets only — most of these lose, "
@@ -117,9 +139,6 @@ with tab_s:
                 st.error(f"Couldn't log them ({type(exc).__name__}: {str(exc)[:140]}).")
 
 with tab_r:
-    @st.cache_data(ttl=3600, show_spinner=False)
-    def _hist(d):
-        return PS.history(datetime.fromisoformat(d).date())
     rec = PS.record(_hist(day))
     if not (rec["s_n"] or rec["p_n"]):
         st.info("No graded boards yet — the first ones are graded the morning after their games.")

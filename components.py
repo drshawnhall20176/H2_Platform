@@ -1043,3 +1043,72 @@ def hit_miss_breakdown(rows, result_key: str, chance_key: Optional[str] = None, 
                        "that range; well above = the model undersold it, well below = oversold. Small ranges are noisy.")
         else:
             c2.caption("No chance was saved with these picks, so there's no range breakout — just the split.")
+
+
+# --------------------------------------------------------------------------- Dec 5: total record + yesterday
+def yesterday_et() -> str:
+    """Yesterday's date (US/Eastern) as YYYY-MM-DD."""
+    from datetime import timedelta
+    import pytz
+    return (datetime.now(pytz.timezone("US/Eastern")) - timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def _wl(w: int, l: int, p: int = 0) -> str:
+    return f"{w}–{l}" + (f"–{p}" if p else "")
+
+
+def record_pair(total: Dict, yday: Dict, day: Optional[str] = None, total_label: str = "Record (total)",
+                total_help: Optional[str] = None, cols=None) -> None:
+    """Dec 5 (owner: "on areas of the platform where picks are generated ... I need the total wins and losses and the
+    wins and losses from yesterday so I can track"): two metrics side by side. Each dict: w, l, and optional p (pushes)
+    and units (shown as the metric's delta)."""
+    day = day or yesterday_et()
+    c1, c2 = cols if cols else st.columns(2)
+
+    def _delta(d):
+        u = d.get("units")
+        return None if u is None or not (d.get("w") or d.get("l")) else f"{u:+.2f} u"
+    c1.metric(total_label, _wl(total.get("w", 0), total.get("l", 0), total.get("p", 0)), delta=_delta(total),
+              help=total_help)
+    yd = datetime.strptime(day, "%Y-%m-%d")
+    has = (yday.get("w") or 0) + (yday.get("l") or 0) + (yday.get("p") or 0)
+    c2.metric(f"Yesterday ({yd:%a %b %-d})", _wl(yday.get("w", 0), yday.get("l", 0), yday.get("p", 0)) if has else "—",
+              delta=_delta(yday), help="Graded picks from yesterday's games")
+
+
+@st.cache_data(ttl=1800, show_spinner=False, max_entries=2)
+def tracked_groups_record(yday: str) -> List[Dict]:
+    """The tracked pick groups (picks_performance.GROUPS: 🧪 close-gap, 💰 money props, 💰 money game lines): per group
+    {label, total, yday}, each {w, l, p, units}. Small: summaries only are kept."""
+    import picks_performance as PP
+
+    def s(ps):
+        x = PP.summary(ps)
+        return {"w": x["wins"], "l": x["losses"], "p": x["pushes"], "units": x["units"]}
+    out = []
+    for g in PP.GROUPS:
+        try:
+            allp = PP.ledger_picks(g["kind"], g["sports"], g["from"], yday)
+        except Exception:                                       # noqa: BLE001
+            continue
+        out.append({"label": g["label"], "total": s(allp), "yday": s([p for p in allp if p["day"] == yday])})
+    return out
+
+
+def tracked_groups_pair(title: str = "Tracked picks") -> None:
+    """The combined total + yesterday of the tracked groups, with each group's line under it."""
+    yd = yesterday_et()
+    try:
+        groups = tracked_groups_record(yd)
+    except Exception:                                           # noqa: BLE001
+        groups = []
+    if not groups:
+        return
+
+    def add(key):
+        return {k: sum(g[key].get(k, 0) for g in groups) for k in ("w", "l", "p", "units")}
+    record_pair(add("total"), add("yday"), yd, total_label=f"{title} (total)",
+                total_help="Every graded pick since each group started, one unit each at its price")
+    st.caption(" · ".join(f"{g['label']}: {_wl(g['total']['w'], g['total']['l'], g['total']['p'])} total, "
+                          f"yesterday {_wl(g['yday']['w'], g['yday']['l'], g['yday']['p']) if g['yday']['w'] + g['yday']['l'] + g['yday']['p'] else '—'}"
+                          for g in groups))
