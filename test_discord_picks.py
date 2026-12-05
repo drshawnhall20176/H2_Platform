@@ -160,3 +160,15 @@ def test_the_prior_day_sits_beside_the_total(monkeypatch):
     assert not at.exception, [e.value for e in at.exception]
     m = {x.label.split(" (")[0]: x.value for x in at.metric}
     assert m["Record"] == "2–1" and m["Yesterday"] == "1–1"
+
+
+def test_a_big_gap_is_never_kept_or_swapped_to():
+    # Dec 5 (owner: "no need to continue carrying failing edges through Christmas")
+    big = dict(PICK, chance=0.70, price=-122)                          # 70% vs ~55% implied: 15 points
+    d = DP.decide(big, [_read("Pts+Ast", [12, 14, 9, 11, 13, 8, 15, 12, 7, 11])])
+    assert d["action"] == "skip" and d["why"].startswith("🚩")
+    ok = dict(PICK, chance=0.62, price=-122)                           # 7 points: kept as before
+    assert DP.decide(ok, [_read("Pts+Ast", [12, 14, 9, 11, 13, 8, 15, 12, 7, 11])])["action"] == "keep"
+    reads = [_read("Pts+Ast", MIXED), _read("Rebounds", [9, 8, 10, 7, 9, 8, 11, 9, 10, 8], line=6.5, chance=0.80)]
+    reads[1]["price"] = -110                                           # the only swap is a 28-point gap: no swap
+    assert DP.decide(PICK, reads)["action"] == "skip"

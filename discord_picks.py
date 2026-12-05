@@ -30,6 +30,7 @@ FLIP_RATE = 0.6
 FLIP_ALL_RATE = 0.55
 SWAP_CHANCE = 0.60
 SWAP_RATE = 0.6
+BIG_GAP = 0.10                    # Dec 5 (owner): a model chance 10+ points above the book's is likelier a model error
 COIN_HI = 0.6                     # Dec 3 (owner): a keep backed by 50-59% of his games is a coin flip -- a suggested pass
 SPORTS = ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB")
 CAPTURE_EVERY = 300
@@ -97,6 +98,36 @@ def _chance(r: Dict) -> Optional[float]:
         return None
 
 
+def gap(chance, price) -> Optional[float]:
+    """Model chance minus the price's implied chance (None when either is missing)."""
+    try:
+        c, a = float(chance), float(price)
+    except (TypeError, ValueError):
+        return None
+    if -100 < a < 100:
+        return None
+    return c - (100 / (a + 100) if a > 0 else -a / (-a + 100))
+
+
+def _price_of(p: Dict):
+    if p.get("price") is not None:
+        return p.get("price")
+    try:
+        import official as OF
+        return OF.leg_price(p["app"]) if p.get("app") else None
+    except Exception:                                           # noqa: BLE001
+        return None
+
+
+def big_gap(p: Dict) -> bool:
+    """Dec 5 (owner: "no need to continue carrying failing edges through Christmas"): the model 10+ points above the
+    book -- on the official record Dec 2-4 those went 3-6 while 4-10 point edges hit 55-69%. The sharp market is usually
+    right when it disagrees that much, so the 📣 picks don't keep or swap to one (the official record still carries it:
+    it is the control, measured unchanged)."""
+    g = gap(p.get("earned") if p.get("earned") is not None else p.get("chance"), _price_of(p))
+    return g is not None and g > BIG_GAP
+
+
 def decide(pick: Dict, reads: Sequence[Dict]) -> Dict:
     """One official pick + the model's reads for that sport -> {"action": keep/flip/swap/skip, "row": the 📣 pick or
     None, "why": text, "trend": rate}. Reads: the day's model reads (todays_best.load_reads) -- values newest first."""
@@ -108,7 +139,8 @@ def decide(pick: Dict, reads: Sequence[Dict]) -> Dict:
     base = {k: pick.get(k) for k in ("sport", "player", "pid", "game", "kickoff", "time", "app", "book")}
     base["from_pick"] = pick.get("pick")
     r10 = rate(values, line, side)
-    if r10 is None or r10 >= KEEP_RATE:                         # no trend to argue with, or it agrees: the record stands
+    flagged = big_gap(pick)
+    if not flagged and (r10 is None or r10 >= KEEP_RATE):       # no trend to argue with, or it agrees: the record stands
         why = WHY["keep"] if r10 is not None else "Official pick (no recent games to check)"
         g = games(values, line)
         row = dict(base, market=pick.get("market"), side=side, line=line, price=pick.get("price"),
@@ -128,6 +160,8 @@ def decide(pick: Dict, reads: Sequence[Dict]) -> Dict:
             continue
         ch = _chance(r)
         t = rate(r.get("values") or [], r.get("line"), r.get("side"))
+        if big_gap(r):
+            continue
         if ch is not None and ch >= SWAP_CHANCE and t is not None and t >= SWAP_RATE and (best is None or ch > best[0]):
             best = (ch, t, r)
     if best:
@@ -138,6 +172,9 @@ def decide(pick: Dict, reads: Sequence[Dict]) -> Dict:
                    flag=flag(t, g),
                    pick=f"{pick.get('player')} {r.get('market')} {r.get('side')} {float(r['line']):g}")
         return {"action": "swap", "row": row, "why": WHY["swap"], "trend": t}
+    if flagged:
+        return {"action": "skip", "row": None, "trend": r10,
+                "why": "🚩 Big gap: the model is 10+ points above the book — likelier a model error than an edge"}
     return {"action": "skip", "row": None, "why": "His recent games don't back the pick, the other side or another prop",
             "trend": r10}
 

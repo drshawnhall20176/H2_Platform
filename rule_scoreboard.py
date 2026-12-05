@@ -44,7 +44,9 @@ LABELS = {"money_props": "💰 Money props", "lock": "🔒 Most probable", "mone
           "official_all": "📋 Official record (all)", "official_overs": "🧪 Official record, Overs only",
           "official_no_nhl": "🧪 Official record without NHL", "discord_all": "📣 Discord picks (all)",
           "discord_no_few": "🧪 Discord picks without 🩹 few-games picks",
-          "official_best_price": "💲 Official record at the best book price when posted"}
+          "official_best_price": "💲 Official record at the best book price when posted",
+          "official_edge_cap": "🧪 Official record, model no more than 10 points above the book",
+          "official_market_agrees": "🧪 Official record, price didn't get cheaper before the game"}
 # Dec 4 (owner, "yes"): three splits of the official record and the 📣 picks, measured FORWARD from today beside their
 # full records -- Dec 2-3 suggested Overs (17-8) beat Unders (27-34), NHL (3-9) drags, and 🩹 few-games picks went 1-3.
 # Paper only: never MANAGED, so no gate moves them and nothing members see changes. Decided at the Christmas check-up.
@@ -136,7 +138,8 @@ def from_official_splits(start: str, end: str, get=None) -> Dict[str, List]:
     import discord_picks as DP
     import official as OF
     out: Dict[str, List] = {k: [] for k in ("official_all|ALL", "official_overs|ALL", "official_no_nhl|ALL",
-                                            "discord_all|ALL", "discord_no_few|ALL", "official_best_price|ALL")}
+                                            "discord_all|ALL", "discord_no_few|ALL", "official_best_price|ALL",
+                                            "official_edge_cap|ALL", "official_market_agrees|ALL")}
 
     def pick(r):
         price = r.get("price")
@@ -149,6 +152,15 @@ def from_official_splits(start: str, end: str, get=None) -> Dict[str, List]:
         for r in PSH.priced(graded):
             out["official_best_price|ALL"].append(_p(r.get("_day") or "", r["result"] == "win",
                                                      r["best_price"] if r.get("best_price") is not None else -122))
+            if not r.get("moved_against"):                      # Dec 5: the market didn't move against the pick
+                out["official_market_agrees|ALL"].append(pick(r))
+    except Exception as exc:                                    # noqa: BLE001
+        print(f"official_best_price: failed ({type(exc).__name__})")
+    try:                                                        # Dec 5: the edge cap, at the record's own prices
+        import discord_picks as _DPX
+        for r in graded:
+            if not _DPX.big_gap(r):
+                out["official_edge_cap|ALL"].append(pick(r))
     except Exception as exc:                                    # noqa: BLE001
         print(f"official_best_price: failed ({type(exc).__name__})")
     for r in graded:
