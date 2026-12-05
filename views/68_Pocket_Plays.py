@@ -14,6 +14,26 @@ import pocket as PK
 
 C.base_css()
 C.page_header("👝", "Pocket Plays", "Small-stake long shots worth their price on a normal night — a few dollars each")
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner="Grading the pocket plays' record (the first look each morning takes a "
+                                         "minute)…", max_entries=2)
+def _rec(d, days=30):
+    return PK.record(date.fromisoformat(d), days=days)
+
+
+def _pk_sum(r):
+    return {"w": sum(v["w"] for v in r.values()), "l": sum(v["n"] - v["w"] for v in r.values()),
+            "units": sum(v["units"] for v in r.values())}
+
+
+_pk_today = datetime.now(pytz.timezone("US/Eastern")).date().isoformat()
+try:                                                            # Dec 5 (owner): the total record and yesterday's
+    _pk_all = _rec(_pk_today)
+    C.record_pair(_pk_sum(_pk_all), _pk_sum(_rec(_pk_today, 1)), total_label="Record (30 days)",
+                  total_help="Every pocket play the rule listed in the last 30 days, one unit each at its price")
+except Exception:                                               # noqa: BLE001
+    _pk_all = None
 st.caption("A pocket play is a long shot (+400 or longer) that is still worth its price after the long shots' own "
            "record is counted, where the model and the book agree on his usual night (no \"check news\" flags) and the "
            "game hasn't started. **✅ Proven market** = a market whose long shots have made money (NFL and college "
@@ -87,12 +107,9 @@ if _all:
 
 with st.expander("📒 Pocket plays' record (last 30 days)"):
     st.caption("The same rule replayed on every saved scan, one unit a play at the price shown, graded from the box "
-               "scores. Reading 30 days of box scores takes a minute the first time.")
-    if st.button("Load the record", key="pocket_rec"):
-        @st.cache_data(ttl=6 * 3600, show_spinner="Grading 30 days of pocket plays…")
-        def _rec(d):
-            return PK.record(date.fromisoformat(d))
-        _r = _rec(_day)
+               "scores.")
+    if _pk_all is not None:
+        _r = _pk_all
         _cl.auto_table(pd.DataFrame([{"Market": k, "Plays": v["n"], "Hits": v["w"],
                                     "Units": round(v["units"], 1),
                                     "Return per play": (v["units"] / v["n"]) if v["n"] else None}

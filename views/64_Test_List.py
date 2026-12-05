@@ -23,6 +23,7 @@ C.base_css()
 C.page_header("🎯", "Test list",
               "Every 🃏 Bet, 💰 Money pick and 🧪 close-gap pick on today's boards, every sport, in one list — the "
               "picks you're testing, and nothing else. Follows the boards as the lines move.")
+C.tracked_groups_pair("Tested picks")                           # Dec 5 (owner): the total record and yesterday's
 
 _now = datetime.now(ET)
 c1, c2, c3 = st.columns([1, 2, 1])

@@ -21,6 +21,7 @@ ET = pytz.timezone("US/Eastern")
 C.base_css()
 C.page_header("📋", "Owner's card",
               "Every pick the tool is suggesting today, with the conductor's call — bet, small test, paper or skip")
+C.tracked_groups_pair("Card picks")                             # Dec 5 (owner): the total record and yesterday's
 _now = datetime.now(ET)
 day = _now.date().isoformat()
 
