@@ -1,24 +1,23 @@
-"""Dec 4 evening: saved long-shot scans, NBA + NHL, +400 or longer, games not started (model data)."""
+"""Dec 4 game night: members' memory recorder since the tennis-fix reboot (sizes/counts only)."""
 import os, sys; sys.path.insert(0, os.getcwd())
-from datetime import datetime, timezone
-import long_shots_scan as S
-now = datetime.now(timezone.utc)
-for sp in ("NHL",):
-    sv = S.load(sp, "2026-12-04")
-    print("SCAN", sp, (sv or {}).get("at"), len(S.sorted_rows(sv)))
-    for r in S.sorted_rows(sv):
+import model_store as MS
+import cache_guard as CG
+h = MS.get_setting(CG.HISTORY_KEY.format(audience="public") if "{" in CG.HISTORY_KEY else CG.HISTORY_KEY + ":public", None) \
+    or MS.get_setting("memory_history:public", None) or []
+pts = h.get("points", h) if isinstance(h, dict) else h
+pts = [p for p in pts if str(p.get("at", ""))[:16] >= "2026-12-04T13:00"]
+print("POINTS", len(pts))
+tot = {}
+for i, p in enumerate(pts):
+    if i % 3 == 0 or p.get("rss_mb", 0) >= 1700:
+        print("PT", str(p.get("at"))[:16], "rss", p.get("rss_mb"), "peak", p.get("peak_mb"), "sess", p.get("sessions"), "pid", p.get("pid"))
+    for g in p.get("grew") or []:
         try:
-            pr = float(r.get("price") or 0)
-        except (TypeError, ValueError):
+            pg, runs, mb = g
+        except Exception:
             continue
-        if pr < 400:
-            continue
-        print("LS", sp, "|", r.get("time"), "|", r.get("pick") or f"{r.get('player')} {r.get('market')} {r.get('side')} {r.get('line')}",
-              "|", f"{pr:+.0f}", "|", r.get("book_name") or r.get("bookmaker") or "", "| honest", r.get("chance") or r.get("honest"),
-              "| book", r.get("implied") or r.get("book"), "| value", r.get("value") or r.get("edge"), "| agrees", S.agrees(r), "|", r.get("game"))
-import injury_check as IC
-for nm in ("Joel Embiid", "Stephon Castle", "VJ Edgecombe", "LeBron James"):
-    try:
-        print("INJ", nm, IC.status("NBA", nm))
-    except Exception as e:
-        print("INJ", nm, "err", type(e).__name__)
+        t = tot.setdefault(pg, [0, 0.0]); t[0] += runs; t[1] += mb
+for pg, (runs, mb) in sorted(tot.items(), key=lambda x: -x[1][1])[:12]:
+    print("GREW", pg, "runs", runs, "MB", round(mb, 1), "per run", round(mb / runs, 2) if runs else None)
+m = MS.get_setting("memory:public", None) or {}
+print("NOW", {k: m.get(k) for k in ("at", "rss_mb", "peak_mb", "clears", "sessions")})
