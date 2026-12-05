@@ -468,12 +468,18 @@ def day_record(sport: str, day: str, get=None, save=None, grade=None) -> Dict:
         got = get(key)
     except Exception:                                           # noqa: BLE001
         got = None
-    if got:
+    if got and "be" in got:                                     # Dec 5: summaries saved before "be" are re-graded once
         return got
     picks = _lead_rows(load(sport, day, live=False))
     graded = (grade or grade_saved)(picks, sport, day) if picks else []
-    out = {"w": 0, "l": 0, "units": 0.0, "open": 0}
+    out = {"w": 0, "l": 0, "units": 0.0, "open": 0, "be": 0.0}
     for r in graded:
+        if r.get("Hit") in ("✅", "❌"):
+            try:
+                a = float(r.get("Price"))
+                out["be"] += (100 / (a + 100) if a > 0 else -a / (-a + 100)) if abs(a) >= 100 else 0.0
+            except (TypeError, ValueError):
+                pass
         if r.get("Hit") == "✅":
             out["w"] += 1
             out["units"] += float(r.get("Price") or 0) / 100
@@ -494,7 +500,7 @@ def record(today: str, sports_: Sequence[str] = SPORTS, days: int = 30, get=None
     """{"total": {w, l, units}, "yday": {w, l, units}} over the last `days` days (yesterday back)."""
     from datetime import date, timedelta
     t0 = date.fromisoformat(today)
-    tot, yd = {"w": 0, "l": 0, "units": 0.0}, {"w": 0, "l": 0, "units": 0.0}
+    tot, yd = {"w": 0, "l": 0, "units": 0.0, "be": 0.0}, {"w": 0, "l": 0, "units": 0.0, "be": 0.0}
     for i in range(1, days + 1):
         d = (t0 - timedelta(days=i)).isoformat()
         for sp in sports_:
@@ -503,4 +509,5 @@ def record(today: str, sports_: Sequence[str] = SPORTS, days: int = 30, get=None
                 acc["w"] += r.get("w", 0)
                 acc["l"] += r.get("l", 0)
                 acc["units"] += r.get("units", 0.0)
+                acc["be"] += r.get("be", 0.0)
     return {"total": tot, "yday": yd}

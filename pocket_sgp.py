@@ -266,12 +266,14 @@ def record(boards: Iterable[Dict]) -> Dict:
     """One unit a pick at its price: singles and parlays; near = parlays that missed by exactly one leg."""
     dec = _lt().dec
     out = {"s_n": 0, "s_w": 0, "s_units": 0.0, "p_n": 0, "p_won": 0, "p_units": 0.0, "p_near": 0, "legs": 0,
-           "legs_hit": 0, "legs_expected": 0.0}
+           "legs_hit": 0, "legs_expected": 0.0, "s_be": 0.0, "p_be": 0.0}    # Dec 5: break-even sums
     for b in boards or []:
         for s in b.get("singles") or []:
             if s.get("Hit") not in ("✅", "❌"):
                 continue
             out["s_n"] += 1
+            _d = dec(s.get("Price"))
+            out["s_be"] += (1 / _d) if _d else 0.0
             if s["Hit"] == "✅":
                 out["s_w"] += 1
                 out["s_units"] += (dec(s.get("Price")) or 1) - 1
@@ -286,6 +288,7 @@ def record(boards: Iterable[Dict]) -> Dict:
             if p.get("result") not in ("win", "loss"):
                 continue
             out["p_n"] += 1
+            out["p_be"] += (1 / p["dec"]) if p.get("dec") else 0.0
             if p["result"] == "win":
                 out["p_won"] += 1
                 out["p_units"] += (p.get("dec") or 1) - 1
