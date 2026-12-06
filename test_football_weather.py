@@ -50,3 +50,26 @@ def test_labels():
     assert FW.label({"wind": 17, "temp": 38, "code": 73}).endswith("⚠️") and "🌨️ Snow 38°F 🥶" in FW.label({"wind": 17, "temp": 38, "code": 73})
     assert FW.label(None) == "—"
     assert FW.label_for("NBA", "2026-11-08", "A @ B") == ""
+
+
+# Dec 6 (owner): kickoff time beside each game's weather
+def test_kickoff_et_from_slate_entry():
+    import football_weather as FW
+    assert FW.kickoff_et({"kickoff": "2026-12-05T21:00Z"}) == "4:00 PM ET"
+    assert FW.kickoff_et({"kickoff": "2026-12-06T01:00Z"}) == "8:00 PM ET"
+    assert FW.kickoff_et({}) == "" and FW.kickoff_et(None) == ""      # older saved slates carry no kickoff
+
+
+def test_kickoff_for_matches_game_label(monkeypatch):
+    import football_weather as FW
+    sl = [{"home": {"georgia", "uga"}, "away": {"texas", "tex"}, "indoor": False, "kickoff": "2026-12-05T21:00Z"}]
+    monkeypatch.setattr(FW, "slate", lambda sport, d: sl)
+    assert FW.kickoff_for("NCAAF", "2026-12-05", "Texas @ Georgia") == "4:00 PM ET"
+    assert FW.kickoff_for("NCAAF", "2026-12-05", "UCLA @ Indiana") == ""
+    assert FW.kickoff_for("NBA", "2026-12-05", "Texas @ Georgia") == ""
+
+
+def test_kickoff_sort_earliest_first():
+    import components as C
+    times = ["8:00 PM ET", "", "12:00 PM ET", "4:00 PM ET", "11:30 AM ET"]
+    assert sorted(times, key=C._kickoff_sort) == ["11:30 AM ET", "12:00 PM ET", "4:00 PM ET", "8:00 PM ET", ""]

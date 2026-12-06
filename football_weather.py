@@ -195,6 +195,30 @@ def label_for(sport: str, date_str: str, game: str) -> str:
         return "—"
 
 
+def kickoff_et(wx: Optional[Dict]) -> str:
+    """'4:00 PM ET' from a slate entry's ESPN kickoff ('' when unknown -- older saved slates carry no kickoff)."""
+    when = (wx or {}).get("kickoff")
+    if not when:
+        return ""
+    try:
+        from zoneinfo import ZoneInfo
+        ko = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York"))
+    except (ValueError, TypeError):
+        return ""
+    return ko.strftime("%I:%M %p").lstrip("0") + " ET"
+
+
+def kickoff_for(sport: str, date_str: str, game: str) -> str:
+    """Kickoff time (ET) for a game label 'Away @ Home' on the date ('' when unknown)."""
+    if sport not in PATHS or " @ " not in str(game or ""):
+        return ""
+    try:
+        away, home = [x.strip() for x in str(game).split(" @ ", 1)]
+        return kickoff_et(for_game(slate(sport, date_str), home, away))
+    except Exception:                                           # noqa: BLE001
+        return ""
+
+
 def _names(team: Dict) -> set:
     t = team.get("team") or {}
     return {str(x).lower() for x in (t.get("abbreviation"), t.get("displayName"), t.get("shortDisplayName"),
@@ -220,7 +244,8 @@ def slate(sport: str, date_str: str, fetch: Callable = _http) -> list:
                 continue
             v = comp.get("venue") or {}
             rec = {"home": _names(home), "away": _names(away), "indoor": bool(v.get("indoor")),
-                   "venue": v.get("fullName"), "wind": None, "temp": None}
+                   "venue": v.get("fullName"), "wind": None, "temp": None,
+                   "kickoff": ev.get("date")}                   # Dec 6: owner wants the kickoff time beside the weather
             if not rec["indoor"]:
                 todo.append((rec, v.get("address") or {}, ev.get("date")))
             out.append(rec)
