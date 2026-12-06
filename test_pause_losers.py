@@ -5,6 +5,7 @@ import props_engine as PE
 
 def test_evidence_paused_markets():
     assert PG.paused("NBA", "Total") and PG.paused("NCAAF", "Spread") and PG.paused("NCAAMB", "Total")
+    assert PG.paused("NHL", "Spread")                           # puck line: 60% hit against 65% needed
     assert not PG.paused("NCAAMB", "Spread")
 
 

@@ -71,7 +71,8 @@ def market_side(r: Dict) -> Optional[float]:
 # Dec 6 (owner OK, research/edge_hunt.py over 4,357 graded game leans): these lean types lose clearly -- NBA totals 41%
 # of 217 (-47u), college football spreads 45% of 263 (-36u), college basketball totals 51% of 1,389 (-28u) at -110.
 # Paused like an owner pause: still shown as the model's read, never as a pick. Revisit when a forward record says so.
-EVIDENCE_PAUSED = {"NBA|Total", "NCAAF|Spread", "NCAAMB|Total"}
+EVIDENCE_PAUSED = {"NBA|Total", "NCAAF|Spread", "NCAAMB|Total",
+                   "NHL|Spread"}    # Dec 6: puck-line leans hit 60% of 169 but their prices need 65% (-13u, both halves)
 # ... and the model's spread lean on the HOME team (43-47% in NCAAMB, NCAAF and the NBA: home court overrated --
 # the Fordham anomaly at scale). Road and underdog leans are the paper test (rule_scoreboard lean_road_mid / lean_dog).
 HOME_SPREAD_PAPER = ("NCAAMB", "NCAAF", "NBA")
