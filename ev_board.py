@@ -240,6 +240,29 @@ def record(rows: Iterable[Dict]) -> Dict:
     return {"n": n, "w": w, "l": n - w, "units": units, "roi": units / n if n else None}
 
 
+# Dec 6 (owner: "one thing that we are missing is the win/loss tracking on the best prices page"): the board's total
+# record since v2 rows began and yesterday's, with the break-even sum the Records scoreboard's stoplight needs
+SINCE = "2026-11-29"
+
+
+def _be(price) -> float:
+    d = _dec(price)
+    return 1 / d if d else 0.5238
+
+
+def record_pair(rows: Iterable[Dict], yday: str, offshore: bool = False) -> Dict:
+    """{"total": {w, l, p, units, be, n}, "yday": {...}} -- one unit a row at the price it first showed. Offshore rows
+    only with offshore=True (the board hides them by default)."""
+    keep = [r for r in rows if r.get("result") in ("win", "loss") and int(r.get("v") or 1) >= VER
+            and (offshore or r.get("book") not in OFFSHORE)]
+
+    def tally(xs):
+        rec = record(xs)
+        return {"w": rec["w"], "l": rec["l"], "p": 0, "units": rec["units"], "n": rec["n"],
+                "be": sum(_be(r.get("price")) for r in xs)}
+    return {"total": tally(keep), "yday": tally([r for r in keep if str(r.get("day"))[:10] == str(yday)[:10]])}
+
+
 # --------------------------------------------------------------------------- Dec 1 (owner: industry items 1-2)
 SHARP = ("novig", "prophetx", "pinnacle", "fanduel")
 SHARP_GAP = 0.03          # the sharp books' no-vig chance this far from the retail books' consensus

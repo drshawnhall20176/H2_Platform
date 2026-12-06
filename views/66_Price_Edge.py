@@ -241,6 +241,21 @@ def _record(since, off):
     return EV.record(r for r in EV.load(since) if off or r.get("book") not in EV.OFFSHORE)
 
 
+@st.cache_data(ttl=600, show_spinner=False, max_entries=2)
+def _record_pair(yday, off):
+    # Dec 6 (owner): total W-L since the board's record began + yesterday's -- summaries only are cached
+    return EV.record_pair(EV.load(EV.SINCE), yday, off)
+
+
+try:
+    _yd = C.yesterday_et()
+    _rp = _record_pair(_yd, with_off)
+    C.record_pair(_rp["total"], _rp["yday"], _yd, total_label=f"Record (total, since {EV.SINCE[5:].replace('-', '/')})",
+                  total_help="Every row this board showed, kept at its first sighting and graded the next morning — "
+                             "one unit a row at the price it first showed. Units in the small print.")
+except Exception:                                               # noqa: BLE001 -- never costs the page
+    pass
+
 try:
     rec = _record((datetime.now(ET).date() - timedelta(days=30)).isoformat(), with_off)
     _rec = (f"{rec['w']}–{rec['l']}, {rec['units']:+.1f} units ({rec['roi']:+.1%} a bet)" if rec["n"]
