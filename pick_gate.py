@@ -68,10 +68,31 @@ def market_side(r: Dict) -> Optional[float]:
     return _f(r.get("p_market") if r.get("p_market") is not None else r.get("MarketProb"))
 
 
+# Dec 6 (owner OK, research/edge_hunt.py over 4,357 graded game leans): these lean types lose clearly -- NBA totals 41%
+# of 217 (-47u), college football spreads 45% of 263 (-36u), college basketball totals 51% of 1,389 (-28u) at -110.
+# Paused like an owner pause: still shown as the model's read, never as a pick. Revisit when a forward record says so.
+EVIDENCE_PAUSED = {"NBA|Total", "NCAAF|Spread", "NCAAMB|Total"}
+# ... and the model's spread lean on the HOME team (43-47% in NCAAMB, NCAAF and the NBA: home court overrated --
+# the Fordham anomaly at scale). Road and underdog leans are the paper test (rule_scoreboard lean_road_mid / lean_dog).
+HOME_SPREAD_PAPER = ("NCAAMB", "NCAAF", "NBA")
+
+
+def home_spread_lean(w: Dict) -> bool:
+    """The game's lean is the HOME team's spread in a league where home leans have been losing."""
+    lg = w.get("league") or w.get("sport")
+    best, game = str(w.get("best") or ""), str(w.get("game") or "")
+    if lg not in HOME_SPREAD_PAPER or " @ " not in game or best.split(" ")[0] in ("Over", "Under"):
+        return False
+    home = game.split(" @ ", 1)[1].strip()
+    return bool(home) and best.startswith(home)
+
+
 def paused(sport: Optional[str], market: Optional[str]) -> bool:
-    """The owner paused this sport x market (Morning orders)."""
+    """The owner paused this sport x market (Morning orders), or the record did (EVIDENCE_PAUSED)."""
     if not sport or not market:
         return False
+    if f"{sport}|{market}" in EVIDENCE_PAUSED:
+        return True
     try:
         import shutoff as SO
         return f"{sport}|{market}" in (SO.owner_paused() or {})
@@ -154,6 +175,8 @@ def line_pick_ok(w: Dict) -> bool:
         return False
     market = "Total" if best.split(" ")[0] in ("Over", "Under") else (w.get("bet_market") or "Spread")
     if paused(w.get("league") or w.get("sport"), market):
+        return False
+    if market == "Spread" and home_spread_lean(w):              # Dec 6: home leans are paper only
         return False
     gap = line_gap_pts(w)
     if gap is None:
