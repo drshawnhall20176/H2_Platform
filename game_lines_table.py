@@ -213,7 +213,7 @@ def bet(r: Dict) -> str:
     if r.get("lock") or r.get("use") in TB.PLAYABLE:
         parts.append("Line pick")
     if parts:
-        return f"{GP.BET_YES}: " + " + ".join(parts)
+        return f"{GP.bet_label(lg)}: " + " + ".join(parts)          # Dec 6: a bet only where the record earned it
     import pick_records as PR
     if r.get("lean_verdict") in PR.HIDE and not r.get("best_tested"):
         try:                                                    # a 🧪 close-gap game is still Tracking

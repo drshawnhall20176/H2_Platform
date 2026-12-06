@@ -61,7 +61,7 @@ def prop_rows(rows: Iterable[Dict], bet_of: Optional[Callable] = None, track_of:
     if bet_of is None:
         def bet_of(r):
             use = ("💰 " if r.get("money") else "") + ("🔒 " if r.get("lock") else "") + str(r.get("use") or "")
-            return GP.prop_bet(r.get("sport") or "", use, r)
+            return GP.prop_bet(r.get("sport") or "", use, r, gate=False)   # Dec 6: the Test list tracks rules
     out = []
     for r in rows or []:
         if r.get("kind") not in (None, "Prop") or not r.get("pick"):
