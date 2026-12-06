@@ -344,7 +344,7 @@ def _game_dialog_body(w: Dict, props: List[Dict]):
             no_prop_card(who, w)
         return
     g = GC.build(w)
-    GC.render(g, props, key=k)
+    GC.render(g, props, key=k, day=_today_et())
     try:                                                        # Nov 25: pace, form, team strength, log boxes
         late = hasattr(GC, "render_soft_spots")                 # an older loaded game_card draws it itself
         if late:
