@@ -1163,9 +1163,16 @@ def money_test_on(sport: str, day: Optional[str] = None) -> bool:
     return str(sport or "") in MONEY_TEST["sports"] and MONEY_TEST["from"] <= d <= MONEY_TEST["to"]
 
 
+# Dec 6 (owner OK, research/edge_hunt.py): shown 💰 Money props went 42% over 151 graded (-17u). Off everywhere -- the
+# rule scoreboard keeps scoring the 💰 rule on every read (money_props), so it can earn its way back.
+MONEY_PAUSED = True
+
+
 def money_sports(now: Optional[float] = None, day: Optional[str] = None) -> Tuple[str, ...]:
     """Sports where 💰 is on: money_review.py's latest weekly verdict (cached 10 minutes), else MONEY_DEFAULT -- plus
-    every sport in the live test (MONEY_TEST) on its dates."""
+    every sport in the live test (MONEY_TEST) on its dates. Nothing while MONEY_PAUSED."""
+    if MONEY_PAUSED:
+        return ()
     import time as _t
     now = _t.time() if now is None else now
     hit = _MONEY_CACHE.get("v")
