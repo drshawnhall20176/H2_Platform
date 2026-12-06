@@ -393,15 +393,20 @@ def recent_hits(row: Dict, side: str) -> Dict:
 def play_from_row(row: Dict, slate_row: Optional[Dict] = None, sport: Optional[str] = None) -> Optional[Dict]:
     """A Player props row -> the play shape every pick page reads (build_best_bets' schema), or None when there is
     no book line or no side. Conviction and grade go only to plays Player props leans on."""
-    if row.get("line") is None or row.get("line_src") != "book" or row.get("out"):
-        return None
     yes_only = row.get("market_key") in YES_ONLY
+    # Dec 6 (owner: members asked for TDs on the player cards): a yes-only market's line is the fixed 0.5 point
+    # ("fixed"), not a book line -- requiring "book" dropped all ~180 Anytime TD reads every NFL Sunday.
+    if row.get("line") is None or row.get("out") or row.get("line_src") != "book" and not (
+            yes_only and row.get("line_src") == "fixed" and row.get("over_price") is not None):
+        return None
     sp = side_probs(row)
     if sp is None:
         return None
     side, p_final = sp["side"], sp["p_final"]
     td_value = None
     td_ref = False
+    if yes_only and TD_INFO_ONLY:                                # Dec 6: a scoring prop is information, not a pick
+        side = "Under"                                          # -> the reference branch below, whatever the chance
     if yes_only and side != "Over":
         # Nov 2: "won't score" isn't a play (no Under is posted), but a "Yes" under 50% can still be worth its price
         # (+300 on a 28% scorer). It shows when the blended chance clears the price by MIN_EV -- a single only.
@@ -498,8 +503,11 @@ def play_from_row(row: Dict, slate_row: Optional[Dict] = None, sport: Optional[s
 TD_YES_UNDER_50 = False
 # Nov 29 (owner): the sub-50% "Yes" reads still LIST on the boards (a complete market list), as ⚪ No edge reference rows
 TD_YES_REFERENCE = True
-TD_REF_WHY = ("Anytime TD under 50%: listed so the market is complete, not a pick — 'Yes' reads like this hit 29 of 158 "
-              "and lost 30.8 units in testing (Nov 3–17)")
+# Dec 6 (owner: members strongly asked for TDs on the cards; picks only once a record earns them): every Anytime TD /
+# first / last TD read lists as a ⚪ No edge reference row -- price, the model's chance and his history, never a pick
+TD_INFO_ONLY = True
+TD_REF_WHY = ("Anytime TD: listed so the market is complete — information, not a pick. 'Yes' reads under 50% hit 29 of "
+              "158 and lost 30.8 units in testing (Nov 3–17)")
 
 
 def yes_value(row: Dict) -> Optional[float]:
