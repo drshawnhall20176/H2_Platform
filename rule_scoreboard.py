@@ -46,7 +46,14 @@ LABELS = {"money_props": "💰 Money props", "lock": "🔒 Most probable", "mone
           "discord_no_few": "🧪 Discord picks without 🩹 few-games picks",
           "official_best_price": "💲 Official record at the best book price when posted",
           "official_edge_cap": "🧪 Official record, model no more than 10 points above the book",
-          "official_market_agrees": "🧪 Official record, price didn't get cheaper before the game"}
+          "official_market_agrees": "🧪 Official record, price didn't get cheaper before the game",
+          "lean_road_mid": "📝 Spread lean on the road team, mid-size gap",
+          "lean_dog": "📝 Spread lean on the underdog"}
+# Dec 6 (owner: "why wait until tomorrow? can't we start today?"): the two game-line slices that beat -110 in both halves
+# of the history (edge_hunt.py: road-team leans with a mid-size gap, 296 graded, 54% / 54%; NBA underdog leans, 105,
+# 53% / 59%; NCAAMB underdog leans close behind, 1,053). Paper from Dec 6 on, NBA and NCAAMB -- never MANAGED.
+LEAN_FROM = "2026-12-06"
+LEAN_SPORTS = ("NBA", "NCAAMB")
 # Dec 4 (owner, "yes"): three splits of the official record and the 📣 picks, measured FORWARD from today beside their
 # full records -- Dec 2-3 suggested Overs (17-8) beat Unders (27-34), NHL (3-9) drags, and 🩹 few-games picks went 1-3.
 # Paper only: never MANAGED, so no gate moves them and nothing members see changes. Decided at the Christmas check-up.
@@ -175,6 +182,44 @@ def from_official_splits(start: str, end: str, get=None) -> Dict[str, List]:
         out["discord_all|ALL"].append(pick(r))
         if DP.label_of(r) != "few":
             out["discord_no_few|ALL"].append(pick(r))
+    return out
+
+
+def lean_slices(rec: Dict, league: str) -> Tuple[Optional[str], List[str]]:
+    """(result, [slice keys]) for one graded game record's spread lean: "lean_road_mid" when the model sides with the
+    road team by a mid-size gap, "lean_dog" when it sides with the underdog."""
+    import pick_records as PR
+    res = PR.grade_lean(rec).get("Spread")
+    mm, hs = PR._num(rec.get("model_margin")), PR._num(rec.get("home_spread"))
+    if hs is None and PR._num(rec.get("line")) is not None:
+        hs = -PR._num(rec.get("line"))
+    if mm is None or hs is None or mm + hs == 0:
+        return res, []
+    home = mm + hs > 0
+    keys = []
+    if not home and PR.band(PR.gaps(rec, league).get("Spread")) == 1:
+        keys.append("lean_road_mid")
+    if hs != 0 and ((hs < 0) != home):                          # the side the model takes is the underdog
+        keys.append("lean_dog")
+    return res, keys
+
+
+def from_lean_splits(start: str, end: str, load=None) -> Dict[str, List]:
+    """{"lean_road_mid|<sport>" / "lean_dog|<sport>": picks} -- graded spread leans from `start` through `end`, -110."""
+    if load is None:
+        import model_store as MS
+        load = lambda lg: MS.load_game_picks(lg, since=start)    # noqa: E731
+    out: Dict[str, List] = {f"{k}|{lg}": [] for k in ("lean_road_mid", "lean_dog") for lg in LEAN_SPORTS}
+    for lg in LEAN_SPORTS:
+        for r in load(lg) or []:
+            day = str(r.get("kickoff") or "")[:10]
+            if not (start <= day <= end):
+                continue
+            res, keys = lean_slices(r, lg)
+            if res not in ("win", "loss"):
+                continue
+            for k in keys:
+                out[f"{k}|{lg}"].append(_p(day, res == "win", -110))
     return out
 
 
@@ -428,6 +473,13 @@ def run(today: Optional[str] = None) -> Dict:
                 extra.setdefault(k, []).extend(v)
     except Exception as exc:                                    # noqa: BLE001
         print(f"from_official_splits: failed ({type(exc).__name__})")
+    try:                                                        # Dec 6: the road / underdog lean candidates
+        end = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+        if end >= LEAN_FROM:
+            for k, v in from_lean_splits(LEAN_FROM, end).items():
+                extra.setdefault(k, []).extend(v)
+    except Exception as exc:                                    # noqa: BLE001
+        print(f"from_lean_splits: failed ({type(exc).__name__})")
     rec = build(graded_by, games, today, stages=stages, extra=extra)
     new, moves = advance(rec, stages, today)                     # Nov 27: the Rulebook's gates move rules by themselves
     if moves:
