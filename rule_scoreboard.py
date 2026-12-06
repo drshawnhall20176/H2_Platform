@@ -23,7 +23,7 @@ from __future__ import annotations
 import math
 import random
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional, Sequence, Tuple
 
 KEY = "rules:scoreboard"
@@ -204,6 +204,16 @@ def lean_slices(rec: Dict, league: str) -> Tuple[Optional[str], List[str]]:
     return res, keys
 
 
+def _et_day(kickoff) -> str:
+    try:
+        k = datetime.fromisoformat(str(kickoff).replace("Z", "+00:00"))
+        if k.tzinfo is None:
+            k = k.replace(tzinfo=timezone.utc)
+        return (k.astimezone(timezone.utc) - timedelta(hours=5)).strftime("%Y-%m-%d")
+    except (TypeError, ValueError):
+        return str(kickoff or "")[:10]
+
+
 def from_lean_splits(start: str, end: str, load=None) -> Dict[str, List]:
     """{"lean_road_mid|<sport>" / "lean_dog|<sport>": picks} -- graded spread leans from `start` through `end`, -110."""
     if load is None:
@@ -212,7 +222,7 @@ def from_lean_splits(start: str, end: str, load=None) -> Dict[str, List]:
     out: Dict[str, List] = {f"{k}|{lg}": [] for k in ("lean_road_mid", "lean_dog") for lg in LEAN_SPORTS}
     for lg in LEAN_SPORTS:
         for r in load(lg) or []:
-            day = str(r.get("kickoff") or "")[:10]
+            day = _et_day(r.get("kickoff"))                     # ET slate day: last night's 7 PM games are Dec 5
             if not (start <= day <= end):
                 continue
             res, keys = lean_slices(r, lg)

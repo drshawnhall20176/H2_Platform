@@ -25,3 +25,11 @@ def test_from_lean_splits_window():
 def test_labels_and_paper_only():
     assert "lean_road_mid" in RS.LABELS and "lean_dog" in RS.LABELS
     assert "lean_road_mid" not in RS.MANAGED and "lean_dog" not in RS.MANAGED
+
+
+def test_et_day_window():
+    # 7 PM ET on Dec 5 is 00:00Z Dec 6 -- it belongs to Dec 5's slate, not the forward test
+    recs = [_rec(3, -7, 80, 76, "2026-12-06")]
+    recs[0]["kickoff"] = "2026-12-06T00:00:00+00:00"
+    out = RS.from_lean_splits("2026-12-06", "2026-12-06", load=lambda lg: recs if lg == "NCAAMB" else [])
+    assert out["lean_dog|NCAAMB"] == []
