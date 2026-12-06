@@ -892,6 +892,25 @@ def weather_label(sport: str, date_str: str, game) -> str:
     return _weather_label(sport, str(date_str)[:10], str(game))
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def _kickoff_label(sport: str, date_str: str, game: str) -> str:
+    try:
+        import football_weather as FW
+        return FW.kickoff_for(sport, date_str, game)
+    except Exception:                                           # noqa: BLE001
+        return ""
+
+
+def _kickoff_sort(t: str):
+    """'1:00 PM ET' -> minutes after midnight, for listing games earliest first (unknown times last)."""
+    try:
+        hm, ap = t.replace(" ET", "").split()
+        h, m = [int(x) for x in hm.split(":")]
+        return (h % 12 + (12 if ap == "PM" else 0)) * 60 + m
+    except (ValueError, AttributeError):
+        return 10 ** 6
+
+
 def weather_note(sport: str, date_str: str, games) -> None:
     """Under a game picker: one game -> its weather; several -> the games the weather touches, and the full list."""
     if sport not in WEATHER_SPORTS:
@@ -910,7 +929,11 @@ def weather_note(sport: str, date_str: str, games) -> None:
         "**Weather:** no game here is windy or cold enough to move the model."
     st.caption(msg, help=WEATHER_KEY)
     with st.expander("🌤️ Every game's weather at kickoff"):         # text, not a table: pages count their tables
-        st.markdown("\n".join(f"- **{g}** — {labels[g] or '—'}" for g in games))
+        # Dec 6 (owner): show each game's kickoff time beside its weather, earliest first
+        kos = {g: _kickoff_label(sport, str(date_str)[:10], str(g)) for g in games}
+        order = sorted(games, key=lambda g: (_kickoff_sort(kos[g]), str(g)))
+        st.markdown("\n".join(f"- {('🕒 ' + kos[g] + ' · ') if kos[g] else ''}**{g}** — {labels[g] or '—'}"
+                               for g in order))
         st.caption(WEATHER_KEY)
 
 
