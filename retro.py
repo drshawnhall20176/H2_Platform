@@ -81,11 +81,36 @@ MARKET_STAT = {
     # Nov 5: defenders (nfl_engine.get_player_results; tkl = solo + assisted, the books' "tackles + assists")
     "Tackles + Assists": "tkl", "Solo Tackles": "tkl_solo", "Sacks": "sacks",
     "Kicking Points": "kick_pts", "PATs Made": "pat_made",
+    # Dec 6: basketball yes/no milestones (retro._with_milestones adds "_milestone" from the box score)
+    "Double-Double": "_milestone", "Triple-Double": "_milestone",
 }
  
  
+# Dec 6 (owner: members asked for double-doubles / triple-doubles): yes/no basketball milestones, graded from the
+# box score -- the count of points / rebounds / assists / steals / blocks at 10+, as a 0.5-line Over ("Yes").
+MILESTONES = {"Double-Double": 2, "Triple-Double": 3}
+MILESTONE_STATS = ("pts", "reb", "ast", "stl", "blk")
+
+
+def milestone_count(actuals: Optional[Dict]) -> Optional[float]:
+    """How many of the five box-score categories reached 10 (None without points / rebounds / assists)."""
+    if not actuals or not all(k in actuals for k in ("pts", "reb", "ast")):
+        return None
+    return float(sum(1 for k in MILESTONE_STATS if (actuals.get(k) or 0) >= 10))
+
+
+def _with_milestones(market: str, actuals: Optional[Dict]) -> Optional[Dict]:
+    if market not in MILESTONES or not actuals:
+        return actuals
+    n = milestone_count(actuals)
+    if n is None:
+        return actuals
+    return dict(actuals, _milestone=1.0 if n >= MILESTONES[market] else 0.0)
+
+
 def grade_play(market: str, side: str, line: float, actuals: Optional[Dict]) -> Optional[bool]:
     """Did the play hit? None if the player has no stat for that market (didn't appear)."""
+    actuals = _with_milestones(market, actuals)
     key = MARKET_STAT.get(market)
     if not actuals or key not in actuals:
         return None
@@ -118,6 +143,7 @@ def settle_bet_result(market: str, side: str, line, actuals):
     key = MARKET_STAT.get(market)
     if key is None or line is None:
         return None
+    actuals = _with_milestones(market, actuals)
     if not actuals or key not in actuals:
         return "void"
     val = actuals[key]
