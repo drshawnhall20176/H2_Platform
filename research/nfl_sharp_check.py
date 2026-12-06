@@ -19,14 +19,11 @@ def main() -> int:
     ids = tuple(sorted({o["event_id"] for o in main_ if o.get("event_id")}))
     offers = BBD.merge_offers(main_, BBD.fetch_pickem_extra_offers("NFL", day, api, ids))
     print("OFFERS", len(offers), "KEYS", sorted(offers[0].keys()) if offers else None)
-    by = defaultdict(list)
     for o in offers:
-        nm = str(o.get("player") or o.get("description") or "")
+        nm = str(o.get("player") or "")
         if any(w in nm for w in WATCH):
-            by[(nm, o.get("market_key") or o.get("market"), o.get("side") or o.get("name"), o.get("line") or o.get("point"))].append(
-                (o.get("book"), o.get("price")))
-    for k, v in sorted(by.items(), key=lambda kv: str(kv[0])):
-        print("O " + json.dumps({"k": [str(x) for x in k], "books": sorted(v, key=lambda x: str(x[0]))}, default=str))
+            print("O " + json.dumps({"p": nm, "m": o.get("market"), "pt": o.get("point"), "over": o.get("over"),
+                                     "under": o.get("under")}, default=str))
     return 0
 
 
