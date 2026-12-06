@@ -60,7 +60,8 @@ def _w(sport, game, best, tested=False, backtest=None, status=None, time="7:00 P
 
 
 def test_line_picks_list_only_playable_game_lines():
-    rows = [_w("NBA", "A @ B", "B -3.5", tested=True), _w("NBA", "C @ D", "D +2", backtest=0.57),
+    # Dec 6: home-team spread leans are reads, not picks (pick_gate.home_spread_lean) -- these are road sides
+    rows = [_w("NBA", "A @ B", "A +3.5", tested=True), _w("NBA", "C @ D", "C +2", backtest=0.57),
             _w("NHL", "E @ F", "F -1.5", backtest=0.50), _w("SOCCER", "G v H", "H", backtest=0.60, status="tracking"),
             _w("NBA", "I @ J", None)]
     got = CT.line_picks(rows, records_for=lambda lg: {})
@@ -105,13 +106,13 @@ def test_today_page_renders_with_no_data_and_with_picks(monkeypatch):
 
     st.cache_data.clear()                                       # the page caches the day's rows for 10 minutes
     monkeypatch.setattr(TB, "collect", lambda day, keys, past=False: {"rows": [_p("NBA", "A Assists Over 5.5", 0.61)], "props": {}})
-    monkeypatch.setattr(TB, "winner_rows", lambda day, leagues=None, past=False: [_w("NBA", "A @ B", "B -3.5", tested=True)])
+    monkeypatch.setattr(TB, "winner_rows", lambda day, leagues=None, past=False: [_w("NBA", "A @ B", "A +3.5", tested=True)])
     monkeypatch.setattr(PR, "tag_records", lambda sp: RECS.get(sp, {}))
     monkeypatch.setattr(PR, "lean_records", lambda lg, days=30, recs=None: {})
     at = AppTest.from_file("views/57_Today.py", default_timeout=60).run()
     assert not at.exception and len(at.dataframe) == 2
     assert list(at.dataframe[0].value["Pick"]) == ["A Assists Over 5.5"]
-    assert list(at.dataframe[1].value["Pick"]) == ["B -3.5"]
+    assert list(at.dataframe[1].value["Pick"]) == ["A +3.5"]
 
 
 def test_players_page_runs_only_the_chosen_view(monkeypatch):
