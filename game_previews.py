@@ -323,9 +323,9 @@ LAST = "Last meetings"
 # Nov 24 (owner: "is there a 'bet' column so I can identify these easily"): one column that says what a row is for.
 BET = "Bet?"
 BET_YES, BET_TRACK, BET_INFO = "🃏 Bet", "🧪 Tracking", "Info only"
-BET_NOTE = ("**Bet?** — 🃏 Bet = a tag from a rule that has made money in testing (💰 / 🔒 / 🎟️ / 🎯) · 🧪 Tracking = "
-            "the ✅ close-gap rule being tested forward (not proven yet) · Info only = what the model thinks, with no "
-            "tested edge — context, not a bet.")
+BET_NOTE = ("**Bet?** — 🃏 Bet = a tested tag (💰 / 🔒 / 🎟️ / 🎯) in a sport where H2's Official record is up money "
+            "over 30+ graded picks · 🧪 Tracking = a tested tag or rule whose record hasn't earned a bet yet (see the "
+            "Official record) · Info only = what the model thinks, with no tested edge — context, not a bet.")
 
 
 GAP = "Close gap (pts)"
@@ -348,6 +348,42 @@ def gap_text(p: Dict, league: str = "") -> str:
 
 
 TESTED_ICONS = ("💰", "🔒", "🎟️", "🎯")
+
+# Dec 6 (owner, after members lost on Dec 5 -- "I can do bad all by myself"): no pick is shown as a 🃏 Bet unless H2's
+# Official record in that sport has earned it -- enough graded picks AND a profit at the prices shown. Until then the
+# tested tags read 🧪 Tracking, with the sport's record beside them on the Official record page. Nothing is hidden.
+EARN_MIN_N = 30
+EARN_TTL = 900
+_EARN_MEMO: Dict = {}
+_FORCE_EARNED: Optional[bool] = None                           # tests only
+
+
+def _official_by_sport() -> Dict[str, Dict]:
+    import time as _t
+    hit = _EARN_MEMO.get("by")
+    if hit and _t.time() - hit[0] < EARN_TTL:
+        return hit[1]
+    import official as OF
+    rec = OF.record()
+    by = {k.split(":", 1)[1]: v for k, v in (rec.get("by") or {}).items() if k.startswith("sport:")}
+    _EARN_MEMO["by"] = (_t.time(), by)
+    return by
+
+
+def lane_earned(sport: str) -> bool:
+    """True when H2's Official record in `sport` has EARN_MIN_N+ graded picks and is up money. Unknown = not earned."""
+    if _FORCE_EARNED is not None:
+        return _FORCE_EARNED
+    try:
+        s = _official_by_sport().get(str(sport or "")) or {}
+    except Exception:                                           # noqa: BLE001
+        return False
+    return (s.get("w") or 0) + (s.get("l") or 0) >= EARN_MIN_N and (s.get("units") or 0) > 0
+
+
+def bet_label(sport: str) -> str:
+    """🃏 Bet where the sport's Official record has earned it, else 🧪 Tracking."""
+    return BET_YES if lane_earned(sport) else BET_TRACK
 
 
 def _f(x):
@@ -412,7 +448,8 @@ def earned_rule_on() -> bool:
     return True
 
 
-def prop_bet(sport: str, use_text: str = "", play: Optional[Dict] = None, earned_rule: Optional[bool] = None) -> str:
+def prop_bet(sport: str, use_text: str = "", play: Optional[Dict] = None, earned_rule: Optional[bool] = None,
+             gate: bool = True) -> str:
     """Bet? for a prop (or any tagged pick): a tested tag -> 🃏 Bet; a tracked prop rule -> 🧪 Tracking; else Info only.
     Nov 25: with the earned rule on, a tested tag whose earned chance doesn't clear its price's break-even is 🧪
     Tracking, not a bet (earned_short says why)."""
@@ -420,7 +457,7 @@ def prop_bet(sport: str, use_text: str = "", play: Optional[Dict] = None, earned
     if any(i in u for i in TESTED_ICONS):
         if (earned_rule_on() if earned_rule is None else earned_rule) and earned_short(play):
             return BET_TRACK
-        return BET_YES
+        return bet_label(sport) if gate else BET_YES            # gate=False: the owner's Test list classifies rules
     if play is not None and prop_tracking(sport, play):
         return BET_TRACK
     return BET_INFO
@@ -439,7 +476,7 @@ def bet_filter(key: str) -> set:
 def game_bet(league: str, playable: bool, money: bool, agree: str) -> str:
     """The Bet? value for a game: a tested tag -> 🃏 Bet; NCAAMB close-gap (✅ agree) -> 🧪 Tracking; else Info only."""
     if playable or money:
-        return BET_YES
+        return bet_label(league)
     if league == "NCAAMB" and str(agree).startswith("✅"):
         return BET_TRACK
     return BET_INFO

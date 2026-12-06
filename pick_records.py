@@ -21,6 +21,7 @@ DAYS = 30
 
 
 WIN_BAR = 0.524        # Nov 30 (pro-desk test): "winning" means beating a -110 price, not hitting half
+WIN_BAR_PROPS = 0.545  # Dec 6 (owner, members lost on "✅ Winning record" props): props are bet near -120 (54.5%)
 
 
 def verdict(w: int, n: int, line_market: bool = False) -> str:
@@ -32,7 +33,7 @@ def verdict(w: int, n: int, line_market: bool = False) -> str:
         return "fade"
     if r < (0.476 if line_market else 0.50):
         return "losing"
-    if r < WIN_BAR:
+    if r < (WIN_BAR if line_market else WIN_BAR_PROPS):
         return "even"
     return "ok"
 

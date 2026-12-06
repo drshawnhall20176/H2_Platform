@@ -111,13 +111,13 @@ def board_rows(league: str, day: str, rows: Sequence[Dict], recs: Optional[List[
             ic = list(dict.fromkeys(i for i in icons if i))
             tested = any(i in ic for i in ("💰", "🔒", "🎟️", "🎯"))
             out.append({"League": r.get("league") or league, "Time": r.get("time") or "", "Game": r.get("game"),
-                        "Bet?": GP.BET_YES if tested else GP.BET_TRACK if kind == CLOSE or (
+                        "Bet?": GP.bet_label(r.get("league") or league) if tested else GP.BET_TRACK if kind == CLOSE or (
                             league == "NCAAMB" and "✅" in ic and kind != WINNER) else GP.BET_INFO,
                         GP.AGREE: agree, "Blowout risk": blow, GP.GAP: gap, "Spread move": move,
                         "Use": " ".join(ic), "Pick type": kind,
                         "Market": market, "Pick": pick, "Price": price, "Chance": chance,
                         "Last meetings": last, "Line move": TB.move_detail(r),
-                        "_kick": (r.get("_rec") or {}).get("kickoff")})
+                        "_kick": (r.get("_rec") or {}).get("kickoff"), "_tested": tested})
 
         money_same = r.get("money_pick") and r.get("best") and r.get("money_pick") == r.get("best")
         if r.get("money") and r.get("money_pick") and not money_same:
@@ -200,7 +200,7 @@ def coach_item(r: Dict) -> Dict:
     chance counts only for a tested pick)."""
     import game_previews as GP
     return {"sport": r.get("League"), "market": r.get("Market"), "bet_market": r.get("Market"), "pick": r.get("Pick"),
-            "price": r.get("Price"), "best_chance": r.get("Chance"), "best_tested": r.get("Bet?") == GP.BET_YES,
+            "price": r.get("Price"), "best_chance": r.get("Chance"), "best_tested": bool(r.get("_tested")) or r.get("Bet?") == GP.BET_YES,
             "use": r.get("Use") or "", "_rec": {"kickoff": r.get("_kick")}}
 
 

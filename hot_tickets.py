@@ -251,9 +251,11 @@ def post_text(day: str, ch: Dict, record_line: str = "") -> str:
     s = ch["singles"]
     if not s:
         return ""
+    # Dec 6 (owner, after members lost on Dec 5): the record leads the card, and the card no longer promises a cash
     lines = [f"🔥 **H2 SPORTS HOT TICKETS** · {_nice_day(day)}",
-             "The picks most likely to cash today — at prices that still pay.", "",
-             "🎟️ **TICKET OF THE DAY**", pick_line(s[0]), ""]
+             "The model's most probable picks today — 🧪 tracking until our record says otherwise. Our real record:"]
+    lines += [record_line, ""] if record_line else [""]
+    lines += ["🎟️ **TICKET OF THE DAY**", pick_line(s[0]), ""]
     if len(s) > 1:
         lines.append("🔥 **ALSO HOT**")
         for i, r in enumerate(s[1:], 2):
@@ -272,8 +274,6 @@ def post_text(day: str, ch: Dict, record_line: str = "") -> str:
             lines += [f"🏈 **{POTW_NAME.get(sp, sp).upper()} PICK OF THE WEEK:** {w.get('pick')} — on the card above.", ""]
         else:
             lines += [f"🏈 **{POTW_NAME.get(sp, sp).upper()} PICK OF THE WEEK**", pick_line(w), ""]
-    if record_line:
-        lines += [record_line, ""]
     lines += ["Every ticket is saved before its game and graded the next morning — wins and losses, in this channel.",
               f"_{AT.DISCLAIMER}_"]
     return "\n".join(lines)

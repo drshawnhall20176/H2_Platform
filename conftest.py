@@ -132,3 +132,16 @@ def _one_sport_pages_open_on_their_sport(monkeypatch, request):
             at.session_state["cc_all"] = False
         return at
     monkeypatch.setattr(AppTest, "from_file", classmethod(from_file))
+
+
+@pytest.fixture(autouse=True)
+def _bet_lane_earned(monkeypatch, request):
+    """Dec 6: 🃏 Bet needs the sport's Official record to have earned it (game_previews.lane_earned). Tests of the tag
+    logic itself run with the lane earned; test_bet_lane_gate checks the gate directly."""
+    if request.node.fspath.basename == "test_bet_lane_gate.py":
+        return
+    try:
+        import game_previews as _GP
+        monkeypatch.setattr(_GP, "_FORCE_EARNED", True)
+    except Exception:                                           # noqa: BLE001
+        pass
