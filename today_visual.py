@@ -715,8 +715,17 @@ def pick_card_html(c: Dict) -> str:
     return _card_html(c, None)
 
 
+def _record_mark(sport) -> str:
+    """Dec 6 (owner): a record earns its ✅ only where H2's Official record in that sport has earned a bet."""
+    try:
+        import game_previews as GP
+        return "✅ " if GP.lane_earned(sport or "") else "🧪 Tracking · "
+    except Exception:                                           # noqa: BLE001
+        return "🧪 Tracking · "
+
+
 def _card_html(c: Dict, result_tag: Optional[str]) -> str:
-    tag = c.get("bet") or (c.get("record") and f"✅ {c['record']}") or ""
+    tag = c.get("bet") or (c.get("record") and f"{_record_mark(c.get('sport'))}{c['record']}") or ""
     top = result_tag if result_tag else HB.bet_chip(c["bet"]) if c.get("bet") else (
         f'<span style="color:{HB.INK_SOFT};font-size:12px;">{tag}</span>' if tag else "")
     icons = ("💰 " if c.get("money") else "") + ("🔒 " if c.get("lock") else "")
