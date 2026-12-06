@@ -145,3 +145,16 @@ def _bet_lane_earned(monkeypatch, request):
         monkeypatch.setattr(_GP, "_FORCE_EARNED", True)
     except Exception:                                           # noqa: BLE001
         pass
+
+
+@pytest.fixture(autouse=True)
+def _money_unpaused(monkeypatch, request):
+    """Dec 6: 💰 Money props are off in production (props_engine.MONEY_PAUSED); tests of the 💰 rule run it on, and
+    test_pause_losers checks the pause directly."""
+    if request.node.fspath.basename == "test_pause_losers.py":
+        return
+    try:
+        import props_engine as _PE
+        monkeypatch.setattr(_PE, "MONEY_PAUSED", False)
+    except Exception:                                           # noqa: BLE001
+        pass
