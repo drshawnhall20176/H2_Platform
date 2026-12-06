@@ -159,9 +159,13 @@ def line_picks(rows: List[Dict], sports: Optional[List[str]] = None, records_for
     rows = [r for r in rows or [] if not sports or r.get("sport") in sports]
     PR.annotate_leans(rows, records_for or PR.lean_records)
     out = []
+    import pick_gate as PG
     for r in rows:
         if not r.get("best") or PR.lean_use(r) == PE.USE_PASS:
             continue
+        mk = "Total" if str(r.get("best")).split(" ")[0] in ("Over", "Under") else (r.get("bet_market") or "Spread")
+        if PG.paused(r.get("league") or r.get("sport"), mk) or (mk == "Spread" and PG.home_spread_lean(r)):
+            continue                                            # Dec 6: paused / home leans are reads, not picks
         tested = bool(r.get("best_tested"))
         out.append({"_t": _tkey(r.get("time"), parse_time), "_tested": not tested,
                     "Time": r.get("time") or "", "Sport": r.get("sport"), "Game": r.get("game"), "Pick": r.get("best"),
