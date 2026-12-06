@@ -105,6 +105,12 @@ def _rows(yday: str, today: str):
                  "be": (y["needed"] or 0) * y["n"]}, "Discord")
     except Exception:                                           # noqa: BLE001
         pass
+    try:                                                        # 💲 Best prices (Dec 6: licensed books, as shown)
+        import ev_board as EV
+        rp = EV.record_pair(EV.load(EV.SINCE), yday)
+        add("💲", "Best prices (price edges)", EV.SINCE, rp["total"], rp["yday"], "Best prices")
+    except Exception:                                           # noqa: BLE001
+        pass
     try:                                                        # 👝 Pocket Plays (30 days)
         r30, r1 = C.pocket_record(today, 30), C.pocket_record(today, 1)
 

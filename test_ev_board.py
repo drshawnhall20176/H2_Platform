@@ -112,3 +112,23 @@ def test_sharp_vs_retail_arbs_middles_dec1():
     m = EV.middles([lo, hi])
     assert len(m) == 1 and m[0]["window"] == 2.0 and m[0]["over_book"] == "draftkings" and m[0]["under_book"] == "betmgm"
     assert m[0]["miss_cost"] < 0.06 and m[0]["hit_both"] > 0.9
+
+
+# Dec 6 (owner): total + yesterday W-L on Best prices
+def test_record_pair_total_and_yesterday():
+    import ev_board as EV
+    rows = [
+        {"day": "2026-12-04", "result": "win", "price": 120, "v": EV.VER, "book": "draftkings"},
+        {"day": "2026-12-05", "result": "loss", "price": -110, "v": EV.VER, "book": "fanduel"},
+        {"day": "2026-12-05", "result": "win", "price": 100, "v": EV.VER, "book": "draftkings"},
+        {"day": "2026-12-05", "result": "win", "price": 150, "v": EV.VER, "book": "bovada"},   # offshore
+        {"day": "2026-12-05", "result": None, "price": 100, "v": EV.VER, "book": "draftkings"},  # not graded yet
+        {"day": "2026-12-05", "result": "win", "price": 100, "v": 1, "book": "draftkings"},      # old version
+    ]
+    rp = EV.record_pair(rows, "2026-12-05")
+    assert (rp["total"]["w"], rp["total"]["l"]) == (2, 1)
+    assert (rp["yday"]["w"], rp["yday"]["l"]) == (1, 1)
+    assert abs(rp["total"]["units"] - (1.2 - 1 + 1)) < 1e-9
+    assert abs(rp["yday"]["be"] - (110 / 210 + 0.5)) < 1e-6
+    off = EV.record_pair(rows, "2026-12-05", offshore=True)
+    assert off["total"]["w"] == 3
