@@ -46,3 +46,10 @@ def test_card_milestones_football_and_hockey():
         "A touchdown in 3 of his last 5", "2+ in 1"]
     assert TV.milestones([{"market": "Goals", "values": [0, 1, 0]}], "NHL") == ["A goal in 1 of his last 3"]
     assert TV.milestones([{"market": "Points", "values": [20]}], "NBA") == []
+
+
+def test_td_card_header_shows_chance_not_yes():
+    import player_card as PC
+    html = PC.td_tonight({"Market": "Anytime TD", "ModelProb": 0.35}, 180)
+    assert "35% to score" in html and "the price says 36%" in html and "not a pick" in html
+    assert ">Yes" not in html
