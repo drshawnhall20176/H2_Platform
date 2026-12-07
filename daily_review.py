@@ -444,6 +444,10 @@ def run(morning: str, fetch: Callable = PG._http, db_path: Optional[str] = None,
             import pickem_slip as PKS
             from datetime import date as _d, timedelta as _td
             _y = (_d.fromisoformat(morning) - _td(days=1)).isoformat()
+            try:                                                # Dec 7: older slates onto the entry bar (once)
+                print(f"[PICKEM] re-summarized {PKS.regrade(_d.fromisoformat(morning), fetch=fetch)} older slate(s)")
+            except Exception as exc:                            # noqa: BLE001
+                print(f"[PICKEM] regrade failed: {type(exc).__name__}")
             for _app, _s in PKS.grade_day(_y, fetch=fetch).items():
                 print(f"[PICKEM] {_app} {_y}: {_s['hits']}/{_s['n']} lines hit (avg chance {_s['avg_chance']}); "
                       f"entry-grade lines {_s['cleared'][1]}/{_s['cleared'][0]}")
