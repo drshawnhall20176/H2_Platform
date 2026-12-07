@@ -478,19 +478,18 @@ if not _cards_ok:
                   hide_index=True, width="stretch", column_config=PCT,
                   caption="Tick the box at the left of a row to open the player's card.")
     else:
-        st.info("No player picks yet today. Boards are built through the day as the books post their lines."
+        st.info(CT.NO_PROPS
                 + ("" if include_new else " Switch on the toggle above to include pick types that are too new to "
                    "judge."))
 
     C.section_header("🏟️", "Game lines")
     if lines:
         import card_links as _CL
-        _CL.table(pd.DataFrame(lines), key="today_lines_table", items=lines,
+        _CL.table(CT.lines_frame(lines), key="today_lines_table", items=lines,
                   open_fn=_CL.open_game(lambda d: d.get("Sport")), hide_index=True, width="stretch",
                   column_config=PCT, caption="Tick the box at the left of a row to open the game card.")
     else:
-        st.info("No playable game lines today. A game line is listed only when a tested rule supports it or leans of "
-                "its kind have won 55% or more.")
+        st.info(CT.NO_LINES)
 
 # Nov 30 (pro-desk decision 3): the strongest pick'em lines -- on nights the sportsbook board is thin, the pick'em
 # board often has dozens of lines clearing break-even. Read from the Pick'em board's saved lines (no new fetch).

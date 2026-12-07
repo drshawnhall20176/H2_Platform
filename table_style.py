@@ -139,6 +139,19 @@ def league_first(frame, column_config=None, editable: bool = False):
     return frame, cfg
 
 
+def order_for(frame, order):
+    """Dec 7 (owner: no league identifier on Best prices' All sports table): league_first renames a lone Sport column
+    to League, but a caller's column_order still named "Sport" -- so the column was left out. The order follows the
+    rename, and League leads it when the table has one."""
+    cols = [str(c) for c in getattr(frame, "columns", [])]
+    out = ["League" if c == "Sport" and "Sport" not in cols and "League" in cols else c for c in order]
+    if "League" in cols and "League" not in out:
+        out = ["League"] + out
+    elif "League" in out and out[0] != "League":
+        out = ["League"] + [c for c in out if c != "League"]
+    return out
+
+
 def install() -> None:
     import streamlit as st
     from streamlit.delta_generator import DeltaGenerator as DG
@@ -156,6 +169,8 @@ def install() -> None:
                 data, cc = league_first(data, kw.get("column_config"), editable=_name == "data_editor")
                 if cc is not None:
                     kw["column_config"] = cc
+                if kw.get("column_order"):
+                    kw["column_order"] = order_for(data, kw["column_order"])
                 kw["column_config"] = centered(data, kw.get("column_config"))
             except Exception:                                   # noqa: BLE001 -- styling never breaks a table
                 pass

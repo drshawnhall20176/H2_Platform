@@ -382,7 +382,17 @@ def grade_lines(lines: Sequence[Dict], day: str, fetch: Callable = None) -> List
     return out
 
 
-def summarize(graded: Sequence[Dict]) -> Dict:
+def app_bar(app: str) -> float:
+    """Dec 7: the lowest per-leg break-even across the app's entry sizes (or the house floor) -- the bar the board's
+    entry builder holds every leg to. Lines under it are never suggested for an entry, so they aren't "entry-grade"."""
+    import pick_gate as PG
+    import pickem as PK
+    pw = (PK.APPS.get(app) or {}).get("power") or {}
+    bes = [PK.breakeven(m, k) for k, m in pw.items() if m]
+    return PG.pickem_bar(min(bes) if bes else None, None)
+
+
+def summarize(graded: Sequence[Dict], bar: Optional[float] = None) -> Dict:
     """{"n", "hits", "avg_chance", "by_basis": {basis: [n, hits, avg chance]}, "cleared": [n, hits]} -- `cleared` = the
     books-checked lines whose chance cleared their own bar (the ones an entry is built from)."""
     def agg(rows):
@@ -391,29 +401,32 @@ def summarize(graded: Sequence[Dict]) -> Dict:
     by = {}
     for r in graded:
         by.setdefault(r.get("basis") or "?", []).append(r)
-    cleared = [r for r in graded if r.get("basis") == "books" and not r.get("far")
-               and float(r["chance"]) >= max(float(r.get("needed") or 0), 0.5)]
+    # Dec 7 (owner: 5,140-5,043 "entry-grade"): the bar was 50% for apps with no per-leg price, so nearly every line
+    # the model leaned on counted. Now the app's own entry bar (app_bar), as the entry builder uses.
+    floor = 0.5 if bar is None else float(bar)
+    cleared = [r for r in graded if r.get("basis") == "books" and not r.get("far") and not r.get("blocked")
+               and float(r["chance"]) >= max(float(r.get("needed") or 0), floor)]
     a = agg(list(graded))
     # Nov 29: each entry-grade line kept compactly ([1/0 hit, break-even chance]) so the Rule scoreboard can score it
     picks = [[1 if r["hit"] else 0, round(float(r["needed"]), 4)] for r in cleared if r.get("needed")]
     return {"n": a[0], "hits": a[1], "avg_chance": a[2], "by_basis": {k: agg(v) for k, v in by.items()},
-            "cleared": agg(cleared), "picks": picks}
+            "cleared": agg(cleared), "picks": picks, "bar": None if bar is None else round(floor, 4)}
 
 
 def grade_day(day: str, apps: Optional[Sequence[str]] = None, fetch: Callable = None, get: Callable = None,
-              put: Callable = None) -> Dict[str, Dict]:
+              put: Callable = None, redo: bool = False) -> Dict[str, Dict]:
     """Grade each app's saved board for `day` (its lines as first suggested) and store the summary on it. Returns
     {app: summary}. Already graded days are left alone."""
     import pickem as PK
     out = {}
     for app in apps or list(PK.APPS):
         rec = board(app, day, get)
-        if not rec or rec.get("graded"):
-            continue
+        if not rec or (rec.get("graded") and not (redo and "bar" not in rec["graded"])):
+            continue                                            # redo: only summaries from before the Dec 7 bar
         g = grade_lines(list((rec.get("first") or {}).values()), day, fetch)
         if not g:
             continue
-        summ = summarize(g)
+        summ = summarize(g, bar=app_bar(app))
         try:
             if put is None:
                 import model_store as MS
@@ -452,6 +465,24 @@ def record(app: str, today, days: int = 30, get: Callable = None) -> Dict:
         tot["cleared_hits"] += c[1]
         tot["cleared_chance"] += (c[2] or 0) * c[0]
     return tot
+
+
+def regrade(today, days: int = 30, fetch: Callable = None) -> int:
+    """Dec 7: re-summarize the last `days` slates graded before the entry bar existed. Returns how many it redid."""
+    from datetime import timedelta
+    n = 0
+    for i in range(1, days + 1):
+        n += len(grade_day((today - timedelta(days=i)).isoformat(), fetch=fetch, redo=True))
+    return n
+
+
+def earned(app: str, today, get: Callable = None, min_n: int = 100) -> Dict:
+    """Dec 7: has this board's entry-grade record earned its entry? {"ok", "n", "rate", "bar"} over 30 days -- ok only
+    with min_n graded lines hitting at or above the app's bar (the honest-labels rule every pick page follows)."""
+    rec = record(app, today, get=get)
+    n, h, bar = rec["cleared_n"], rec["cleared_hits"], app_bar(app)
+    rate = h / n if n else None
+    return {"ok": bool(n >= min_n and rate is not None and rate >= bar), "n": n, "rate": rate, "bar": bar}
 
 
 def wl_pair(app: str, today, days: int = 60, get: Callable = None) -> Dict:

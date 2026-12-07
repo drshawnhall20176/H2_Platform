@@ -152,6 +152,16 @@ def _q(r: Dict) -> str:
     return f"{r.get('pick')} ⚠️ questionable" if r.get("_inj") == "questionable" else r.get("pick")
 
 
+def _earned(sport) -> bool:
+    """Dec 7 (owner spotted Cowboys +6.5 on All picks on a 27-pick lean record): a game line is playable only where the
+    sport's Official record has earned 🃏 Bet (game_previews.lane_earned) -- the rule every other page uses."""
+    try:
+        import game_previews as GP
+        return GP.lane_earned(sport)
+    except Exception:                                           # noqa: BLE001 -- unknown = not earned
+        return False
+
+
 def line_picks(rows: List[Dict], sports: Optional[List[str]] = None, records_for: Optional[Callable] = None,
                parse_time: Optional[Callable] = None) -> List[Dict]:
     """Table rows for the day's playable game lines (tested picks and 55%+ leans). Tracking-only rows never show."""
@@ -166,15 +176,32 @@ def line_picks(rows: List[Dict], sports: Optional[List[str]] = None, records_for
         mk = "Total" if str(r.get("best")).split(" ")[0] in ("Over", "Under") else (r.get("bet_market") or "Spread")
         if PG.paused(r.get("league") or r.get("sport"), mk) or (mk == "Spread" and PG.home_spread_lean(r)):
             continue                                            # Dec 6: paused / home leans are reads, not picks
+        if not _earned(r.get("league") or r.get("sport")):
+            continue                                            # Dec 7: same 🃏 Bet rule as the Today cards
         tested = bool(r.get("best_tested"))
         out.append({"_t": _tkey(r.get("time"), parse_time), "_tested": not tested,
                     "Time": r.get("time") or "", "Sport": r.get("sport"), "Game": r.get("game"), "Pick": r.get("best"),
-                    "Chance": r.get("best_chance") if tested else None,
+                    "Chance": r.get("best_chance") if tested else None,     # shown only where some row has one
                     "Best price": _price(r.get("best_price")) if tested else "—",
                     "Record (30 days)": r.get("lean_record") or "—",
                     "Basis": "Tested rule" if tested else "Lean, 55%+ record"})
     out.sort(key=lambda x: (x["_t"], x["_tested"]))
     return [{k: v for k, v in x.items() if not k.startswith("_")} for x in out]
+
+
+NO_PROPS = ("No player pick has earned a 🃏 Bet tag yet today. That isn't the same as no bets: every read is still on "
+            "the player cards and the Pick'em board — check them for a number you like.")
+NO_LINES = ("No game line has earned a 🃏 Bet tag yet today. A line is listed here only where its sport's Official "
+            "record has earned it; every game's read is still on its game card and its league's board.")
+
+
+def lines_frame(lines: List[Dict]):
+    """The game-line table with the Chance column dropped when no row has one (untested leans), instead of 'None'."""
+    import pandas as pd
+    df = pd.DataFrame(lines)
+    if "Chance" in df and df["Chance"].isna().all():
+        df = df.drop(columns=["Chance"])
+    return df
 
 
 def summary(props: List[Dict], lines: List[Dict]) -> Dict:
