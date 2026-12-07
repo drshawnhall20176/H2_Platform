@@ -52,3 +52,10 @@ def test_fix_fields_result():
     assert BL.fix_fields(bet, result="loss") == ({}, [])
     assert BL.fix_fields(bet, result="")[0] == {"result": None}          # back to open
     assert BL.fix_fields(bet, result="maybe")[1]
+
+
+def test_fix_a_parlay_leg_without_a_price():
+    leg = {"id": 9, "result": "loss", "entry_odds": None, "stake": 0}
+    chg, errs = BL.fix_fields(leg, entry_odds="", result="push", stake="0")
+    assert errs == [] and chg == {"result": "push"}
+    assert BL.fix_fields({"entry_odds": -110}, entry_odds="")[1]           # a priced bet still needs its price
