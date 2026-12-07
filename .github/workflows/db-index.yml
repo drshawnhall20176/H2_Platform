@@ -2,7 +2,12 @@
 name: db-index
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      heartbeat_only:
+        description: "Skip the diagnostic script; only print memory heartbeats"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,11 +22,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Use main's app code (keep this branch's .github and tools)
+        run: git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
+      - name: Diagnostic script (tools/scrub.py)
+        if: ${{ !inputs.heartbeat_only }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: PYTHONPATH=. python tools/scrub.py
       - name: Memory heartbeats
+        if: always()
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          git fetch -q origin main && git checkout -q origin/main -- . ':!.github' ':!tools'
           PYTHONPATH=. python - <<'PY'
           import json, datetime, model_store
           print('now_utc', datetime.datetime.utcnow().isoformat())
@@ -29,9 +42,3 @@ jobs:
               v = model_store.get_setting('memory:' + a)
               print(a, json.dumps(v, default=str)[:300])
           PY
-      - name: Diagnostic script (tools/scrub.py)
-        if: always()
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-        run: PYTHONPATH=. python tools/scrub.py
