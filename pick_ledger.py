@@ -30,7 +30,7 @@ PER_SPORT = 5                            # Nov 21: no one sport fills the list (
 KEEP = ("sport", "kind", "pick", "player", "pid", "market", "side", "line", "price", "book", "chance", "money", "lock",
         "game", "time", "pickem_only", "edge", "use", "stake", "raw_chance", "earned", "earned_pre", "earned_edge", "rule_v", "kind",
         # game lines
-        "league", "game_id", "money_market", "money_side", "money_line", "money_score", "kickoff",
+        "league", "game_id", "money_market", "money_side", "money_line", "money_score", "kickoff", "app", "entry",
         # Dec 1 (owner): H2's own number (h2_line.py) and the capper league (league.py)
         "projection", "capper",
         # Dec 2 (owner): the official card's baseline (official.py)
@@ -90,7 +90,8 @@ def _save(key, value, save=None) -> None:
 def row_key(r: Dict) -> str:
     if r.get("money_market"):
         return f"{r.get('game_id') or r.get('game')}|{r['money_market']}|{r.get('money_side')}"
-    return f"{r.get('sport')}|{r.get('pid') or (r.get('player') or '').lower()}|{r.get('market')}|{r.get('side')}"
+    base = f"{r.get('sport')}|{r.get('pid') or (r.get('player') or '').lower()}|{r.get('market')}|{r.get('side')}"
+    return f"{base}|{r['entry']}" if r.get("entry") else base       # Dec 7: one leg per pick'em entry (cto_picks)
 
 
 def load(kind: str, sport: str, day: str, get=None) -> Dict:
@@ -541,7 +542,8 @@ def game_close(r: Dict, full: Dict) -> Optional[Dict]:
     return close_mark("spread", None, r.get("money_line"), r.get("price"), it.get("bet_line"), it.get("price"))
 
 
-def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league", "official", "discord"), sports_=None,
+def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league", "official", "discord", "cto", "ctopk"),
+              sports_=None,
               get=None,
               save=None) -> Dict[str, str]:
     """Grades every ledger of `day` and stores the results. {ledger key: "w-l (ungraded u)"}."""
@@ -554,6 +556,8 @@ def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "leagu
     targets += [("cand", s) for s in sp_list] * ("cand" in kinds)    # Nov 23: candidate rules (candidate_rules.py)
     targets += [("official", s) for s in sp_list] * ("official" in kinds)   # Dec 2: the official card (official.py)
     targets += [("discord", s) for s in sp_list] * ("discord" in kinds)     # Dec 3: 📣 Discord picks (discord_picks.py)
+    targets += [("cto", s) for s in sp_list] * ("cto" in kinds)             # Dec 7: the CTO's singles (cto_picks.py)
+    targets += [("ctopk", s) for s in sp_list] * ("ctopk" in kinds)         # Dec 7: the CTO's pick'em legs
     if "league" in kinds:                                       # Dec 1: the capper league (league.py)
         try:
             import league as _LG

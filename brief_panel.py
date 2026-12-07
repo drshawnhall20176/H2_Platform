@@ -23,6 +23,18 @@ def render(day=None) -> bool:
         import components as C
         import model_store as MS
         day = day or datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+        try:                                                    # Dec 7 (owner): know when the CTO's picks are in
+            import cto_picks as _CTO
+            _subs = _CTO.submissions(day)
+            if _subs:
+                _at = datetime.fromisoformat(_subs[-1]["at"]).astimezone(pytz.timezone("US/Eastern"))
+                _c1, _c2 = st.columns([5, 1])
+                _c1.success(f"🔔 **CTO picks are in** — submitted {_at:%-I:%M %p} ET: {_subs[-1]['singles']} single(s)"
+                            + (f", {_subs[-1]['entries']} pick'em entr{'y' if _subs[-1]['entries'] == 1 else 'ies'}"
+                               if _subs[-1].get("entries") else "") + ".")
+                _c2.page_link("views/89_CTO_Picks.py", label="See them →")
+        except Exception:                                       # noqa: BLE001 -- a banner never breaks the page
+            pass
         briefs = [(k, t, MS.get_setting(f"brief:{day}:{k}")) for k, t in
                   (("picks", "🎯 This afternoon's picks"), ("morning", "☀️ Morning brief"))]
         briefs = [(k, t, b) for k, t, b in briefs if isinstance(b, dict) and b.get("text")]
