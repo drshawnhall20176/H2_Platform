@@ -114,3 +114,14 @@ def test_owner_can_log_a_best_price_row_dec7(monkeypatch):
                 not [o for o in boxes[0].options if "Gone Guy" in o]
         else:
             assert not boxes
+
+
+def test_column_order_follows_the_league_rename_dec7():
+    import pandas as pd
+    import table_style as TS
+    df, _ = TS.league_first(pd.DataFrame([{"Sport": "NHL", "Player": "A", "Bet": "Over 0.5"}]), None)
+    assert list(df.columns)[0] == "League"
+    assert TS.order_for(df, ["Sport", "Player", "Bet"]) == ["League", "Player", "Bet"]
+    assert TS.order_for(df, ["Player", "Bet"]) == ["League", "Player", "Bet"]
+    plain = pd.DataFrame([{"Player": "A", "Bet": "B"}])
+    assert TS.order_for(plain, ["Bet", "Player"]) == ["Bet", "Player"]
