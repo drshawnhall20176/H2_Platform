@@ -90,6 +90,16 @@ def build(picks, board_plays, sport, date_str, real=False, stake=1.0, category=N
     return out
 
 
+def _say(text: str, public: str = "") -> None:
+    """Dec 7 (owner: keep his bets out of public logs): the repo is public, so its job logs are too. In GitHub Actions
+    only `public` (counts, never players, markets, stakes or ticket names) is printed."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        if public:
+            print(public)
+        return
+    print(text)
+
+
 def main(argv=None) -> int:
     import betlog as B
     import export_board as X
@@ -151,7 +161,7 @@ def main(argv=None) -> int:
                 notes = ",".join(x for x in (b.get("notes"), f"leg_price={int(pr)}") if x)
                 B.update_bet(int(b["id"]), notes=notes)
                 n += 1
-        print(f"leg prices added to {n} leg(s) of '{a.ticket}'.")
+        _say(f"leg prices added to {n} leg(s) of '{a.ticket}'.", f"leg prices added to {n} leg(s).")
         return 0
     if a.fix_model.lower() in ("1", "true", "yes"):
         n = 0
@@ -168,12 +178,12 @@ def main(argv=None) -> int:
                     if fix:
                         B.update_bet(int(b["id"]), **fix)
                         n += 1
-            print(f"model % {r['player']} {r['market']} {r['side']} {r['line']}: {r['model_prob']} (id {r['player_id'] or '—'})")
+            _say(f"model % {r['player']} {r['market']} {r['side']} {r['line']}: {r['model_prob']} (id {r['player_id'] or '—'})")
         print(f"{n} row(s) refreshed.")
         return 0
     if a.ticket:
         if any((b.get("ticket") or "") == a.ticket for b in B.list_bets(sport=a.sport)):
-            print(f"Ticket '{a.ticket}' is already in the Bet Log — nothing logged.")
+            _say(f"Ticket '{a.ticket}' is already in the Bet Log — nothing logged.", "Ticket already logged — nothing logged.")
             return 0
         legs = [{"player": r["player"], "market": r["market"], "side": r["side"], "line": r["line"],
                  "game": r["game"], "model_prob": r["model_prob"], "price": r["entry_odds"],
@@ -190,9 +200,9 @@ def main(argv=None) -> int:
         if a.real.lower() not in ("1", "true", "yes"):                # a tracking ticket: never counted as money
             for bid in [res["header_id"]] + list(res["leg_ids"]):
                 B.update_bet(int(bid), is_real_bet=False)
-        print(f"logged {'REAL' if a.real.lower() in ('1', 'true', 'yes') else 'tracking'} ticket '{a.ticket}': "
-              f"{len(legs)} legs @ {int(float(a.ticket_odds)):+d}, stake {a.stake} "
-              f"(header {res['header_id']})")
+        _say(f"logged {'REAL' if a.real.lower() in ('1', 'true', 'yes') else 'tracking'} ticket '{a.ticket}': "
+             f"{len(legs)} legs @ {int(float(a.ticket_odds)):+d}, stake {a.stake} (header {res['header_id']})",
+             f"logged 1 ticket ({len(legs)} legs).")
         return 0
     have = {(b.get("slate_date"), _key(b.get("player"), b.get("market"), b.get("side")), float(b.get("line") or 0))
             for b in B.list_bets(sport=a.sport) if not (b.get("ticket") or "")}   # singles only: a parlay
@@ -202,22 +212,23 @@ def main(argv=None) -> int:
     for r in rows:
         k = (r["slate_date"], _key(r["player"], r["market"], r["side"]), float(r["line"] or 0))
         if k in have:
-            print(f"skip (already logged): {r['player']} {r['market']} {r['side']} {r['line']}")
+            _say(f"skip (already logged): {r['player']} {r['market']} {r['side']} {r['line']}")
             continue
         bid = B.add_bet(**r)
         if a.result.strip().lower() in ("win", "loss", "push") and bid:
             B.update_bet(int(bid), result=a.result.strip().lower())
         have.add(k)
         n += 1
-        print(f"logged: {r['player']} {r['market']} {r['side']} {r['line']} @ {r['entry_odds']:+.0f} "
-              f"(id {'✓' if r['player_id'] else '—'}, model {r['model_prob'] if r['model_prob'] is not None else '—'})")
+        _say(f"logged: {r['player']} {r['market']} {r['side']} {r['line']} @ {r['entry_odds']:+.0f} "
+             f"(id {'✓' if r['player_id'] else '—'}, model {r['model_prob'] if r['model_prob'] is not None else '—'})")
         w = against_model(r)
         if w:
-            print(f"  ⚠️ {w}")
+            _say(f"  ⚠️ {w}")
             against.append(f"{r['player']} {r['market']} {r['side']} {r['line']}: {w}")
     print(f"{n} logged, {len(rows) - n} skipped.")
     if against:
-        print(f"⚠️ {len(against)} bet(s) the model doesn't back:\n  " + "\n  ".join(against))
+        _say(f"⚠️ {len(against)} bet(s) the model doesn't back:\n  " + "\n  ".join(against),
+             f"⚠️ {len(against)} bet(s) the model doesn't back (details on the Bet Log).")
     return 0
 
 
