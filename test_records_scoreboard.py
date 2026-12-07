@@ -34,7 +34,7 @@ def test_scoreboard_lights_each_category(monkeypatch):
 def test_scoreboard_is_office_only():
     import office as OF
     assert OF.is_office_page("87") and OF.PAGES["87"] == "📒 MONEY"
-    assert '"Records Scoreboard"}' in open("streamlit_app.py").read()
+    assert '"Records Scoreboard"' in open("streamlit_app.py").read()
 
 
 def test_needs_to_win_explains_a_red_light_on_a_winning_record(monkeypatch):

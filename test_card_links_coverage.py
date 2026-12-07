@@ -12,6 +12,7 @@ LEGACY = re.compile(r"^\d+_")
 
 # (file, kind) -> (how many, why it doesn't link)
 EXEMPT = {
+    ("views/89_CTO_Picks.py", "dataframe"): (2, "the CTO's own tickets and their legs -- bets, not tonight's board"),
     ("views/10_Hot_Hand_Engine.py", "own-select"): (1, "King of the Court table: a tap already opens the player card"),
     ("views/38_Position_Matchups.py", "own-select"): (3, "taps already open the matchup / player card"),
     ("log_ui.py", "own-select"): (1, "tick-to-log table; picker_for under it opens the cards"),
