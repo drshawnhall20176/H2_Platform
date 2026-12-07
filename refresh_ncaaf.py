@@ -46,6 +46,11 @@ def weeks_to_fetch(completed_weeks, cached_rows, year: int) -> list:
     return sorted({w for w in weeks if w not in have} | {weeks[-1]})
 
 
+def out_of_quota(e: Exception) -> bool:
+    """True only for CFBD's 429 'out of quota' answer -- every other failure still fails the job."""
+    return isinstance(e, ND.CFBDError) and str(e).startswith("429")
+
+
 def main() -> int:
     year = int(sys.argv[1]) if len(sys.argv) > 1 else date.today().year
 
@@ -83,6 +88,11 @@ def main() -> int:
                 print(f"::warning::0 roster rows for {year}, and the {year - 1} comparison "
                      f"probe itself failed: {probe_e}")
     except Exception as e:  # noqa: BLE001
+        if out_of_quota(e):
+            # Dec 7: the monthly CFBD quota ran out. Nothing is broken and nothing new can be pulled
+            # until it resets, so keep yesterday's caches and stay green instead of failing red daily.
+            print("::warning::Out of CFBD quota for this period — skipping; the cached NCAAF data stays as is.")
+            return 0
         tb = traceback.format_exc()
         first_line = str(e).replace("\n", " ")[:300]
         print(f"::error::NCAAF roster refresh failed: {first_line}")
