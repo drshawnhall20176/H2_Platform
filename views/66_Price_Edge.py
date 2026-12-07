@@ -59,6 +59,24 @@ def _load(sk=None):
     return BBD.merge_offers(main, BBD.fetch_pickem_extra_offers(sk, date_str, api, ids))   # the exchanges' prices
 
 
+def _log_box(rs, sport_of, key):
+    """Dec 7 (owner: "on best prices I can open the player card but not log the bet"): owner build only -- choose the
+    rows you placed and log them with the usual log panel, at this row's book and price."""
+    if not C.is_owner() or not rs:
+        return
+    import log_ui as _LU
+    with st.expander("📝 Log bets from this board", expanded=False):
+        lab = [f"{sport_of(r)} · {r['player']} {r['side']} {r['line']:g} {r['market']} · {float(r['price']):+.0f} "
+               f"{BBD.O.book_label(r['book'])}" for r in rs]
+        by = dict(zip(lab, rs))                                 # chosen by label, so a re-sorted board can't swap rows
+        pick = st.multiselect("Bets you placed", lab, key=f"{key}_pick", placeholder="Choose the rows you bet")
+        items = [{"sport": sport_of(r), "kind": "Prop", "player": r["player"], "market": r["market"],
+                  "side": r["side"], "line": r["line"], "game": r.get("game"), "price": r["price"], "book": r["book"],
+                  "chance": r.get("fair"), "pick": f"{r['player']} {r['market']} {r['side']} {float(r['line']):g}"}
+                 for r in (by[x] for x in pick if x in by)]
+        _LU.panel(items, f"{key}_panel", date_str, tag="best-prices")
+
+
 def _all_sports_board():
     """Dec 2 (owner: "when I try to look at all sports I am not allowed"): the best prices across every sport playing
     today, one table, the same toggles. The full board for one sport (model check, coach, sharp vs retail, arbs) opens
@@ -115,6 +133,7 @@ def _all_sports_board():
                        "Fair chance": st.column_config.NumberColumn(format="percent")})
     st.caption(f"{len(out)} prices across every sport playing today, best edge first. Pick one sport in the sidebar for "
                "its full board: the model's check on each row, My Coach's grade, sharp vs retail, and arbs.")
+    _log_box(out[:150], lambda r: r["_sport"], "pe_all_log")
 
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=2)
@@ -410,6 +429,8 @@ def _board():
 
 
 _board()
+_log_box([r for r in rows if not _started(r, datetime.now(pytz.utc))], lambda r: SK, "pe_log")  # outside the
+# fragment, so the minute refresh never reshuffles the rows under a half-filled choice
 st.caption(f"Fair chance = the no-vig chance from the other books at the same line (at least {EV.MIN_BOOKS}), the "
            "exchanges (Novig, ProphetX) counted double and FanDuel 1.5x. Edge = fair chance × the price's payout − 1. "
            f"**⚠️ Model disagrees**: the model's own chance is {EV.DISAGREE:.0%}+ below the fair chance — two reads "
