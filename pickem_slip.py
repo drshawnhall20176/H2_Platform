@@ -452,3 +452,15 @@ def record(app: str, today, days: int = 30, get: Callable = None) -> Dict:
         tot["cleared_hits"] += c[1]
         tot["cleared_chance"] += (c[2] or 0) * c[0]
     return tot
+
+
+def wl_pair(app: str, today, days: int = 60, get: Callable = None) -> Dict:
+    """Dec 7 (owner: "the pickem section ... do not have the w/l tracking"): the board's lines that were good enough for
+    an entry, as a W-L total and yesterday's W-L -- the same two numbers every pick page shows (components.record_pair).
+    A miss is a loss; pick'em legs have no price, so no units. Also the average bar those legs needed."""
+    from datetime import timedelta
+    tot = record(app, today, days=days, get=get)
+    yrec = (board(app, (today - timedelta(days=1)).isoformat(), get) or {}).get("graded") or {}
+    yc = yrec.get("cleared") or [0, 0, None]
+    return {"total": {"w": tot["cleared_hits"], "l": tot["cleared_n"] - tot["cleared_hits"]},
+            "yday": {"w": yc[1], "l": yc[0] - yc[1]}, "days": tot["days"]}
