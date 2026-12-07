@@ -48,10 +48,10 @@ def main(argv=None) -> int:
                    f"ticket is {res['p_all'] / max(w['p'], 1e-9):.1%} to cash.")
     out += [f"- ⚠️ {x}" for x in res["warnings"]]
     text = "\n".join(out)
+    if os.environ.get("GITHUB_ACTIONS"):                        # Dec 7 (owner): job logs are public -- a summary only
+        print(f"Ticket checked: {len(res.get('legs') or [])} legs, cashes {res['p_all']:.1%}.")
+        return 0
     print(text)
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-            f.write(text + "\n")
     return 0
 
 

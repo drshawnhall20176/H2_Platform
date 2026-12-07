@@ -123,3 +123,16 @@ def test_pickem_legs_keep_one_row_per_entry():
     a = PL.row_key({"sport": "NBA", "player": "X", "market": "Points", "side": "Over", "entry": "pp-1"})
     b = PL.row_key({"sport": "NBA", "player": "X", "market": "Points", "side": "Over", "entry": "pp-2"})
     assert a != b and PL.row_key({"sport": "NBA", "player": "X", "market": "Points", "side": "Over"}).count("|") == 3
+
+
+def test_ticket_scripts_print_counts_only_in_actions(monkeypatch, capsys):
+    """Dec 7 (owner): the repo's job logs are public -- no players, markets, stakes or ticket names in Actions."""
+    import log_plays as LP
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    LP._say("logged: Secret Player Points Over 20.5 @ -110", "logged 1 ticket (3 legs).")
+    LP._say("skip (already logged): Secret Player Points Over 20.5")
+    out = capsys.readouterr().out
+    assert "Secret Player" not in out and "logged 1 ticket (3 legs)." in out
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    LP._say("local detail")
+    assert "local detail" in capsys.readouterr().out
