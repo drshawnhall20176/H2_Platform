@@ -20,7 +20,7 @@ import sports
 
 ET = pytz.timezone("US/Eastern")
 _active = sports.active()
-C.page_header("💲", "Price Edge", "Every book price that beats the market's own fair price — the bets that pay more "
+C.page_header("💲", "Best prices", "Every book price that beats the market's own fair price — the bets that pay more "
                                  "than they should, whatever the model thinks")
 SPORTS = ("NBA", "NFL", "NHL", "NCAAF", "NCAAMB")
 import sport_scope as _SC
@@ -129,7 +129,8 @@ def _all_sports_board():
         "Market": r["market"]} for r in out[:150]]),                # Dec 4 (owner): the card opens on this bet
         hide_index=True, width="stretch",
         column_order=["Sport", "Player", "Bet", "Price", "Book", "Edge per $1", "Fair chance", "Starts", "Game"],
-        column_config={"Edge per $1": st.column_config.NumberColumn(format="percent"),
+        column_config={"Sport": st.column_config.TextColumn("League"),   # Dec 7: same header as the other tables
+                       "Edge per $1": st.column_config.NumberColumn(format="percent"),
                        "Fair chance": st.column_config.NumberColumn(format="percent")})
     st.caption(f"{len(out)} prices across every sport playing today, best edge first. Pick one sport in the sidebar for "
                "its full board: the model's check on each row, My Coach's grade, sharp vs retail, and arbs.")
@@ -406,6 +407,7 @@ def _board():
         return
     df = pd.DataFrame([{
         # Dec 2 (scrub: on a phone the bet, price and edge sat off the right edge): what to bet first
+        "League": SK,                                           # Dec 7 (owner): the league leads, like the other tables
         "Player": r["player"], "Bet": f"{r['side']} {r['line']:g} {r['market']}", "Price": int(r["price"]),
         "Book": BBD.O.book_label(r["book"]), "Edge per $1": r["ev"],
         **({"Coach": _coach(r)} if _cg else {}), "Time": _kick(r), "Game": r["game"],
