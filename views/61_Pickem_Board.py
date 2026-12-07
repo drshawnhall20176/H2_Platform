@@ -43,6 +43,7 @@ try:
     _phone = bool(_TS_pk.phone_mode())
 except Exception:                                               # noqa: BLE001
     _phone = False
+_rec_slot = st.container()                                      # Dec 7: the W-L record sits above the settings
 _opts = st.expander("⚙️ App, entry size and filters", expanded=False) if _phone else st.container()
 c1, c2, c3 = _opts.columns([1.2, 1, 1])
 # Nov 25 (owner): site-wide "My pick'em app" (my_books.py) -- this board opens on it, and a change here changes it
@@ -70,6 +71,16 @@ app = c1.radio("App", list(PK.APPS), format_func=lambda k: PK.APPS[k]["name"], h
                on_change=_pk_changed,
                help="This is your saved pick'em app: changing it here changes it in the sidebar and on every page.")
 cfg = PK.APPS[app]
+try:                                                            # Dec 7 (owner): total and yesterday W-L, like every
+    import pickem_slip as _PSr                                  # other pick page -- the lines this board marked good
+    _wl = _PSr.wl_pair(app, datetime.now(ET).date())            # enough for an entry, graded each morning
+    if _wl["total"]["w"] + _wl["total"]["l"]:
+        C.record_pair(_wl["total"], _wl["yday"], total_label=f"Entry-grade lines · {cfg['name']} (60 days)",
+                      total_help="Every line this board marked good enough for an entry on this app, graded the next "
+                                 "morning. A hit is a win, a miss a loss. Pick'em legs have no price, so no units.",
+                      cols=_rec_slot.columns(2))
+except Exception:                                               # noqa: BLE001 -- the record never costs the page
+    pass
 priced = PK.is_priced(app)
 if cfg.get("power"):
     n = c2.select_slider("Picks in the entry", options=sorted(cfg["power"]), value=min(3, max(cfg["power"])),
