@@ -76,8 +76,9 @@ try:                                                            # Dec 7 (owner):
     _wl = _PSr.wl_pair(app, datetime.now(ET).date())            # enough for an entry, graded each morning
     if _wl["total"]["w"] + _wl["total"]["l"]:
         C.record_pair(_wl["total"], _wl["yday"], total_label=f"Entry-grade lines · {cfg['name']} (60 days)",
-                      total_help="Every line this board marked good enough for an entry on this app, graded the next "
-                                 "morning. A hit is a win, a miss a loss. Pick'em legs have no price, so no units.",
+                      total_help=f"Every line this board rated at or over {cfg['name']}'s {_PSr.app_bar(app):.1%} "
+                                 "per-pick break-even (the lines its entries are built from), graded the next morning. "
+                                 "A hit is a win, a miss a loss. Pick'em legs have no price, so no units.",
                       cols=_rec_slot.columns(2))
 except Exception:                                               # noqa: BLE001 -- the record never costs the page
     pass
@@ -263,7 +264,18 @@ def _entry_box():
                  "lines ran softer than the sportsbooks' when it was added (Nov 18), which usually means it pays less.")
         return
     entry = PK.best_entry(legs, n, floor if not flex else 0.5)
-    st.markdown(f"#### 🎟️ Strongest {n}-pick entry")
+    try:                                                        # Dec 7 (owner: fix the 50% "entry-grade" lines):
+        _earn = PS.earned(app, _today)                          # the honest-labels rule -- no promise until the
+    except Exception:                                           # noqa: BLE001  record clears its bar
+        _earn = {"ok": False, "n": 0, "rate": None, "bar": None}
+    st.markdown(f"#### 🎟️ Strongest {n}-pick entry" + ("" if _earn["ok"] else " · 🧪 Tracking, not a pick"))
+    if not _earn["ok"]:
+        st.warning(
+            (f"Lines this board rates over the bar have hit **{_earn['rate']:.1%}** of {_earn['n']:,} over 30 days — "
+             f"each pick needs **{_earn['bar']:.1%}**. " if _earn["n"] and _earn["rate"] is not None else
+             "This board's entry-grade lines don't have enough graded results yet. ")
+            + "Until that clears the bar, this entry is the model's strongest guess, not a proven edge — treat it as "
+              "a test, size it like one, and check the lines yourself.", icon="🧪")
     if len(entry) < n:
         st.write(f"Only {len(entry)} books-checked line{'s' if len(entry) != 1 else ''} clear the break-even today "
                  f"(one player per game). No entry worth making on {cfg['name']} right now — that's an answer too.")
@@ -278,7 +290,10 @@ def _entry_box():
             for x in entry:
                 PS.add(x, app)
             st.rerun(scope="fragment")
-        if res:
+        if res and not _earn["ok"]:
+            st.caption(f"By the model's own chances all {n} hit {res['all']:.1%} of the time — the record above says "
+                       "those chances run high, so no expected return is shown.")
+        elif res:
             if flex and res.get("table"):
                 _paid = sum(v for k, v in res["dist"].items() if res["table"].get(k))
                 st.markdown(f"Pays something **{_paid:.0%}** of the time ("
