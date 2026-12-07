@@ -372,11 +372,18 @@ with st.expander("✏️ Fix or remove a bet", expanded=False):
                                 else f"{float(_fix['line']):g}", key=f"fix_line_{_fid}")
         _f_stake = g3.text_input("Stake ($)", value="" if B._missing(_fix.get("stake"))
                                  else f"{float(_fix['stake']):g}", key=f"fix_stake_{_fid}")
-        _f_notes = st.text_input("Notes", value=_fix.get("notes") or "", key=f"fix_notes_{_fid}")
+        _n1, _n2 = st.columns([3, 1])
+        _f_notes = _n1.text_input("Notes", value=_fix.get("notes") or "", key=f"fix_notes_{_fid}")
+        _res_opts = list(B.RESULTS)                             # Dec 7 (owner): fix a result the grader got wrong
+        _res_now = B._result(_fix)
+        _f_res = _n2.selectbox("Result", _res_opts, index=_res_opts.index(_res_now) if _res_now in _res_opts else 0,
+                               key=f"fix_result_{_fid}", format_func=lambda r: r or "open",
+                               help="Change it when the book graded it differently (a tie, a stat correction). "
+                                    "'open' sends it back to the settle table.")
         b1, b2 = st.columns(2)
         if b1.button("💾 Save changes", key=f"fix_save_{_fid}", type="primary"):
             _chg, _errs = B.fix_fields(_fix, category=_f_cat, model_prob=_f_mp, entry_odds=_f_odds, side=_f_side,
-                                       line=_f_line, stake=_f_stake, notes=_f_notes)
+                                       line=_f_line, stake=_f_stake, notes=_f_notes, result=_f_res)
             if _errs:
                 st.error("Not saved:\n\n- " + "\n- ".join(_errs))
             elif not _chg:

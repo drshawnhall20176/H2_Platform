@@ -43,3 +43,12 @@ def test_registered_office_only():
     import office as OF
     assert OF.is_office_page("89")
     assert '"CTO Picks"}' in open("streamlit_app.py").read()
+
+
+def test_fix_fields_result():
+    bet = {"id": 1, "result": "loss", "side": "Under", "line": 2.0}
+    chg, errs = BL.fix_fields(bet, result="push")
+    assert errs == [] and chg == {"result": "push"}
+    assert BL.fix_fields(bet, result="loss") == ({}, [])
+    assert BL.fix_fields(bet, result="")[0] == {"result": None}          # back to open
+    assert BL.fix_fields(bet, result="maybe")[1]
