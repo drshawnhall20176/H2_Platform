@@ -173,8 +173,9 @@ def meters_html(g: Dict) -> str:
     return out
 
 
-def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc") -> None:
-    """Draw the card. `props`: H2's player picks in this game (board rows), each can open its player card."""
+def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc", day: Optional[str] = None) -> None:
+    """Draw the card. `props`: H2's player picks in this game (board rows), each can open its player card. `day`:
+    the slate date, for football's weather under the lines."""
     import streamlit as st
     st.markdown(header_html(g), unsafe_allow_html=True)
     c1, c2 = st.columns(2)
@@ -184,6 +185,13 @@ def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc") -> None
                     f"Total: **{g['total']}** · model "
                     f"{'—' if g.get('model_total') is None else format(g['model_total'], '.1f')}  \n"
                     f"Moneyline: **{g.get('winner') or '—'}**{_price(g.get('win_price'))}")
+        if day and g.get("league") in ("NFL", "NCAAF"):
+            g["_wx_shown"] = True
+            try:                                                # Dec 6 (owner): weather right under the lines
+                import football_weather as FW
+                FW.render_card(g["league"], day, g.get("away") or "", g.get("home") or "")
+            except Exception:                                   # noqa: BLE001 -- weather never breaks a card
+                pass
         st.markdown("**H2's read**")
         bits = []
         if g.get("line_pick"):
@@ -586,9 +594,9 @@ def render_extras(g: Dict, w: Dict, day: str, key: str, soft_spots: bool = True)
         st.caption("Offense / defense: each team's rank in the ratings model the projection uses (adjusted for "
                    "opponents and home court). Form: the last results, newest on the right (hover for the margin). "
                    "Context only — the projection already counts all of it.")
-    if lg in ("NFL", "NCAAF"):
-        try:                                                    # Nov 26: weather on football cards
-            import football_weather as FW
+    if lg in ("NFL", "NCAAF") and not g.get("_wx_shown"):
+        try:                                                    # Nov 26: weather on football cards (Dec 6: shown
+            import football_weather as FW                       # under the lines when render() had the day)
             FW.render_card(lg, day, g.get("away") or "", g.get("home") or "")
         except Exception:                                       # noqa: BLE001
             pass

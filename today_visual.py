@@ -187,6 +187,56 @@ def market_label(r: Dict) -> str:
 
 SPLITS = {"L5": 5, "L10": 10, "L20": 20}
 
+# Dec 6 (owner: members strongly asked for TDs, double-doubles and triple-doubles on the player cards): his scoring
+# milestones over his recent games, from the game-by-game values his props already carry. Information, not a pick.
+BASKETBALL = ("NBA", "WNBA", "NCAAMB", "NCAAWB", "INTL")
+MILESTONE_N = 10
+
+
+def _vals(rows: Sequence[Dict], market: str) -> Optional[List[float]]:
+    for r in rows:
+        if (r.get("market") or r.get("Market")) == market:
+            v = [x for x in (r.get("values") or r.get("_values") or []) if x is not None]
+            if v:
+                return [float(x) for x in v]
+    return None
+
+
+def milestones(rows: Sequence[Dict], sport: str, n: int = MILESTONE_N) -> List[str]:
+    """['Double-double in 6 of his last 10', ...] from the per-game values of his props tonight (each read keeps his
+    recent games, newest first, in the same order across markets). [] when the values aren't there."""
+    out: List[str] = []
+    if sport in BASKETBALL:
+        pts, reb, ast = _vals(rows, "Points"), _vals(rows, "Rebounds"), _vals(rows, "Assists")
+        if pts and reb and ast:
+            stl, blk = _vals(rows, "Steals"), _vals(rows, "Blocks")
+            cols = [pts, reb, ast] + [c for c in (stl, blk) if c and len(c) >= min(len(pts), len(reb), len(ast))]
+            k = min(n, *(len(c) for c in cols))
+            if k:
+                tens = [sum(1 for c in cols if c[i] >= 10) for i in range(k)]
+                out.append(f"Double-double in {sum(t >= 2 for t in tens)} of his last {k}")
+                out.append(f"triple-double in {sum(t >= 3 for t in tens)}")
+    elif sport in ("NFL", "NCAAF"):
+        td = _vals(rows, "Anytime TD")
+        if td:
+            k = min(n, len(td))
+            out.append(f"A touchdown in {sum(v >= 1 for v in td[:k])} of his last {k}")
+            if any(v >= 2 for v in td[:k]):
+                out.append(f"2+ in {sum(v >= 2 for v in td[:k])}")
+    elif sport == "NHL":
+        g = _vals(rows, "Goals")
+        if g:
+            k = min(n, len(g))
+            out.append(f"A goal in {sum(v >= 1 for v in g[:k])} of his last {k}")
+    return out
+
+
+def milestone_line(rows: Sequence[Dict], sport: str) -> Optional[str]:
+    m = milestones(rows, sport)
+    if not m:
+        return None
+    return "🏅 **Scoring milestones** — " + " · ".join(m) + " · *his history, not a pick*"
+
 
 def player_view(row: Dict, sport: str, siblings: Optional[Sequence[Dict]] = None, key: str = "pv") -> None:
     """Nov 25 (members, through the owner: PropSeason's player card "is driven by a lot of clickable filters"): the
@@ -212,6 +262,12 @@ def player_view(row: Dict, sport: str, siblings: Optional[Sequence[Dict]] = None
         pick = _st.pills("His props tonight", list(by), default=here, key=_pk,
                          help="Tap a prop to switch the card to it.") or here
         row = by.get(pick, row)
+    try:                                                        # Dec 6: TDs / double-doubles / anytime goals
+        _ml = milestone_line(mine, sport)
+        if _ml:
+            _st.markdown(_ml)
+    except Exception:                                           # noqa: BLE001
+        pass
     c = PC.from_row(row)
     n_vals = len([v for v in c.get("_values") or [] if v is not None])
     opts = [k for k, n in SPLITS.items() if n <= 10 or n_vals > 10]          # L20 only when he has more than 10
@@ -288,7 +344,7 @@ def _game_dialog_body(w: Dict, props: List[Dict]):
             no_prop_card(who, w)
         return
     g = GC.build(w)
-    GC.render(g, props, key=k)
+    GC.render(g, props, key=k, day=_today_et())
     try:                                                        # Nov 25: pace, form, team strength, log boxes
         late = hasattr(GC, "render_soft_spots")                 # an older loaded game_card draws it itself
         if late:

@@ -555,6 +555,9 @@ def bet_label(b: Dict) -> str:
             f"{b.get('category') or 'uncategorized'}" + (f" · {b['game']}" if b.get("game") else ""))
 
 
+RESULTS = ("", "win", "loss", "push", "void")     # "" = open (unsettled)
+
+
 def fix_fields(bet: Dict, **typed) -> Tuple[Dict, List[str]]:
     """Nov 18: the Fix-a-bet box's typed values -> (fields that changed, problems). Blank clears model_prob / line."""
     out, errs = {}, []
@@ -577,9 +580,12 @@ def fix_fields(bet: Dict, **typed) -> Tuple[Dict, List[str]]:
         vals["model_prob"] = mp
     if "entry_odds" in typed:
         o = num("Entry odds", typed["entry_odds"], int)
-        if o is None or (o != "bad" and -100 < o < 100):
+        if o is None and _missing(bet.get("entry_odds")):
+            pass                                                # Dec 7: a parlay leg carries no price of its own
+        elif o is None or (o != "bad" and -100 < o < 100):
             errs.append("Entry odds must be American odds like -110 or +150.")
-        vals["entry_odds"] = o
+        else:
+            vals["entry_odds"] = o
     if "line" in typed:
         vals["line"] = num("Line", typed["line"], float)
     if "stake" in typed:
@@ -590,6 +596,11 @@ def fix_fields(bet: Dict, **typed) -> Tuple[Dict, List[str]]:
     for k in ("side", "notes"):
         if k in typed:
             vals[k] = (typed[k] or "").strip() or None
+    if "result" in typed:                                       # Dec 7 (owner): a result the grader got wrong
+        r = str(typed["result"] or "").strip().lower()
+        if r not in RESULTS:
+            errs.append("Result must be win, loss, push, void or open.")
+        vals["result"] = r or None
     if errs:
         return {}, errs
     for k, v in vals.items():

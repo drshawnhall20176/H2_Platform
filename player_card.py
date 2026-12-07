@@ -613,6 +613,29 @@ def picker(rows, sport_of, key: str, label: str = "🔎 Open a player card") -> 
         render(c, sp, bet=GP.prop_bet(sp, str(c.get("Use") or ""), c))
 
 
+def implied(price) -> Optional[float]:
+    try:
+        a = float(price)
+    except (TypeError, ValueError):
+        return None
+    if -100 < a < 100:
+        return None
+    return 100 / (a + 100) if a > 0 else -a / (-a + 100)
+
+
+def td_tonight(p: Dict, price) -> str:
+    """Dec 6 (owner: "everyone is a Yes for tonight Anytime TD"): a yes-only market has no side to pick, so the header
+    shows his chance to score against the price's own chance -- never a gold "Yes" that reads like a pick."""
+    ch = _f(p.get("ModelProb") if p.get("ModelProb") is not None else p.get("Chance"))
+    imp = implied(price)
+    top = f"{ch:.0%} to score" if ch is not None else "To score"
+    sub = (p.get("Market") or "") + (f" · {float(price):+.0f}" if price is not None else "") + (
+        f" (the price says {imp:.0%})" if imp is not None else "")
+    return (f'<div style="color:{HB.INK};font-size:24px;font-weight:800;">{top}</div>'
+            f'<div style="color:{HB.INK};font-size:14px;">{sub}</div>'
+            f'<div style="color:{HB.INK_SOFT};font-size:12px;">information, not a pick</div>')
+
+
 def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None,
            extras: Optional[bool] = None, window: int = 10) -> None:
     """One board play (Best Bets' row) as a card. `extras` (default: the commercial layout only) adds the matchup
@@ -644,6 +667,8 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
                    f'{float(p["Projection"]):.1f} vs {line:g}</div>')
     else:
         tonight = None
+    if side == "Yes" and line is None:                          # Dec 6 (owner: "everyone is a Yes for Anytime TD")
+        tonight = td_tonight(p, price)
     head = (f'<div style="background:linear-gradient(110deg,{HB.NAVY},{HB.SLATE});border:1px solid {HB.EDGE};'
             f'border-radius:14px;padding:16px 20px;margin:4px 0 10px;">'
             f'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">'

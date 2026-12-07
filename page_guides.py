@@ -237,6 +237,10 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "book for the same line; side bets are the long-shot finder's best singles and same-game parlays.",
            "Tap a choice and press its button: bets go to your Bet Log at that book and price. Paste capper picks "
            "from Discord to lock them, and copy the members' poll."),
+    "89": ("The CTO's own picks, graded like any bet: tickets, every read, and you over the same stretch.",
+           "A CTO pick is a Bet Log ticket or single whose name or notes start with \"CTO\". Tickets count once; "
+           "reads count every leg; \"You\" is your other bets since the CTO's first pick.",
+           "Log a CTO pick in the Bet Log with a ticket name starting \"CTO\" -- it settles itself."),
     "87": ("Every pick section's record in one table: the total, yesterday's, and a stoplight for each.",
            "One row per place the platform makes picks: the official record, Discord picks, the tested groups, Hot "
            "Tickets, Pocket Plays, the Long-shot finder and the members' Long Shots. One unit a pick at its price.",
