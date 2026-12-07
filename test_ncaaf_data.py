@@ -681,3 +681,23 @@ def test_the_refresh_pulls_only_weeks_not_cached_plus_the_latest():
     assert R.weeks_to_fetch([1, 2, 3], cached, 2026) == [3]                   # nothing new: just the latest again
     assert R.weeks_to_fetch([1, 2], [], 2026) == [1, 2]
     assert R.weeks_to_fetch([], cached, 2026) == []
+
+
+def test_out_of_quota_skips_green_but_other_failures_still_fail(monkeypatch):
+    """Dec 7: a spent monthly CFBD quota keeps the caches and exits 0; a bad key or outage still exits 1."""
+    import refresh_ncaaf as R
+    monkeypatch.setenv("CFBD_API_KEY", "x")
+    monkeypatch.setattr(R.sys, "argv", ["refresh_ncaaf.py"])
+    assert R.out_of_quota(ND.CFBDError("429 — out of CFBD quota for this period."))
+    assert not R.out_of_quota(ND.CFBDError("401 Unauthorized — check CFBD_API_KEY."))
+    assert not R.out_of_quota(RuntimeError("429"))
+
+    def quota(*a, **k):
+        raise ND.CFBDError("429 — out of CFBD quota for this period.")
+    monkeypatch.setattr(ND, "refresh_rosters", quota)
+    assert R.main() == 0
+
+    def outage(*a, **k):
+        raise ND.CFBDError("network error: timed out")
+    monkeypatch.setattr(ND, "refresh_rosters", outage)
+    assert R.main() == 1
