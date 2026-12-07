@@ -5,3 +5,8 @@ data/player_calibration_corrections.db
 # Python bytecode (generated when tests run)
 __pycache__/
 *.pyc
+
+# Dec 7 (owner: make sure the databases are secured): the local Bet Log never goes in the public repo
+data/bets.db
+data/*.db
+!data/line_history.db
