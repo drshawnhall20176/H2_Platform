@@ -1,0 +1,34 @@
+# Dec 7 (owner): the CTO submits his picks here -- recorded in the CTO's pick ledger (cto_picks.py) before the games,
+# graded each morning with the other ledgers (pick_ledger.py grade). The log prints counts only.
+name: CTO submit picks
+
+on:
+  workflow_dispatch:
+    inputs:
+      picks:
+        description: "Submission JSON (see cto_picks.validate)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cto-submit
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Record the CTO's picks
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PICKS: ${{ inputs.picks }}
+        run: python cto_picks.py submit "$PICKS"

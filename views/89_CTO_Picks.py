@@ -23,6 +23,43 @@ except Exception as exc:                                        # noqa: BLE001
     st.error(f"Couldn't read the Bet Log ({type(exc).__name__}).")
     st.stop()
 
+# --------------------------------------------------------------------------- Dec 7: the CTO's own record
+import pandas as _pd
+from datetime import datetime as _dt
+import pytz as _pytz
+
+_today = _dt.now(_pytz.timezone("US/Eastern")).strftime("%Y-%m-%d")
+_yd = C.yesterday_et()
+st.markdown("### 🧠 The CTO's record")
+_subs = CP.submissions(_today)
+if _subs:
+    _last = _subs[-1]
+    _at = _dt.fromisoformat(_last["at"]).astimezone(_pytz.timezone("US/Eastern"))
+    st.success(f"🔔 Today's CTO picks are in — submitted {_at:%-I:%M %p} ET: {_last['singles']} single(s)"
+               + (f", {_last['entries']} pick'em entr{'y' if _last['entries'] == 1 else 'ies'}" if _last.get("entries")
+                  else "") + ".")
+else:
+    st.caption("No CTO picks submitted for today yet.")
+_tot_s, _yd_s = CP.ledger_record(CP.LEDGER_SINCE, _yd), CP.ledger_record(_yd, _yd)
+_tot_p, _yd_p = CP.ledger_record(CP.LEDGER_SINCE, _yd, CP.KIND_PICKEM), CP.ledger_record(_yd, _yd, CP.KIND_PICKEM)
+C.record_pair(_tot_s, _yd_s, _yd, total_label=f"Singles (total, since {CP.LEDGER_SINCE[5:].replace('-', '/')})",
+              total_help="One unit a single at the price posted before the game, graded from the box score.")
+C.record_pair(_tot_p, _yd_p, _yd, total_label="Pick'em legs (total)",
+              total_help="Every leg of the CTO's 6-pick entries, at the 6-pick break-even price (-122).")
+_rows = [dict(r, Type="single") for r in CP.ledger_rows(_today)] + \
+        [dict(r, Type=f"{r.get('app')} leg") for r in CP.ledger_rows(_today, CP.KIND_PICKEM)]
+if _rows:
+    st.markdown("**Today's CTO picks**")
+    st.dataframe(_pd.DataFrame([{"Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
+                                 "Price": r.get("price"), "Posted": str(r.get("first_seen") or "")[11:16] + "Z",
+                                 "Result": r.get("result") or "open"} for r in _rows]),
+                 hide_index=True, width="stretch")
+for _e in CP.entry_results(_yd):
+    st.caption(f"Yesterday's {_e['app']} entry: {_e['hits']} of {_e['hits'] + _e['misses']} hit"
+               + (f", {_e['pushes']} push" if _e["pushes"] else "") + (f", {_e['open']} open" if _e["open"] else ""))
+st.divider()
+st.markdown("### 💵 Your money on CTO picks")
+
 sp = CP.split(bets)
 cto, me = sp["cto"], sp["owner"]
 yd = C.yesterday_et()

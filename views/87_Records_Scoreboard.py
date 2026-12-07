@@ -105,6 +105,14 @@ def _rows(yday: str, today: str):
                  "be": (y["needed"] or 0) * y["n"]}, "Discord")
     except Exception:                                           # noqa: BLE001
         pass
+    try:                                                        # 🧠 the CTO's own picks (Dec 7)
+        import cto_picks as CTO
+        add("🧠", "CTO picks (singles)", CTO.LEDGER_SINCE, CTO.ledger_record(CTO.LEDGER_SINCE, yday),
+            CTO.ledger_record(yday, yday), "CTO Picks")
+        add("🧠", "CTO pick'em legs", CTO.LEDGER_SINCE, CTO.ledger_record(CTO.LEDGER_SINCE, yday, CTO.KIND_PICKEM),
+            CTO.ledger_record(yday, yday, CTO.KIND_PICKEM), "CTO Picks")
+    except Exception:                                           # noqa: BLE001
+        pass
     try:                                                        # 💲 Best prices (Dec 6: licensed books, as shown)
         import ev_board as EV
         rp = EV.record_pair(EV.load(EV.SINCE), yday)
