@@ -97,14 +97,14 @@ def picks(day: str = None) -> None:
                  hide_index=True, width="stretch", column_config=pct,
                  caption="Tick the box at the left of a row to open the player's card.")
     else:
-        st.info("No player picks yet today. Boards are built through the day as the books post their lines.")
+        st.info(CT.NO_PROPS)
     C.section_header("🏟️", f"Game lines — every sport ({len(lines)})")
     if lines:
-        CL.table(pd.DataFrame(lines), key="allpicks_lines", items=lines, open_fn=CL.open_game(lambda d: d.get("Sport")),
+        CL.table(CT.lines_frame(lines), key="allpicks_lines", items=lines, open_fn=CL.open_game(lambda d: d.get("Sport")),
                  hide_index=True, width="stretch", column_config=pct,
                  caption="Tick the box at the left of a row to open the game card.")
     else:
-        st.info("No playable game lines today.")
+        st.info(CT.NO_LINES)
     league_buttons(keys, "allpicks_league", "Pick a league for its full board — ranked by conviction, with the "
                                             "reasoning and time slots:")
 
