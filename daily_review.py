@@ -453,6 +453,16 @@ def run(morning: str, fetch: Callable = PG._http, db_path: Optional[str] = None,
                       f"entry-grade lines {_s['cleared'][1]}/{_s['cleared'][0]}")
         except Exception as exc:                                    # noqa: BLE001
             print(f"[PICKEM] grading failed: {type(exc).__name__}: {exc}")
+        # Dec 8 (owner): the alt-line record -- yesterday's rungs as the Alt-line page showed them, graded
+        try:
+            import alt_hits as AHR
+            import long_shots as _LSr
+            from datetime import date as _d3, timedelta as _td3
+            _ya = (_d3.fromisoformat(morning) - _td3(days=1)).isoformat()
+            for _sk in [k for k, v in _LSr.SPORTS.items() if v.get("alt")]:
+                print(f"[ALT LINES] {_sk} {_ya}: {AHR.record_day(_sk, _ya)} rungs graded")
+        except Exception as exc:                                    # noqa: BLE001
+            print(f"[ALT LINES] grading failed: {type(exc).__name__}: {exc}")
         # Nov 29 (owner): grade the Price Edge board's rows from the last two days
         try:
             import ev_board as EVB

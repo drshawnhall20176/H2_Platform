@@ -177,3 +177,75 @@ def card_section(p: Dict, sport: str, day: Optional[str] = None) -> None:
     st.caption("Each alternate rung's price and its break-even beside his last 10 games. 💎 Honest chance: the long-shot "
                "scan's tail-corrected chance where it found value at +400 or longer. History, not a pick — the "
                "model's call on tonight's line is above.")
+
+
+# --------------------------------------------------------------------------- Dec 8: the alt-line record
+# Owner, Dec 7: "how many of [the alt lines] actually would have hit had they been picks ... to showcase the validity
+# of alt lines." Each morning, yesterday's rungs (as this page showed them) are graded against the box scores and kept,
+# flat $1 at the rung's own price. Not a pick record: these were never picks.
+REC_KEY = "altrec:{sport}:{day}"
+REC_SINCE = "2026-12-08"           # the first slate whose lists survive the day (todays_best keep_started, Dec 8)
+
+
+def grade_rungs(rs: Iterable[Dict], actual: Callable[[str, str], Optional[float]]) -> List[Dict]:
+    """Rungs with a box score: [player, market, need, price, rate, break_even, hit] (compact, for storage)."""
+    out = []
+    for r in rs or []:
+        a = actual(r["player"], r["market"])
+        if a is None:
+            continue
+        out.append([r["player"], r["market"], r["need"], r["price"], round(r["rate"], 3), round(r["break_even"], 3),
+                    bool(float(a) >= float(r["need"]))])
+    return out
+
+
+def record_day(sport: str, day: str, rows=None, actuals=None, put=None) -> int:
+    """Grade and keep one sport's day. Returns how many rungs were graded."""
+    import model_store as MS
+    import pick_ledger as PL
+    import pick_records as PRK
+    import props_engine as PE
+    import todays_best as TB
+    rows = (TB.load_reads(sport, day) or TB.load_all_props(sport, day)) if rows is None else rows
+    act = PL.prop_actuals(sport, day) if actuals is None else actuals
+    look = lambda p, m: act.get((PE.norm_name(p or ""), PRK.COMBO_KEY.get(m, m)))   # noqa: E731
+    g = grade_rungs(for_day(sport, day, rows or []), look)
+    if g:
+        (put or MS.save_setting)(REC_KEY.format(sport=sport, day=day), {"rows": g})
+    return len(g)
+
+
+def _profit(price: float, hit: bool) -> float:
+    return ((price / 100) if price > 0 else (100 / -price)) if hit else -1.0
+
+
+def tally(graded: Iterable, where: Optional[Callable] = None) -> Dict:
+    """{"w", "l", "units", "be"} for the kept rungs (optionally only those `where` passes)."""
+    w = l = 0
+    u = be = 0.0
+    for r in graded or []:
+        if where and not where(r):
+            continue
+        hit, price = bool(r[6]), float(r[3])
+        w, l = w + hit, l + (not hit)
+        u += _profit(price, hit)
+        be += float(r[5])
+    return {"w": w, "l": l, "units": round(u, 2), "be": be}
+
+
+def record(sport_keys: Iterable[str], today, days: int = 60, get: Optional[Callable] = None) -> Dict:
+    """{"total": [...rows], "yday": [...rows]} kept since REC_SINCE across the sports (one read for all days)."""
+    from datetime import date, timedelta
+    import model_store as MS
+    start = max(date.fromisoformat(REC_SINCE), today - timedelta(days=days))
+    keys = [REC_KEY.format(sport=sk, day=(start + timedelta(days=i)).isoformat())
+            for sk in sport_keys for i in range((today - start).days)]
+    vals = {k: (get(k) if get else None) for k in keys} if get else MS.get_settings(keys)
+    yday = (today - timedelta(days=1)).isoformat()
+    tot, yd = [], []
+    for k, v in (vals or {}).items():
+        rs = (v or {}).get("rows") or []
+        tot += rs
+        if k.endswith(":" + yday):
+            yd += rs
+    return {"total": tot, "yday": yd}

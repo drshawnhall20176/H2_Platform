@@ -124,7 +124,7 @@ def test_column_order_follows_the_league_rename_dec7():
     assert TS.order_for(df, ["Sport", "Player", "Bet"]) == ["League", "Player", "Bet"]
     assert TS.order_for(df, ["Player", "Bet"]) == ["League", "Player", "Bet"]
     plain = pd.DataFrame([{"Player": "A", "Bet": "B"}])
-    assert TS.order_for(plain, ["Bet", "Player"]) == ["Bet", "Player"]
+    assert TS.order_for(plain, ["Bet", "Player"]) == ["Player", "Bet"]     # Dec 8: the player leads the bet
 
 
 def test_table_wrapper_reads_the_reloaded_module_dec8(monkeypatch):
@@ -132,7 +132,11 @@ def test_table_wrapper_reads_the_reloaded_module_dec8(monkeypatch):
     import table_style as TS
     seen = []
     monkeypatch.setattr(TS, "_table_call", lambda orig, name, self, data, args, kw: seen.append(name) or "ok")
+    import streamlit as st
     from streamlit.delta_generator import DeltaGenerator as DG
+    for n in ("dataframe", "data_editor"):                      # put Streamlit back afterwards: other tests must
+        monkeypatch.setattr(DG, n, getattr(DG, n))              # see plain tables
+        monkeypatch.setattr(st, n, getattr(st, n))
     TS.install()
     assert getattr(DG.dataframe, "_h2_centered", False)
     assert DG.data_editor(None, None) == "ok" and seen == ["data_editor"]

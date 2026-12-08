@@ -49,6 +49,7 @@ group = c1.selectbox("Group", groups, key="soccer_group")
 in_group = [k for k in shown if D.LEAGUES[k]["group"] == group]
 league = c2.selectbox("League", in_group, format_func=lambda k: D.LEAGUES[k]["title"] + (
     "" if D.LEAGUES[k]["odds"] else "  (model only — no odds feed)"), key=f"soccer_league_{group}")
+st.session_state["_table_league"] = D.LEAGUES[league]["title"]    # Dec 8: tables name the league
 picks = SP.dedupe(MS.load_game_picks(league))
 end = SP.window_end(now)
 future = [p for p in picks if p.get("result") is None and (SP._ko(p.get("kickoff")) or now) > now

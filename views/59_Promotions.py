@@ -21,7 +21,8 @@ except Exception:                                               # noqa: BLE001
     _owner = True
 
 today = datetime.now(ET).date()
-C.section_header("🎁", f"Promotions · {today:%A, %B %-d}")
+C.page_header("🎁", f"Promotions · {today:%A, %B %-d}",          # Dec 8 (owner audit): the same header and
+              "Today's sportsbook and pick'em promotions, what each is worth, and the model's play where it has one.")
 st.caption("The books' recurring promotions show up here on the days they run, and as a banner on Today. Rules "
            "change: always confirm the details in the book's app before you bet.")
 

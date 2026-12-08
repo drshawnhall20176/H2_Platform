@@ -47,8 +47,9 @@ def centered(data: Any, column_config: Optional[Dict] = None) -> Optional[Dict]:
 # Row-selection tables and data editors are left in their own order (their callers map rows by position).
 import re as _re
 
-TIME_COLS = ("Time", "Tip (ET)", "Kickoff (ET)", "Time (ET)", "Start (ET)", "Start", "Kickoff", "When", "Tip")
-GAME_COLS = ("Game", "Matchup", "Fight")
+TIME_COLS = ("Time", "Tip (ET)", "Kickoff (ET)", "Time (ET)", "Start (ET)", "Start", "Kickoff", "When", "Tip",
+             "Game time (ET)", "Starts")
+GAME_COLS = ("Game", "Matchup", "Fight", "Match")
 ROW_COLS = ("Game", "Matchup", "Fight", "Player", "Pick", "Bet")
 RENAME = {"Book says": "Market says", "Book price": "Market price", "Book no-vig": "Market no-vig",
           "Book line": "Market line", "Book implied*": "Market implied*", "Book has": "Market has",
@@ -139,6 +140,82 @@ def league_first(frame, column_config=None, editable: bool = False):
     return frame, cfg
 
 
+# Dec 8 (owner: "every page is a new discovery ... Aside from a result column or a tick box, the League identifier
+# should be the first column, followed by league or match time, team, player, etc."): one leading order, site-wide.
+RESULT_COLS = ("Result", "W/L")            # not "Graded": on a summary it is a count, not a result
+TEAM_COLS = ("Team", "Teams")
+PLAYER_COLS = ("Player", "Fighter")
+TICK_HINTS = ("✓", "✅", "Log", "Pick it", "Tick", "Select", "Add")
+
+
+def lead_cols(cols, frame=None):
+    """The leading order for a table's columns: a tick box, a result, League, the time, the game, the team, the player
+    -- then everything else as the page had it."""
+    cols = [c for c in cols]
+    s = [str(c) for c in cols]
+    lead = []
+    if frame is not None:                                       # a tick grid's checkbox column stays first
+        try:
+            for c in cols:
+                if str(frame[c].dtype) == "bool" and (str(c) in TICK_HINTS or c == cols[0]):
+                    lead.append(c)
+                    break
+        except Exception:                                       # noqa: BLE001
+            pass
+    for group in (RESULT_COLS, ("League", "Sport"), TIME_COLS, GAME_COLS, TEAM_COLS, PLAYER_COLS):
+        c = next((cols[i] for i, x in enumerate(s) if x in group and cols[i] not in lead), None)
+        if c is not None:
+            lead.append(c)
+    return lead + [c for c in cols if c not in lead]
+
+
+def sport_all() -> bool:
+    """All sports is on for THIS page: a page that spans sports with the All choice. A one-league page (a Game Lab,
+    Hot Hand) shows one sport whatever the scope flag says."""
+    try:
+        import streamlit as _st
+        import sport_scope as _SS
+        here = _st.session_state.get(_SS.PAGE_KEY) or ""
+        return _SS.current() in (_SS.ALL, _SS.MANY) and (here in _SS.MULTI_PAGES)
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
+TABLE_LEAGUE = "_table_league"          # set by a page that shows one league of a many-league sport (soccer, intl)
+
+
+def add_league(frame, sport=None):
+    """A table of games or players with no league column gets one, from the page's single sport (Dec 8). An all-sports
+    page (or an unknown sport) is left alone."""
+    import pandas as pd
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        return frame
+    s = {str(c) for c in frame.columns}
+    if s & {"League", "Sport"} or not s & set(GAME_COLS + TEAM_COLS + PLAYER_COLS + ("Pick", "Bet")):
+        return frame
+    if sport is None:
+        try:
+            import streamlit as _st
+            sport = _st.session_state.get(TABLE_LEAGUE) or None  # a page whose sport holds several leagues names one
+        except Exception:                                       # noqa: BLE001
+            sport = None
+    if sport is None:
+        try:
+            import sports as _S
+            sport = _S.active_key()
+            if sport not in _S.REGISTRY:
+                return frame
+            if sport_all():
+                return frame                                    # all sports on: the league is unknown per row
+        except Exception:                                       # noqa: BLE001
+            return frame
+    if not sport or str(sport).upper() in ("ALL", "ALL SPORTS", "__ALL__"):
+        return frame
+    frame = frame.copy()
+    frame.insert(0, "League", str(sport))
+    return frame
+
+
 def order_for(frame, order):
     """Dec 7 (owner: no league identifier on Best prices' All sports table): league_first renames a lone Sport column
     to League, but a caller's column_order still named "Sport" -- so the column was left out. The order follows the
@@ -149,7 +226,7 @@ def order_for(frame, order):
         out = ["League"] + out
     elif "League" in out and out[0] != "League":
         out = ["League"] + [c for c in out if c != "League"]
-    return out
+    return lead_cols(out, frame if all(c in cols for c in out) else None)   # Dec 8: the same leading order
 
 
 def _table_call(orig, name, self, data, args, kw):
@@ -161,11 +238,30 @@ def _table_call(orig, name, self, data, args, kw):
             data, cc = conform(data, kw.get("column_config"))
             if cc is not None:
                 kw["column_config"] = cc
+        if name == "dataframe":
+            data = add_league(data)                             # Dec 8: every games/players table names its league
         data, cc = league_first(data, kw.get("column_config"), editable=name == "data_editor")
         if cc is not None:
             kw["column_config"] = cc
+        import pandas as pd
+        if name == "data_editor" and isinstance(data, pd.DataFrame) and "Sport" in data.columns \
+                and "League" not in data.columns:               # Dec 8: a tick grid keeps its Sport column (the
+            cfg = dict(kw.get("column_config") or {})           # page reads it back) but heads it League like
+            if cfg.get("Sport", "") is not None and not isinstance(cfg.get("Sport"), dict):   # every other table
+                import streamlit as _st
+                cfg["Sport"] = cfg.get("Sport") or _st.column_config.TextColumn("League")
+                kw["column_config"] = cfg
         if kw.get("column_order"):
             kw["column_order"] = order_for(data, kw["column_order"])
+        else:
+            import pandas as pd
+            if isinstance(data, pd.DataFrame) and not data.empty:
+                order = lead_cols(list(data.columns), data)
+                if order != list(data.columns):
+                    if name == "dataframe":
+                        data = data[order]                      # Dec 8: the one leading order, every table
+                    else:
+                        kw["column_order"] = [str(c) for c in order]    # a tick grid: shown in order, data untouched
         kw["column_config"] = centered(data, kw.get("column_config"))
     except Exception:                                           # noqa: BLE001 -- styling never breaks a table
         pass

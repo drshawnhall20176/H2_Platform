@@ -2724,7 +2724,8 @@ def test_command_center_all_view_renders(monkeypatch):
     monkeypatch.setattr(S, "in_season", lambda k, day=None: k in ("NBA", "NHL"))
     page = str(_HERE / "views" / "0_#L01f3c6_Command_Center.py")
     at = AppTest.from_string(f"""
-import runpy, streamlit as st
+import runpy, streamlit as st, table_style
+table_style.install()                                       # Dec 8: the site's table styling, as the app runs it
 st.session_state["cc_all"] = True
 runpy.run_path({page!r})
 """, default_timeout=60)
@@ -2761,7 +2762,8 @@ def test_command_center_all_view_strongest_picks_past_day_results(monkeypatch):
     monkeypatch.setattr(S, "in_season", lambda k, day=None: k in ("NBA", "NHL"))
     page = str(_HERE / "views" / "0_#L01f3c6_Command_Center.py")
     at = AppTest.from_string(f"""
-import runpy, streamlit as st
+import runpy, streamlit as st, table_style
+table_style.install()                                       # Dec 8: the site's table styling, as the app runs it
 st.session_state["cc_all"] = True
 runpy.run_path({page!r})
 """, default_timeout=60)
