@@ -171,3 +171,14 @@ def _plain_streamlit_tables():
     for n, (dg_fn, st_fn) in saved.items():
         setattr(DG, n, dg_fn)
         setattr(st, n, st_fn)
+
+
+@pytest.fixture(autouse=True)
+def _no_line_shrink(request, monkeypatch):
+    """Dec 8: the per-market shrink toward the line (props_engine.SHRINK) is a fitted calibration layer with its own
+    tests (test_shrink_to_line.py). The older tests exercise the lean / news-check mechanics with hand-made
+    projections far from the line, so they run without it."""
+    if "shrink" in request.node.nodeid:
+        return
+    import props_engine as _PE
+    monkeypatch.setattr(_PE, "SHRINK", {})
