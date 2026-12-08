@@ -59,6 +59,8 @@ def test_top_sport_bar_covers_sport_pages_but_not_pages_with_their_own_dec8():
         assert p in ("", "today", "best_bets", "pickem_board", "live_games")
     assert "league_schedules" not in SA.OWN_BAR and "league_schedules" in SC.MULTI_PAGES
     assert SC.is_one_sport("nba_game_lab") and SC.is_one_sport("players")
+    assert SA.sport_pill_label("NCAAMB").endswith(" NCAAMB")              # Dec 8: Today's pill names everywhere
+    assert SA.sport_pill_label("INTL").endswith(" INTL · beta")
 
 
 def test_many_league_pages_name_the_league_dec8(monkeypatch):

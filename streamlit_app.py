@@ -852,6 +852,12 @@ def _rg_settings():
 OWN_BAR = ("", "today", "best_bets", "pickem_board", "live_games")   # pages that draw their own
 
 
+def sport_pill_label(k: str) -> str:
+    """Dec 8 (click-through QC): the same pill names as Today's bar -- "🏀 NCAAMB", "🌍 INTL · beta" -- on every page."""
+    sp = sports.get(k)
+    return f"{sp.icon} {k}" + (" · beta" if k in sports.LAB_SPORTS else "")
+
+
 def _top_sport_bar(audience, slug) -> None:
     """Dec 8 (owner: "every page is a new discovery"): the sport pills at the top of every page where the sport
     matters, in the same place and style as Today's -- All sports first where the page spans sports, only the sports
@@ -864,6 +870,8 @@ def _top_sport_bar(audience, slug) -> None:
     if p in OWN_BAR or not (one or p in _SCB.MULTI_PAGES):
         return
     keys = [s_.key for s_ in sports.selectable_sports(audience != "public")]
+    if p in _SCB.GAMES_PAGES.values():                          # Dec 8 (click-through QC): a Games page offers the
+        keys = [k for k in keys if k in _SCB.GAMES_PAGES]       # sports that have a Games page (no dead end on Today)
     opts = keys if one else [ALL_SPORTS] + keys
     if len(opts) < 2:
         return
@@ -879,8 +887,7 @@ def _top_sport_bar(audience, slug) -> None:
                 st.session_state["_goto_page"] = nxt            # Today; the NHL Game Lab is a different page
     st.session_state["_top_sport_bar"] = now if now in opts else None
     st.pills("Sport", opts, key="_top_sport_bar", on_change=_switch, label_visibility="collapsed",
-             format_func=lambda k: "🌐 All sports" if k == ALL_SPORTS else
-             f"{sports.get(k).icon} {sports.get(k).label.split(' — ')[0]}")
+             format_func=lambda k: "🌐 All sports" if k == ALL_SPORTS else sport_pill_label(k))
 
 
 def _page_extras(audience, slug) -> None:
@@ -948,8 +955,7 @@ def sport_bar(url_path, page_of: dict, keys, page_ok) -> None:
     st.session_state["_sport_bar"] = cur if cur in opts else None
     st.session_state["_bar_drawn"] = True                       # Dec 8: the page-level bar below steps aside
     st.pills("Sport", opts, key="_sport_bar", on_change=_switch, label_visibility="collapsed",
-             format_func=lambda k: "🌐 All sports" if k == ALL_SPORTS else
-             f"{sports.get(k).icon} {sports.get(k).label.split(' — ')[0]}")
+             format_func=lambda k: "🌐 All sports" if k == ALL_SPORTS else sport_pill_label(k))
 
 
 ALL_SPORTS = "__all__"
