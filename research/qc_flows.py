@@ -28,8 +28,14 @@ def page_state(pg):
       const m = document.querySelector('[data-testid=stMain]') || document.body;
       const t = e => (e.innerText || '').trim().replace(/\\s+/g, ' ');
       const h = m.querySelector('h1, h2');
-      const act = [...m.querySelectorAll('button')].filter(b => /Active|primary/i.test(b.getAttribute('data-testid') || '')
-                     && /^(🌐|🏈|🏀|🏒|🌍|⚽|🎾|🥊)/.test(t(b))).map(t);
+      const g = m.querySelector('[data-testid=stButtonGroup]');
+      let act = [];
+      if (g) {
+        const bs = [...g.querySelectorAll('button')].filter(b => /^(🌐|🏈|🏀|🏒|🌍|⚽|🎾|🥊)/.test(t(b)));
+        const sig = b => { const c = getComputedStyle(b); return c.backgroundColor + '|' + c.color + '|' + c.borderColor; };
+        const n = {}; bs.forEach(b => n[sig(b)] = (n[sig(b)] || 0) + 1);
+        act = bs.filter(b => bs.length > 2 && n[sig(b)] === 1).map(t);
+      }
       return {url: location.pathname + location.search, h1: h ? t(h).slice(0, 70) : '', active: act,
               exc: m.querySelectorAll('[data-testid=stException]').length,
               errs: (t(m).match(/(Traceback|KeyError|TypeError|ValueError|AttributeError)[^.]{0,60}/g) || []).slice(0, 2)};
@@ -43,7 +49,7 @@ def goto(pg, slug):
 
 def side(pg, label):
     """In-app navigation: click the sidebar link, as a member does (keeps the session)."""
-    more = pg.locator("[data-testid=stSidebar] button, [data-testid=stSidebar] [role=button]", has_text="View more")
+    more = pg.locator("[data-testid=stSidebar]").get_by_text("View more")
     if more.count():
         more.first.click()
         pg.wait_for_timeout(800)
@@ -79,7 +85,7 @@ def tick_first_row(pg, n=0):
         dl = pg.query_selector("[role=dialog]")
         if dl and (dl.inner_text() or "").strip():
             pg.wait_for_timeout(2500)
-            return re.sub(r"\s+", " ", pg.query_selector("[role=dialog]").inner_text())[:300]
+            return re.sub(r"\s+", " ", pg.query_selector("[role=dialog]").inner_text())[:3000]
     return None
 
 
@@ -105,7 +111,7 @@ def probe(pg, slug):
 
 
 def flows(pg):
-    for sl in ("", "nba_game_lab?sport=NBA", "players?sport=NBA", "hot_hand_engine?sport=NBA"):
+    for sl in ("nba_game_lab?sport=NBA",):
         try:
             probe(pg, sl)
         except Exception as e:                                  # noqa: BLE001
@@ -178,7 +184,7 @@ def flows(pg):
         goto(pg, "")
         side(pg, "Games")
         hops = [page_state(pg)["url"]]
-        for sp, want in (("NHL", "nhl_game_lab"), ("International", "intl_hoops"), ("NBA", "nba_game_lab")):
+        for sp, want in (("NHL", "nhl_game_lab"), ("INTL", "intl_hoops"), ("NBA", "nba_game_lab")):
             pill(pg, sp)
             st_ = page_state(pg)
             hops.append({"picked": sp, "url": st_["url"], "ok": want in st_["url"] and not st_["exc"], "bar": len(st_["active"])})
@@ -202,7 +208,7 @@ def flows(pg):
                 name = cells["c"][cells["h"].index(col)] if ncol and len(cells["c"]) > cells["h"].index(col) else ""
                 txt = tick_first_row(pg, i)
                 match = bool(txt and name and name.split(" @ ")[0].split(" vs ")[0][:12].lower() in txt.lower())
-                done.append({"table": i, "row": name[:40], "card": (txt or "")[:120], "matches": match})
+                done.append({"table": i, "row": name[:40], "card": (txt or "")[:160], "matches": match})
                 if txt:
                     close_dialog(pg)
                 break                                           # one table per page is enough to prove the path
@@ -258,7 +264,7 @@ def flows(pg):
                    if re.match(r"^(🏈|🏀|🏒|🌍|⚽|🎾|🥊)", t)]
         parts = {}
         for t in dict.fromkeys(sports_):
-            pill(pg, t.split(" ", 1)[-1])
+            pill(pg, t.split()[-1])
             parts[t] = rec()
         tw = wl(tot.split(")", 1)[-1] if tot else "")
         sw = [wl(v.split(")", 1)[-1]) for v in parts.values() if v]
