@@ -320,9 +320,9 @@ def _builder():
   with st.container(border=True):
     _entry_box()
     try:                                                        # Nov 29: how this board's suggestions have done
-        _rec = PS.record(app, _today)
+        _rec = PS.record(app, _today, days=C.since_days(_today))   # Dec 8 (QC 3): total
         if _rec["cleared_n"]:
-            st.caption(f"📊 This board's track record on {cfg['name']} (last 30 days, graded each morning): lines good "
+            st.caption(f"📊 This board's track record on {cfg['name']} ({C.since_label()}, graded each morning): lines good "
                        f"enough for an entry hit **{_rec['cleared_hits']} of {_rec['cleared_n']}** "
                        f"({_rec['cleared_hits'] / _rec['cleared_n']:.0%}) against an average chance of "
                        f"{_rec['cleared_chance'] / _rec['cleared_n']:.0%}; every line read: {_rec['hits']} of "

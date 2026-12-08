@@ -162,12 +162,12 @@ def _show_record():
         pass
 
     try:
-        rec = _record((datetime.now(ET).date() - timedelta(days=30)).isoformat(), with_off)
+        rec = _record(EV.SINCE, with_off)                 # Dec 8 (QC 3): total, like every record
         _rec = (f"{rec['w']}–{rec['l']}, {rec['units']:+.1f} units ({rec['roi']:+.1%} a bet)" if rec["n"]
                 else "no graded rows yet — the first grades come with tomorrow morning's review")
     except Exception:                                               # noqa: BLE001
         _rec = "not available"
-    st.caption(f"📒 This board's last 30 days, one unit a row at the price it first showed: **{_rec}**")
+    st.caption(f"📒 This board's record ({C.since_label(EV.SINCE)}), one unit a row at the price it first showed: **{_rec}**")
 
 
 _show_record()
