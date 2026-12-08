@@ -284,9 +284,9 @@ def _keep_signals(items, done):
 
 def _record_panel():
     import live_signals as LS
-    rows = _signals(LS.since(_today, 30))
+    rows = _signals(LS.since(_today, C.since_days(_today)))   # Dec 8 (QC 3): total
     rec = LS.record(rows)
-    with st.expander(f"📒 How live edges have done — last 30 days: {LS.record_text(rec)}", expanded=False):
+    with st.expander(f"📒 How live edges have done ({C.since_label()}): {LS.record_text(rec)}", expanded=False):
         if not rows:
             st.caption("Nothing yet: live edges are kept from Nov 27 on, the first time each one shows on this page.")
             return

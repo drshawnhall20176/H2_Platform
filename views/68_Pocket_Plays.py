@@ -103,7 +103,7 @@ if _all:
     CL.card_picker(_ents, key="pocket_cards", open_fn=CL.open_any, fmt=lambda e: e["_label"],
                    label="🃏 Open a player or game card", placeholder="Choose a player or a game")
 
-with st.expander("📒 Pocket plays' record (last 30 days)"):
+with st.expander(f"📒 Pocket plays' record ({C.since_label()})"):   # Dec 8 (QC 3)
     st.caption("The same rule replayed on every saved scan, one unit a play at the price shown, graded from the box "
                "scores.")
     if _pk_all is not None:
