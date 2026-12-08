@@ -25,6 +25,12 @@ def _day() -> str:
     return datetime.now(pytz.timezone("US/Eastern")).date().isoformat()
 
 
+def is_robot(user_agent: str) -> bool:
+    """Dec 8: a headless browser is one of the platform's own jobs (keep-warm, site audit, QC), never a member."""
+    ua = (user_agent or "").lower()
+    return "headless" in ua or "playwright" in ua
+
+
 def hit(audience: str, slug: Optional[str], session_id: str, now: Optional[float] = None, save=None, get=None,
         day: Optional[str] = None) -> None:
     import os
