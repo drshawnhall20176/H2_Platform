@@ -66,7 +66,8 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     subprocess.run(["docker", "run", "--rm", "--network", "host", "--ipc", "host", "-e", "IN_PW_DOCKER=1",
                     "-v", f"{here}:/w", "-w", "/w", "mcr.microsoft.com/playwright/python:v1.48.0-noble",
-                    "python", "/w/qc_safari.py"], check=False)
+                    "bash", "-lc", "python3 -m pip install -q playwright==1.48.0 2>/dev/null || pip install -q playwright==1.48.0; "
+                    "python3 /w/qc_safari.py"], check=False)
     srv.terminate()
     log = open("/tmp/h2_8611.log").read()
     print("SERVER-ERRORS", len(re.findall(r"Traceback", log)))
