@@ -243,6 +243,14 @@ def _table_call(orig, name, self, data, args, kw):
         data, cc = league_first(data, kw.get("column_config"), editable=name == "data_editor")
         if cc is not None:
             kw["column_config"] = cc
+        import pandas as pd
+        if name == "data_editor" and isinstance(data, pd.DataFrame) and "Sport" in data.columns \
+                and "League" not in data.columns:               # Dec 8: a tick grid keeps its Sport column (the
+            cfg = dict(kw.get("column_config") or {})           # page reads it back) but heads it League like
+            if cfg.get("Sport", "") is not None and not isinstance(cfg.get("Sport"), dict):   # every other table
+                import streamlit as _st
+                cfg["Sport"] = cfg.get("Sport") or _st.column_config.TextColumn("League")
+                kw["column_config"] = cfg
         if kw.get("column_order"):
             kw["column_order"] = order_for(data, kw["column_order"])
         else:
