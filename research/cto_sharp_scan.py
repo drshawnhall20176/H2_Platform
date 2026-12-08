@@ -13,7 +13,7 @@ import sports                  # noqa: E402
 day = (datetime.now(timezone.utc) - timedelta(hours=5)).strftime("%Y-%m-%d")
 api = os.environ.get("ODDS_API_KEY")
 now = datetime.now(timezone.utc)
-for sk in ("NBA", "NFL"):
+for sk in ("NBA", "NHL", "NCAAMB"):
     main_ = BBD.fetch_generic_offers(sk, day, api)
     ids = tuple(sorted({o["event_id"] for o in main_ if o.get("event_id")}))
     offers = BBD.merge_offers(main_, BBD.fetch_pickem_extra_offers(sk, day, api, ids))
