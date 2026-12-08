@@ -27,9 +27,9 @@ def _pk_sum(r):
 
 _pk_today = datetime.now(pytz.timezone("US/Eastern")).date().isoformat()
 try:                                                            # Dec 5 (owner): the total record and yesterday's
-    _pk_all = _rec(_pk_today)
-    C.record_pair(_pk_sum(_pk_all), _pk_sum(_rec(_pk_today, 1)), total_label="Record (30 days)",
-                  total_help="Every pocket play the rule listed in the last 30 days, one unit each at its price")
+    _pk_all = _rec(_pk_today, C.since_days(_pk_today))           # Dec 8 (QC): total, like every record
+    C.record_pair(_pk_sum(_pk_all), _pk_sum(_rec(_pk_today, 1)), total_label=f"Record ({C.since_label()})",
+                  total_help="Every pocket play the rule listed, one unit each at its price")
 except Exception:                                               # noqa: BLE001
     _pk_all = None
 st.caption("A pocket play is a long shot (+400 or longer) that is still worth its price after the long shots' own "

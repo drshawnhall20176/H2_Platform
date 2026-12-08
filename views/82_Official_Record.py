@@ -37,7 +37,8 @@ _yday = (datetime.now(pytz.timezone("US/Eastern")) - _td(days=1)).strftime("%Y-%
 _yrows = [r for r in rec["rows"] if r.get("_day") == _yday]
 _y = OF.summarize(_yrows)
 c1, c0, c2, c3, c4 = st.columns(5)
-c1.metric("Record (total)", f"{rec['w']}–{rec['l']}" + (f"–{rec['p']}" if rec["p"] else ""),
+c1.metric(f"Record ({C.since_label(OF.BASELINE_DAY)})",      # Dec 8 (QC): every record names its start
+          f"{rec['w']}–{rec['l']}" + (f"–{rec['p']}" if rec["p"] else ""),
           help="Every graded official pick since the baseline (pushes last)")
 c0.metric(f"Yesterday ({datetime.strptime(_yday, '%Y-%m-%d'):%a %b %-d})",
           (f"{_y['w']}–{_y['l']}" + (f"–{_y['p']}" if _y["p"] else "")) if _y["w"] + _y["l"] + _y["p"] else "—",

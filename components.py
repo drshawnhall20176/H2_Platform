@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
+
+import pytz
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
@@ -150,6 +152,26 @@ def load_notice() -> None:
     st.caption(LOAD_NOTICE)
 
 
+RECORDS_SINCE = "2026-11-01"   # Dec 8 (QC): "total" on every page means since this day (Dec 5 owner: total + yesterday)
+
+
+def since_days(today=None) -> int:
+    """Days from RECORDS_SINCE to today, for the records that read a day at a time."""
+    from datetime import date as _d
+    t = today or datetime.now(pytz.timezone("US/Eastern")).date()
+    t = _d.fromisoformat(str(t)[:10]) if not isinstance(t, _d) else t
+    return max(1, (t - _d.fromisoformat(RECORDS_SINCE)).days)
+
+
+def since_label(start: str = RECORDS_SINCE) -> str:
+    """'total, since 11/1' -- the one way every record names its window."""
+    m, d = int(start[5:7]), int(start[8:10])
+    return f"total, since {m}/{d}"
+
+
+AFTER_HEADER = []   # Dec 8 (QC): the app's shared sport bar, drawn under the page's title like Today's (one-shot)
+
+
 def page_header(icon: str, title: str, subtitle: str) -> None:
     """Lighter-weight page header for ordinary sub-pages -- replaces a plain st.title()+
     st.caption() pair with a consistent icon-badge treatment. Deliberately NOT the full
@@ -176,6 +198,11 @@ def page_header(icon: str, title: str, subtitle: str) -> None:
         _PG.show(_sys._getframe(1).f_code.co_filename)
     except Exception:                                                   # noqa: BLE001
         pass
+    while AFTER_HEADER:                                                 # Dec 8 (QC): the sport bar sits under the
+        try:                                                            # title on every page, as on Today
+            AFTER_HEADER.pop(0)()
+        except Exception:                                               # noqa: BLE001
+            pass
 
 
 def money_md(text) -> str:

@@ -47,9 +47,9 @@ def test_next_up_shows_the_pre_game_read_for_the_first_games_only():
     rows = LL.next_up(later, pre_for, lambda g, pre: 0.68 if g["home"] == "H0" else 0.31, lambda g: g["kickoff"], NOW, n=3)
     assert looked == ["H0", "H1", "H2"]                                # the fourth game costs no look-up
     assert rows[0] == {"Start": "7:00 PM", "Starts in": "1 h 00 min", "Game": "A0 @ H0",
-                       "Pre-game favourite": "H0 68%", "Projected score": "110–116"}
-    assert rows[1]["Pre-game favourite"] == "—" and rows[1]["Projected score"] == "—"
-    assert rows[2]["Pre-game favourite"] == "A2 69%" and rows[3]["Projected score"] == "—"
+                       "Pre-game favorite": "H0 68%", "Projected score": "110–116"}
+    assert rows[1]["Pre-game favorite"] == "—" and rows[1]["Projected score"] == "—"
+    assert rows[2]["Pre-game favorite"] == "A2 69%" and rows[3]["Projected score"] == "—"
 
 
 def test_live_board_leads_with_the_closest_game(monkeypatch):

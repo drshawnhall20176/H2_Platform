@@ -1007,6 +1007,7 @@ def render_fair(league: str) -> None:
         st.caption(f"No upcoming {title} games for {day:%a %b %d}" + (f" ({slot})" if slot != "All slate" else "") + ".")
     else:
         ticks = LU.tick_grid(pd.DataFrame([{
+            "League": title,                                    # Dec 8 (QC): the owner's tick grid names it too
             "Tip (ET)": _tip(p), "Game": f"{p['away']} @ {p['home']}",
             "Model's pick": _fav(p)[0] + f" {_fav(p)[1]:.0%}",
             "Use": IP.tag_label(IP.chance_use(_fav(p)[1], None, trusted=False)),

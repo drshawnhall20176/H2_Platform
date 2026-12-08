@@ -90,7 +90,8 @@ with st.expander("📐 Ratings model v2 — college spreads (tracking)", expande
         _up = [p for p in _gp if datetime.fromisoformat(p["kickoff"]) > _now]
         _s = GP.summary(_gp)
         m1, m2, m3 = st.columns(3)
-        m1.metric("Season record (picks)", _s["record"], None if _s["hit"] is None else f"{_s['hit']:.0%}",
+        m1.metric("Record (total, this season)", str(_s["record"]).replace("-", "–"),   # Dec 8 (QC): same label & dash
+                  None if _s["hit"] is None else f"{_s['hit']:.0%}",
                   delta_color="off", help="Graded against the LAST line captured before kickoff; 52.4% breaks even at -110.")
         m2.metric("Line moved toward picks", "—" if _s["avg_clv"] is None else f"{_s['avg_clv']:+.1f} pts",
                   help="Closing-line value: the market moving toward a pick after it was made is the best early sign "

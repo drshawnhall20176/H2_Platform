@@ -886,7 +886,9 @@ def _page_extras(audience, slug) -> None:
     st.session_state.pop("_table_league", None)                # Dec 8: a page names its own league, never the last one's
     try:                                                        # Dec 4 (owner): a one-league tool says which league
         import sport_scope as _SCX
-        _top_sport_bar(audience, slug)                          # Dec 8 (owner audit): the same bar on every page
+        import components as C                                  # Dec 8 (owner audit): the same bar on every page,
+        C.AFTER_HEADER.clear()
+        C.AFTER_HEADER.append(lambda: _top_sport_bar(audience, slug))   # drawn under the page's title (QC)
         if _SCX.is_one_sport(slug):
             if st.session_state.pop(_SCX.NOTE_KEY, False):
                 st.toast("This page shows one league at a time. 🌐 All sports is on Today, All picks, Pick'em, Live, "

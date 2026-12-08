@@ -28,7 +28,7 @@ try:                                                            # Dec 8 (owner):
     _rec = AH.record([SPORT], datetime.now(eastern).date())     # page showed, graded next morning, $1 at its price
     if _rec["total"]:
         _t, _y = AH.tally(_rec["total"]), AH.tally(_rec["yday"])
-        C.record_pair(_t, _y, total_label=f"Every rung shown · {SPORT} (since {AH.REC_SINCE[5:].replace('-', '/')})",
+        C.record_pair(_t, _y, total_label=f"Every rung shown · {SPORT} ({C.since_label(AH.REC_SINCE)})",
                       total_help="Every alternate rung this page showed, graded the next morning as if it were a $1 "
                                  "bet at its own price. History, not picks: none of these were recommended.")
         _a = AH.tally(_rec["total"], where=lambda r: float(r[4]) - float(r[5]) >= AH.EDGE)
