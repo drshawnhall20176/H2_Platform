@@ -50,3 +50,35 @@ def test_whole_field_has_a_real_chance():
     assert abs(sum(r["King chance"] for r in rows) - 1.0) < 1e-9
     f = K.field_chance(rows)
     assert f is not None and 0.0 < f < 1.0
+
+
+def test_far_off_model_projection_is_pulled_to_the_line_dec8():
+    """Dec 8 (owner): where the model's PRA is more than 3 points from the sportsbook line, the night is simulated on
+    the line and the row says which number the model had."""
+    import kotc as K
+    reads = {("victor wembanyama", "PRA"): {"projection": 54.5, "line": 45.5, "book": "draftkings"},
+             ("dylan harper", "PRA"): {"projection": 27.8, "line": 28.5}}
+    lines = K.market_pra(reads)
+    assert lines["victor wembanyama"]["line"] == 45.5
+    assert K.anchor(54.5, 45.5) == (45.5, True)
+    assert K.anchor(27.8, 28.5) == (27.8, False)                 # within 3: the model's own number stands
+    assert K.anchor(30.0, None) == (30.0, False)                 # no line: unchanged
+    board = [{"Player": n, "Team": "T", "Opp": "O", "Market": m, "Recent Avg": 10, "Matchup Score": 10, "Game": "g"}
+             for n in ("Victor Wembanyama", "Dylan Harper") for m in K.PRA_MARKETS]
+    rows = {r["Player"]: r for r in K.build(board, {}, {}, model_proj=K.model_pra(reads), lines=lines, sims=200)}
+    w = rows["Victor Wembanyama"]
+    assert w["Proj PRA"] == 45.5 and w["PRA line"] == 45.5 and w["Source"] == "line (model said 54.5)"
+    assert rows["Dylan Harper"]["Proj PRA"] == 27.8 and rows["Dylan Harper"]["Source"] == "model"
+
+
+def test_review_checks_projections_against_the_line_dec8():
+    """Dec 8: the morning review says, per market (combined ones included), when the line beats the projection."""
+    import daily_review as DR
+    rows = [{"market": "PRA", "projection": 54.5, "line": 45.5, "actual": 46.0}] * 30 + \
+           [{"market": "PRA", "projection": 30.0, "line": 41.5, "actual": 33.0}] * 15 + \
+           [{"market": "Points", "projection": 20.0, "line": 19.5, "actual": 30.0}] * 50      # within 3: not counted
+    chk = DR.line_check(rows)
+    assert [c["market"] for c in chk] == ["PRA"] and chk[0]["n"] == 45
+    assert abs(chk[0]["line_closer"] - 30 / 45) < 0.01
+    note = DR.line_check_notes(chk)[0]
+    assert note.startswith("[PROJ vs LINE] PRA") and "67%" in note
