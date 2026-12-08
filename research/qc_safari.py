@@ -13,8 +13,10 @@ import qc_core  # noqa: E402
 
 def main():
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright==1.48.0"], check=True)
-    subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "webkit"], check=True,
-                   stdout=subprocess.DEVNULL)
+    r = subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "webkit"], capture_output=True, text=True)
+    if r.returncode:
+        print("WEBKIT-DEPS", r.returncode, (r.stderr or r.stdout)[-600:], flush=True)
+        subprocess.run([sys.executable, "-m", "playwright", "install", "webkit"], check=True)
     from playwright.sync_api import sync_playwright
     srv = qc_core.start("streamlit_app_discord.py", 8611, "public")
     with sync_playwright() as p:
