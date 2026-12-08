@@ -124,7 +124,7 @@ def test_column_order_follows_the_league_rename_dec7():
     assert TS.order_for(df, ["Sport", "Player", "Bet"]) == ["League", "Player", "Bet"]
     assert TS.order_for(df, ["Player", "Bet"]) == ["League", "Player", "Bet"]
     plain = pd.DataFrame([{"Player": "A", "Bet": "B"}])
-    assert TS.order_for(plain, ["Bet", "Player"]) == ["Bet", "Player"]
+    assert TS.order_for(plain, ["Bet", "Player"]) == ["Player", "Bet"]     # Dec 8: the player leads the bet
 
 
 def test_table_wrapper_reads_the_reloaded_module_dec8(monkeypatch):

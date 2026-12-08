@@ -24,6 +24,22 @@ if not sports.require_sport(["NBA", "NFL", "NHL", "NCAAF"], "Alt-line hit rates"
     st.stop()
 SPORT = _active.key
 eastern = pytz.timezone("US/Eastern")
+try:                                                            # Dec 8 (owner): would they have hit? Every rung this
+    _rec = AH.record([SPORT], datetime.now(eastern).date())     # page showed, graded next morning, $1 at its price
+    if _rec["total"]:
+        _t, _y = AH.tally(_rec["total"]), AH.tally(_rec["yday"])
+        C.record_pair(_t, _y, total_label=f"Every rung shown · {SPORT} (since {AH.REC_SINCE[5:].replace('-', '/')})",
+                      total_help="Every alternate rung this page showed, graded the next morning as if it were a $1 "
+                                 "bet at its own price. History, not picks: none of these were recommended.")
+        _a = AH.tally(_rec["total"], where=lambda r: float(r[4]) - float(r[5]) >= AH.EDGE)
+        if _a["w"] + _a["l"]:
+            st.caption(f"Rungs whose last 10 beat the price by 10+ points: {_a['w']}–{_a['l']}, "
+                       f"{_a['units']:+.2f} units at $1 each.")
+    else:
+        st.caption("📒 The would-have-hit record starts with the Dec 8 slate: each morning, yesterday's rungs are "
+                   "graded and kept here.")
+except Exception:                                               # noqa: BLE001 -- the record never costs the page
+    pass
 day = st.date_input("Date", datetime.now(eastern).date(), key="ah_day", format="MM/DD/YYYY").strftime("%Y-%m-%d")
 
 
