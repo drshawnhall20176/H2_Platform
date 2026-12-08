@@ -152,6 +152,26 @@ def order_for(frame, order):
     return out
 
 
+def _table_call(orig, name, self, data, args, kw):
+    """The styling every st.dataframe / st.data_editor gets. Dec 8: a module-level function the installed wrapper looks
+    up on each call, so a redeploy's reload of this module (streamlit_app) changes it without a reboot -- before, the
+    wrapper's own body was frozen at the first install and the Dec 7 column-order fix needed both sites rebooted."""
+    try:
+        if name == "dataframe" and not kw.get("on_select") and kw.get("selection_mode") is None:
+            data, cc = conform(data, kw.get("column_config"))
+            if cc is not None:
+                kw["column_config"] = cc
+        data, cc = league_first(data, kw.get("column_config"), editable=name == "data_editor")
+        if cc is not None:
+            kw["column_config"] = cc
+        if kw.get("column_order"):
+            kw["column_order"] = order_for(data, kw["column_order"])
+        kw["column_config"] = centered(data, kw.get("column_config"))
+    except Exception:                                           # noqa: BLE001 -- styling never breaks a table
+        pass
+    return orig(self, data, *args, **kw)
+
+
 def install() -> None:
     import streamlit as st
     from streamlit.delta_generator import DeltaGenerator as DG
@@ -161,20 +181,7 @@ def install() -> None:
         orig = getattr(DG, name)
 
         def wrap(self, data=None, *args, _orig=orig, _name=name, **kw):
-            try:
-                if _name == "dataframe" and not kw.get("on_select") and kw.get("selection_mode") is None:
-                    data, cc = conform(data, kw.get("column_config"))
-                    if cc is not None:
-                        kw["column_config"] = cc
-                data, cc = league_first(data, kw.get("column_config"), editable=_name == "data_editor")
-                if cc is not None:
-                    kw["column_config"] = cc
-                if kw.get("column_order"):
-                    kw["column_order"] = order_for(data, kw["column_order"])
-                kw["column_config"] = centered(data, kw.get("column_config"))
-            except Exception:                                   # noqa: BLE001 -- styling never breaks a table
-                pass
-            return _orig(self, data, *args, **kw)
+            return _table_call(_orig, _name, self, data, args, kw)   # looked up per call: a redeploy's reload counts
         wrap._h2_centered = True
         wrap.__doc__ = orig.__doc__
         setattr(DG, name, wrap)
@@ -273,6 +280,26 @@ def _as_frame(data):
     return None
 
 
+def _phone_call(orig, self, data, args, kw):
+    """On a phone, a wide table drawn as cards with the full table one tap away; otherwise the normal table."""
+    try:
+        frame = _as_frame(data)
+        if (frame is not None and len(frame.columns) >= PHONE_MIN_COLS and not kw.get("on_select")
+                and kw.get("selection_mode") is None and len(frame) and phone_mode()):
+            frame, cc = conform(frame, kw.get("column_config"))           # Nov 24: same order as the table
+            frame, cc = league_first(frame, cc)
+            cfg = centered(frame, cc) or {}
+            self.markdown(cards_html(frame, cfg), unsafe_allow_html=True)
+            more = len(frame) - CARD_ROWS
+            exp = self.expander(f"Full table ({len(frame)} rows, scroll sideways)" if more <= 0 else
+                                f"+{more} more — open the full table ({len(frame)} rows)")
+            orig(exp, data, *args, **kw)
+            return None
+    except Exception:                                           # noqa: BLE001 -- a phone never gets a broken page
+        pass
+    return orig(self, data, *args, **kw)
+
+
 def install_phone() -> None:
     """On a phone, wide st.dataframe tables become cards (the data editors keep their table: they're for ticking)."""
     from streamlit.delta_generator import DeltaGenerator as DG
@@ -282,22 +309,7 @@ def install_phone() -> None:
     orig = DG.dataframe
 
     def wrap(self, data=None, *args, **kw):
-        try:
-            frame = _as_frame(data)
-            if (frame is not None and len(frame.columns) >= PHONE_MIN_COLS and not kw.get("on_select")
-                    and kw.get("selection_mode") is None and len(frame) and phone_mode()):
-                frame, cc = conform(frame, kw.get("column_config"))       # Nov 24: same order as the table
-                frame, cc = league_first(frame, cc)
-                cfg = centered(frame, cc) or {}
-                self.markdown(cards_html(frame, cfg), unsafe_allow_html=True)
-                more = len(frame) - CARD_ROWS
-                exp = self.expander(f"Full table ({len(frame)} rows, scroll sideways)" if more <= 0 else
-                                    f"+{more} more — open the full table ({len(frame)} rows)")
-                orig(exp, data, *args, **kw)
-                return None
-        except Exception:                                       # noqa: BLE001 -- a phone never gets a broken page
-            pass
-        return orig(self, data, *args, **kw)
+        return _phone_call(orig, self, data, args, kw)          # Dec 8: looked up per call, like _table_call
     wrap._h2_phone = True
     wrap._h2_centered = getattr(orig, "_h2_centered", False)
     setattr(DG, "dataframe", wrap)
