@@ -155,7 +155,7 @@ def _show_record():
     try:
         _yd = C.yesterday_et()
         _rp = _record_pair(_yd, with_off)
-        C.record_pair(_rp["total"], _rp["yday"], _yd, total_label=f"Record (total, since {EV.SINCE[5:].replace('-', '/')})",
+        C.record_pair(_rp["total"], _rp["yday"], _yd, total_label=f"Record ({C.since_label(EV.SINCE)})",
                       total_help="Every row this board showed, kept at its first sighting and graded the next morning — "
                                  "one unit a row at the price it first showed. Units in the small print.")
     except Exception:                                               # noqa: BLE001 -- never costs the page

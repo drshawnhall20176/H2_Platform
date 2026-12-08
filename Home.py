@@ -678,7 +678,7 @@ if True:
                      "Total** are the books' lines; **Model** is the model's own score. College football leans are ⛔ "
                      "Pass: its spread model was retested Nov 14 and is a coin flip against the closing line. Heavy "
                      "favorites aren't listed as picks: they usually win but cost more than they're worth. **Soccer** rows "
-                     "show the goals model's most likely result beside the market's favourite — tracking only, ⚪ No edge. "
+                     "show the goals model's most likely result beside the market's favorite — tracking only, ⚪ No edge. "
                      "NFL and UFC aren't covered yet.")
     else:
         st.caption("No games with a model chance today" + ("" if _multi else " for this sport") + ".")

@@ -223,7 +223,7 @@ else:
     vw, vn = rec["value"]
     c1, c2, c3 = st.columns(3)
     c1.metric("Graded matches", rec["graded"])
-    c2.metric("Model's favourite won", f"{fw}-{fn - fw}", None if not fn else
+    c2.metric("Model's favorite won", f"{fw}–{fn - fw}", None if not fn else
               f"{fw / fn:.0%} (said {rec['fav_said']:.0%})", delta_color="off")
     c3.metric("📈 result flags", f"{vw}-{vn - vw}", f"{rec['value_units']:+.2f} units", delta_color="off")
 fin = C.by_kickoff(done)[-30:][::-1]

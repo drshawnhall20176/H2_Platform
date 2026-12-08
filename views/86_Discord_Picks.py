@@ -87,7 +87,8 @@ s = DP.summarize(everything)
 _yday = (datetime.now(ET) - timedelta(days=1)).strftime("%Y-%m-%d")         # Dec 4 (owner): the prior day beside it
 _y = DP.summarize([r for r in everything if r.get("_day") == _yday])
 c1, c0, c2, c3, c4 = st.columns(5)
-c1.metric("Record (total)", f"{s['w']}–{s['l']}", help="Every graded 📣 pick since they started")
+c1.metric(f"Record ({C.since_label('2026-12-03')})",         # Dec 8 (QC): every record names its start
+          f"{s['w']}–{s['l']}", help="Every graded 📣 pick since they started")
 c0.metric(f"Yesterday ({datetime.strptime(_yday, '%Y-%m-%d'):%a %b %-d})",
           f"{_y['w']}–{_y['l']}" if _y["w"] + _y["l"] else "—",
           help="The 📣 picks for yesterday's games" + (f"; {_y['open']} still open" if _y["open"] else ""))

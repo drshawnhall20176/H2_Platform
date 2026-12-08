@@ -229,6 +229,48 @@ def order_for(frame, order):
     return lead_cols(out, frame if all(c in cols for c in out) else None)   # Dec 8: the same leading order
 
 
+TIME_LABEL = "Time (ET)"
+_ISO_DAY = __import__("re").compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def tidy_times(frame, cfg, editable=False):
+    """Dec 8 (QC): one name and one look for times and dates in every table -- the time column is headed
+    "Time (ET)" (the header carries the zone, so " ET" leaves the cells), and a plain 2026-12-07 date reads Mon Dec 7.
+    A tick grid only gets the header; its data stays as the page wrote it."""
+    import pandas as pd
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        return frame, cfg
+    cfg = dict(cfg or {})
+    tcol = next((c for c in frame.columns if str(c) in TIME_COLS and str(c) != "When"), None)
+    if tcol is not None and str(tcol) != TIME_LABEL:
+        cur = cfg.get(tcol)
+        if cur is None and tcol not in cfg:
+            import streamlit as _st
+            cfg[tcol] = _st.column_config.TextColumn(TIME_LABEL)
+        elif isinstance(cur, dict):
+            cur = dict(cur)
+            cur["label"] = TIME_LABEL
+            cfg[tcol] = cur
+    if editable:
+        return frame, cfg
+    out = frame
+    _txt = lambda col: col.dtype == object or pd.api.types.is_string_dtype(col)   # noqa: E731
+    if tcol is not None and _txt(out[tcol]):
+        vals = out[tcol].astype(str)
+        if vals.str.endswith(" ET").any():
+            out = out.copy()
+            out[tcol] = [v[:-3] if isinstance(v, str) and v.endswith(" ET") else v for v in out[tcol]]
+    for c in out.columns:
+        if str(c) in ("Date", "Day", "Slate") and _txt(out[c]):
+            sv = [v for v in out[c] if isinstance(v, str)]
+            if sv and all(_ISO_DAY.match(v) for v in sv):
+                from datetime import date as _d
+                out = out.copy() if out is frame else out
+                out[c] = [(_d.fromisoformat(v).strftime("%a %b ") + str(_d.fromisoformat(v).day))
+                          if isinstance(v, str) and _ISO_DAY.match(v) else v for v in out[c]]
+    return out, cfg
+
+
 def _table_call(orig, name, self, data, args, kw):
     """The styling every st.dataframe / st.data_editor gets. Dec 8: a module-level function the installed wrapper looks
     up on each call, so a redeploy's reload of this module (streamlit_app) changes it without a reboot -- before, the
@@ -244,13 +286,20 @@ def _table_call(orig, name, self, data, args, kw):
         if cc is not None:
             kw["column_config"] = cc
         import pandas as pd
-        if name == "data_editor" and isinstance(data, pd.DataFrame) and "Sport" in data.columns \
-                and "League" not in data.columns:               # Dec 8: a tick grid keeps its Sport column (the
-            cfg = dict(kw.get("column_config") or {})           # page reads it back) but heads it League like
-            if cfg.get("Sport", "") is not None and not isinstance(cfg.get("Sport"), dict):   # every other table
+        base = getattr(data, "data", None) if not isinstance(data, pd.DataFrame) else data
+        if isinstance(base, pd.DataFrame) and "Sport" in base.columns \
+                and "League" not in base.columns:               # Dec 8: a tick grid or a styled table keeps its
+            cfg = dict(kw.get("column_config") or {})           # Sport column (the card reads it back) but heads it
+            if cfg.get("Sport", "") is not None and not isinstance(cfg.get("Sport"), dict):   # League everywhere
                 import streamlit as _st
                 cfg["Sport"] = cfg.get("Sport") or _st.column_config.TextColumn("League")
                 kw["column_config"] = cfg
+        if base is not None and base is not data:               # Dec 8 (QC 2): a styled table gets the same header
+            _, cc = tidy_times(base, kw.get("column_config"), editable=True)    # names; its cells stay as styled
+        else:
+            data, cc = tidy_times(data, kw.get("column_config"), editable=name == "data_editor")
+        if cc:
+            kw["column_config"] = cc
         if kw.get("column_order"):
             kw["column_order"] = order_for(data, kw["column_order"])
         else:

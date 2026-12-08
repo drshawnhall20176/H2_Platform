@@ -198,6 +198,7 @@ _ag, _cmp = MV.agreement(view)
 df = pd.DataFrame(view)[["Player", "Team", "Opp", "Position", "Market", "Line", "Model proj", "Model call", "Chance",
                          "Use", "Recent Avg", "Matchup Factor", "Hot Hand Score", "Agrees", "Opp Allows", "Slate Avg"]]
 df = df.rename(columns={"Hot Hand Score": "Form × matchup"})
+df.insert(0, "League", _active.key)                            # Dec 8 (QC 2): League first, like every table
 _CL.auto_table(sport=_active.key, data=
     df.style.format({"Recent Avg": "{:.1f}", "Opp Allows": "{:.1f}", "Slate Avg": "{:.1f}", "Line": "{:g}",
                      "Model proj": "{:.1f}", "Chance": "{:.0%}",

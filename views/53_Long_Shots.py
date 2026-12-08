@@ -33,7 +33,7 @@ _scope = _SCP.current()
 
 @st.cache_data(ttl=3 * 3600, show_spinner="Reading the long shots' record…", max_entries=4)
 def _ls_record(day, sports_):
-    return _LSS_ALL.record(day, sports_)
+    return _LSS_ALL.record(day, sports_, days=C.since_days(day))     # Dec 8 (QC): total, like every record
 
 
 try:                                                            # Dec 5 (owner): the total record and yesterday's
@@ -41,7 +41,7 @@ try:                                                            # Dec 5 (owner):
                         (_scope == _SCP.MANY and k in _SCP.many()) or k == _active.key)
     if _rec_sports:
         _lr = _ls_record(datetime.now(pytz.timezone("US/Eastern")).strftime("%Y-%m-%d"), _rec_sports)
-        C.record_pair(_lr["total"], _lr["yday"], total_label="Top long shots (30 days)",
+        C.record_pair(_lr["total"], _lr["yday"], total_label=f"Top long shots ({C.since_label()})",
                       total_help="The lead long shots this page showed each night (up to 4 per sport), one unit each "
                                  "at the price shown, graded from the box scores")
 except Exception:                                               # noqa: BLE001

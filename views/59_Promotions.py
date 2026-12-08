@@ -10,6 +10,7 @@ import pytz
 import streamlit as st
 
 import components as C
+from datetime import date as _dd
 import promos as PR
 import sports
 
@@ -95,7 +96,8 @@ with _t3:
 
 st.markdown("#### Every promotion we track")
 rows = [{"Book": p["book"], "Promotion": p["name"], "Sports": ", ".join(p.get("sports") or []),
-         "When": PR.schedule_text(p), "Season": " – ".join(p["window"]) if p.get("window") else "—",
+         "When": PR.schedule_text(p), "Season": " – ".join(f"{_dd.fromisoformat(str(x)[:10]):%b} {_dd.fromisoformat(str(x)[:10]).day}"
+                             for x in p["window"]) if p.get("window") else "—",   # Dec 8 (QC): Oct 20 – Apr 15
          "Model": "yes" if p.get("tool") else "—", "Added by": "you" if p.get("custom") else "platform"}
         for p in PR.all_promos(custom)]
 _cl.auto_table(pd.DataFrame(rows), hide_index=True, width="stretch")

@@ -57,6 +57,11 @@ _when = "Today" if _sel == _today else ("Yesterday" if (_today - _sel).days == 1
 C.hero_banner("🏠", f"{_when + ' · ' if _when else ''}{_sel:%A, %B %-d}",
               "The model's picks for the day across every sport. Each pick shows how that kind of pick has actually "
               "done over the last 30 days." + (" Past days show the picks as they were posted." if _past else ""))
+try:                                                            # Dec 8 (QC): the same "How to read this page" fold
+    import page_guides as _PGT                                  # every other page has under its header
+    _PGT.show(__file__)
+except Exception:                                               # noqa: BLE001
+    pass
 with st.container(horizontal=True, vertical_alignment="center"):     # Nov 25: one row, even on a narrow screen
     st.button("◀", key="today_prev", on_click=_shift, args=(-1,), disabled=_sel <= _lo, help="Previous day")
     st.date_input("Date", key="today_day", min_value=_lo, max_value=_hi, format="MM/DD/YYYY",
