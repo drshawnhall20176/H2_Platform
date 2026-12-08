@@ -42,6 +42,10 @@ def goto(pg, slug):
 
 def side(pg, label):
     """In-app navigation: click the sidebar link, as a member does (keeps the session)."""
+    more = pg.locator("[data-testid=stSidebar] button, [data-testid=stSidebar] [role=button]", has_text="View more")
+    if more.count():
+        more.first.click()
+        pg.wait_for_timeout(800)
     a = pg.locator("[data-testid=stSidebar] a", has_text=label).first
     a.click(timeout=15000)
     qc_core.settle(pg)
@@ -93,7 +97,7 @@ def flows(pg):
     try:
         goto(pg, "")
         d0 = pg.locator(f"{MAIN} input").first.input_value()
-        pg.locator(f"{MAIN} button", has_text="◄").first.click()
+        pg.locator(f"{MAIN} button", has_text="◀").first.click()
         qc_core.settle(pg)
         d1 = pg.locator(f"{MAIN} input").first.input_value()
         s1 = page_state(pg)
@@ -105,20 +109,26 @@ def flows(pg):
     except Exception as e:                                      # noqa: BLE001
         out("today_date_arrows", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
 
-    # 2. Every in-page link on Today, Promotions and the Official record lands on a working page
+    # 2. Every in-page link and "→" button on Today, Promotions and the Official record lands on a working page
     for src in ("", "promotions", "official_record"):
         try:
             goto(pg, src)
             links = pg.eval_on_selector_all(f"{MAIN} a[href]", "as => as.map(a => [a.innerText.trim().slice(0,40), a.getAttribute('href')])")
-            internal = [(t, h) for t, h in links if h and (h.startswith("/") or "localhost" in h) and t]
+            internal = [("a", t, h) for t, h in links if h and (h.startswith("/") or "localhost" in h) and t]
+            btns = pg.eval_on_selector_all(f"{MAIN} button", "bs => bs.map(b => b.innerText.trim()).filter(t => /→/.test(t))")
+            internal += [("b", t, None) for t in dict.fromkeys(btns)]
             seen = []
-            for t, h in internal[:8]:
+            for kind, t, h in internal[:10]:
                 goto(pg, src)
                 try:
-                    pg.locator(f"{MAIN} a[href='{h}']").first.click(timeout=8000)
+                    loc = pg.locator(f"{MAIN} a[href='{h}']") if kind == "a" else pg.locator(f"{MAIN} button", has_text=t)
+                    loc.first.click(timeout=8000)
                     qc_core.settle(pg)
                     s = page_state(pg)
-                    seen.append({"link": t, "to": s["url"], "h1": s["h1"][:40], "exc": s["exc"]})
+                    dl = pg.query_selector("[role=dialog]")
+                    seen.append({"link": t, "to": s["url"], "h1": s["h1"][:40], "dialog": bool(dl), "exc": s["exc"]})
+                    if dl:
+                        close_dialog(pg)
                 except Exception as e:                          # noqa: BLE001
                     seen.append({"link": t, "error": type(e).__name__})
             bad = [x for x in seen if x.get("exc") or x.get("error")]
@@ -126,42 +136,47 @@ def flows(pg):
         except Exception as e:                                  # noqa: BLE001
             out(f"links_on_{src or 'today'}", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
 
-    # 3. A sport chosen on one page follows the member to the next (in-app navigation)
+    # 3. The Dec 4 rule: a sport picked holds on its page; another multi-sport page opens on All sports; a one-league
+    #    page shows the last sport picked
     try:
+        import sport_scope as SC
         goto(pg, "")
         pill(pg, "NHL")
-        trail = [dict(page="Today", **{k: v for k, v in page_state(pg).items() if k in ("url", "active", "exc")})]
-        for lab in ("All picks", "Long shots", "Players", "Alt-line hit rates", "Official record", "Today"):
+        s0 = page_state(pg)
+        trail = [{"page": "Today", "url": s0["url"], "active": s0["active"], "exc": s0["exc"], "ok": any("NHL" in a for a in s0["active"])}]
+        for lab in ("All picks", "Players", "Alt-line hit rates", "Long shots", "Trends finder", "Official record"):
             side(pg, lab)
             s = page_state(pg)
-            trail.append({"page": lab, "url": s["url"], "active": s["active"], "exc": s["exc"]})
-        kept = [t for t in trail if any("NHL" in a for a in t["active"])]
-        out("sport_follows_member", "PASS" if len(kept) == len(trail) else "INFO", kept=len(kept), of=len(trail),
-            trail=trail)
+            slug = s["url"].strip("/").split("?")[0]
+            want = "NHL" if SC.is_one_sport(slug) else "All sports"
+            trail.append({"page": lab, "url": s["url"], "active": s["active"], "want": want, "exc": s["exc"],
+                          "ok": any(want in a for a in s["active"]) and not s["exc"]})
+        bad = [t for t in trail if not t["ok"]]
+        out("sport_choice_rule", "PASS" if not bad else "FAIL", bad=bad, trail=trail)
     except Exception as e:                                      # noqa: BLE001
-        out("sport_follows_member", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
+        out("sport_choice_rule", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
 
-    # 4. Games: switching the sport switches the lab
+    # 4. Games: switching the sport opens that sport's Games page (NBA -> NHL -> International -> NBA)
     try:
         goto(pg, "")
         side(pg, "Games")
-        a = page_state(pg)
-        pill(pg, "NHL")
-        b = page_state(pg)
-        ok = "nhl" in b["url"].lower() and not b["exc"]
-        out("games_switch_sport", "PASS" if ok else "FAIL", before=a["url"], after=b["url"], h1=b["h1"][:50],
-            exc=b["exc"])
+        hops = [page_state(pg)["url"]]
+        for sp, want in (("NHL", "nhl_game_lab"), ("International", "intl_hoops"), ("NBA", "nba_game_lab")):
+            pill(pg, sp)
+            st_ = page_state(pg)
+            hops.append({"picked": sp, "url": st_["url"], "ok": want in st_["url"] and not st_["exc"], "bar": len(st_["active"])})
+        out("games_switch_sport", "PASS" if all(h["ok"] for h in hops[1:]) else "FAIL", hops=hops)
     except Exception as e:                                      # noqa: BLE001
         out("games_switch_sport", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
 
     # 5. Ticking a row opens that row's card, on every table that offers it
     for slug in ("official_record", "long_shots", "alt_lines?sport=NBA", "pickem_board?sport=NBA", "trends?sport=NBA",
-                 "soft_spots?sport=NBA", "hot_hand_engine", "best_bets?sport=NBA", "analyst_desk"):
+                 "hot_hand_engine", "nba_game_lab?sport=NBA", "price_edge"):
         try:
             goto(pg, slug)
             n = pg.locator(f"{MAIN} [data-testid=stDataFrame]").count()
             done = []
-            for i in range(min(n, 3)):
+            for i in range(min(n, 8)):
                 cells = grid_cells(pg, i) or {"h": [], "c": []}
                 if "Player" not in cells["h"] and "Game" not in cells["h"] and "Match" not in cells["h"]:
                     continue
@@ -216,13 +231,18 @@ def flows(pg):
 
     # 8. Official record: the sport pages add up to the all-sports record
     try:
-        def rec(slug):
-            goto(pg, slug)
+        def rec():
             ms = pg.eval_on_selector_all(f"{MAIN} [data-testid=stMetric]", "ms => ms.map(m => m.innerText.replace(/\\s+/g,' '))")
             hit = [m for m in ms if m.lower().startswith("record")]
-            return (hit[0] if hit else None)
-        tot = rec("official_record")
-        parts = {sp: rec(f"official_record?sport={sp}") for sp in ("NBA", "NHL", "NCAAMB", "NFL", "NCAAF")}
+            return hit[0] if hit else None
+        goto(pg, "official_record")
+        tot = rec()
+        sports_ = [t for t in pg.eval_on_selector_all(f"{MAIN} button", "bs => bs.map(b => b.innerText.trim())")
+                   if re.match(r"^(🏈|🏀|🏒|🌍|⚽|🎾|🥊)", t)]
+        parts = {}
+        for t in dict.fromkeys(sports_):
+            pill(pg, t.split(" ", 1)[1])
+            parts[t] = rec()
         tw = wl(tot.split(")", 1)[-1] if tot else "")
         sw = [wl(v.split(")", 1)[-1]) for v in parts.values() if v]
         summed = (sum(x[0] for x in sw if x), sum(x[1] for x in sw if x))
@@ -231,23 +251,20 @@ def flows(pg):
     except Exception as e:                                      # noqa: BLE001
         out("official_record_adds_up", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
 
-    # 9. Players: choosing a player opens the player's view
+    # 9. Players: every view of the page opens without an error
     try:
         goto(pg, "players?sport=NBA")
-        cb = pg.locator(f"{MAIN} [data-baseweb=select]").first
-        cb.click(timeout=10000)
-        pg.wait_for_timeout(1500)
-        opt = pg.locator("[role=option]").nth(1)
-        pick = opt.inner_text()[:40]
-        opt.click(timeout=10000)
-        qc_core.settle(pg)
-        s = page_state(pg)
-        dl = pg.query_selector("[role=dialog]")
-        body = re.sub(r"\s+", " ", (dl.inner_text() if dl else pg.inner_text(MAIN)))
-        out("players_pick", "PASS" if (pick.split(" (")[0][:10] in body and not s["exc"]) else "CHECK", picked=pick,
-            dialog=bool(dl), exc=s["exc"])
+        opts = pg.eval_on_selector_all(f"{MAIN} [data-testid=stButtonGroup] button", "bs => bs.map(b => b.innerText.trim())")
+        seen = []
+        for o in opts[:8]:
+            pg.locator(f"{MAIN} [data-testid=stButtonGroup] button", has_text=o).first.click(timeout=8000)
+            qc_core.settle(pg)
+            st_ = page_state(pg)
+            seen.append({"view": o[:30], "exc": st_["exc"], "tables": pg.locator(f"{MAIN} [data-testid=stDataFrame]").count()})
+        out("players_views", "PASS" if seen and not any(x["exc"] for x in seen) else ("INFO" if not seen else "FAIL"),
+            views=seen)
     except Exception as e:                                      # noqa: BLE001
-        out("players_pick", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
+        out("players_views", "FAIL", error=f"{type(e).__name__}: {str(e)[:120]}")
 
 
 def main():
