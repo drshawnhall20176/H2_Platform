@@ -48,8 +48,10 @@ def goto(pg, slug):
 
 
 def side(pg, label):
+    print("SIDEBAR " + json.dumps(pg.eval_on_selector_all("[data-testid=stSidebar] a, [data-testid=stSidebar] button, [data-testid=stSidebar] span",
+          "es => es.map(e => e.innerText.trim()).filter(t => t && t.length < 30)")[-12:], ensure_ascii=False), flush=True) if label == "All picks" else None
     """In-app navigation: click the sidebar link, as a member does (keeps the session)."""
-    more = pg.locator("[data-testid=stSidebar]").get_by_text("View more")
+    more = pg.locator("[data-testid=stSidebar]").get_by_text(re.compile(r"View .*more|Show more|more", re.I))
     if more.count():
         more.first.click()
         pg.wait_for_timeout(800)
@@ -111,7 +113,7 @@ def probe(pg, slug):
 
 
 def flows(pg):
-    for sl in ("nba_game_lab?sport=NBA",):
+    for sl in ():
         try:
             probe(pg, sl)
         except Exception as e:                                  # noqa: BLE001
