@@ -909,7 +909,12 @@ def _page_extras(audience, slug) -> None:
         import uuid as _uuid
         import usage as _US
         sid = st.session_state.setdefault("_usage_sid", _uuid.uuid4().hex)
-        _US.hit(audience, slug, sid)
+        try:                                                    # Dec 8 (QC): our own robots (keep-warm, the morning
+            _ua = str(st.context.headers.get("User-Agent") or "")   # audit, the QC crawls) are not members
+        except Exception:                                       # noqa: BLE001
+            _ua = ""
+        if not _US.is_robot(_ua):
+            _US.hit(audience, slug, sid)
     except Exception:                                           # noqa: BLE001 -- counting never costs a page
         pass
     try:
