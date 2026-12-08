@@ -225,8 +225,9 @@ if _active.key == "NBA":
                     _out_names.add(_p.get("player"))
     except Exception:                                          # noqa: BLE001
         pass
+    _kreads = MV.cached_reads(_active.key, date_str)
     _k = KOTC.build(board, player_info, _blow, _out_names,
-                    model_proj=KOTC.model_pra(MV.cached_reads(_active.key, date_str)))
+                    model_proj=KOTC.model_pra(_kreads), lines=KOTC.market_pra(_kreads))   # Dec 8: anchored to the line
     try:                                                        # Dec 1 (owner): kept for the Discord post + grading
         KOTC.save_snapshot(date_str, _k, player_info)
     except Exception:                                           # noqa: BLE001
@@ -246,7 +247,12 @@ if _active.key == "NBA":
             _kdf["Blowout chance"] = _kdf["Blowout chance"].apply(lambda v: "—" if v is None or v != v else f"{v:.0%}")
             # Nov 24 (owner): click a player's row to open his player card
             st.caption("👆 Click a player's row to open his player card.")
-            _ksel = st.dataframe(_kdf[["Player", "Team", "Opp", "King chance", "Adj PRA", "Proj PRA", "Source",
+            _pulled = [r["Player"] for r in _k[:25] if str(r.get("Source", "")).startswith("line")]
+            if _pulled:                                         # Dec 8 (owner): say plainly who was pulled and why
+                st.caption(f"📏 Pulled to the sportsbook's PRA line (the model was more than "
+                           f"{KOTC.ANCHOR_GAP:g} points away): {', '.join(_pulled)}. The model's own number is in "
+                           "Source. Our combined-stat projections are being re-checked against results.")
+            _ksel = st.dataframe(_kdf[["Player", "Team", "Opp", "King chance", "Adj PRA", "Proj PRA", "PRA line", "Source",
                                        "Ceiling (90th)", "Best recent", "Minutes", "Blowout chance", "Min at risk",
                                        "Spread", "Game"]],
                                  hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row",
