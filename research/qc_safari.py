@@ -11,20 +11,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qc_core  # noqa: E402
 
 
-def main():
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright==1.48.0"], check=True)
-    r = subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "webkit"], capture_output=True, text=True)
-    if r.returncode:
-        print("WEBKIT-DEPS", r.returncode, (r.stderr or r.stdout)[-600:], flush=True)
-        subprocess.run([sys.executable, "-m", "playwright", "install", "webkit"], check=True)
+def client():
     from playwright.sync_api import sync_playwright
-    srv = qc_core.start("streamlit_app_discord.py", 8611, "public")
     with sync_playwright() as p:
         b = p.webkit.launch()
         ctx = b.new_context(**p.devices["iPhone 13"])
         pg = ctx.new_page()
         pg.goto("http://localhost:8611/", wait_until="domcontentloaded", timeout=120000)
         qc_core.settle(pg)
+        print("SAFARI-UA", pg.evaluate("navigator.userAgent")[:120], flush=True)
         for slug in [""] + list(qc_core.SLUGS):
             try:
                 pg.goto(f"http://localhost:8611/{slug}", wait_until="domcontentloaded", timeout=120000)
@@ -37,7 +32,6 @@ def main():
                                              ensure_ascii=False), flush=True)
             except Exception as e:                              # noqa: BLE001
                 print(f"SAFARI-ERR {slug}: {type(e).__name__}", flush=True)
-        # the card path on a phone: tap a row's box on the Official record
         try:
             pg.goto("http://localhost:8611/official_record", wait_until="domcontentloaded", timeout=120000)
             qc_core.settle(pg)
@@ -58,11 +52,21 @@ def main():
                         break
                 if opened:
                     break
-            cards = pg.locator("[data-testid=stMain] [data-testid=stExpander]").count()
-            print("SAFARI-CARD " + json.dumps({"opened": opened, "phone_cards_view": cards}, ensure_ascii=False))
+            print("SAFARI-CARD " + json.dumps({"tables": dfs.count(), "opened": opened}, ensure_ascii=False))
         except Exception as e:                                  # noqa: BLE001
             print("SAFARI-CARD-ERR", type(e).__name__, str(e)[:120])
         ctx.close()
+
+
+def main():
+    if os.environ.get("IN_PW_DOCKER"):
+        client()
+        return
+    srv = qc_core.start("streamlit_app_discord.py", 8611, "public")
+    here = os.path.dirname(os.path.abspath(__file__))
+    subprocess.run(["docker", "run", "--rm", "--network", "host", "--ipc", "host", "-e", "IN_PW_DOCKER=1",
+                    "-v", f"{here}:/w", "-w", "/w", "mcr.microsoft.com/playwright/python:v1.48.0-noble",
+                    "python", "/w/qc_safari.py"], check=False)
     srv.terminate()
     log = open("/tmp/h2_8611.log").read()
     print("SERVER-ERRORS", len(re.findall(r"Traceback", log)))
