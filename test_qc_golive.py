@@ -28,3 +28,22 @@ def test_the_sport_bar_is_drawn_once_under_the_title():
     C.page_header("🧪", "Title", "Sub")
     C.page_header("🧪", "Title again", "Sub")
     assert seen == [1] and not C.AFTER_HEADER
+
+
+def test_styled_table_gets_league_and_time_headers(monkeypatch):
+    """Dec 8 (QC 2): the Official record and Discord picks tables are styled (pandas Styler), so the header names
+    reach them through column_config: Sport reads League and the game time reads Time (ET); cells stay as styled."""
+    import pandas as pd
+    import table_style as TS
+    seen = {}
+
+    def orig(self, data, *a, **kw):
+        seen.update(kw)
+        seen["data"] = data
+    df = pd.DataFrame([{"Result": "W", "Game time (ET)": "Wed Dec 2, 7:00 PM", "Sport": "NBA", "Player": "A"}])
+    sty = df.style
+    TS._table_call(orig, "dataframe", None, sty, (), {"hide_index": True})
+    cfg = seen["column_config"]
+    assert cfg["Sport"]["label"] == "League"
+    assert cfg["Game time (ET)"]["label"] == "Time (ET)"
+    assert seen["data"] is sty

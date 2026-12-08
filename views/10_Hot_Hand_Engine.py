@@ -392,6 +392,8 @@ for _c in _cols:
         _vdf[_c] = None
 df = _vdf[_cols].rename(columns={"Opp Allows": "Opp Team Total", "Recent Avg": "Form"})
 df["Fatigue"] = df["Fatigue"].fillna("").replace("", "—")
+df = df[["Game"] + [c for c in df.columns if c != "Game"]]     # Dec 8 (QC 2): League, game, then the player --
+df.insert(0, "League", _active.key)                            # a styled table, so the page sets the lead itself
 if len(df) > 600:                                               # Nov 21: the styled table's cell limit
     st.caption(f"Showing the 600 strongest of {len(df):,} props (sorted by chance).")
     df = df.head(600)

@@ -141,6 +141,8 @@ _ag, _cmp = MV.agreement(filtered)
 df = pd.DataFrame(filtered)[["Player", "Team", "Opp", "Position", "Market", "Line", "Model proj", "Model call",
                               "Chance", "Use", "Recent Avg", "Matchup Factor", "Hot Hand Score", "Agrees",
                               "Opp Allows", "Slate Avg", "Game"]].rename(columns={"Hot Hand Score": "Form × matchup"})
+df = df[["Game"] + [c for c in df.columns if c != "Game"]]     # Dec 8 (QC 2): League, game, then the player
+df.insert(0, "League", _active.key)
 _CL.auto_table(sport=_active.key, data=
     df.style.format({
         "Recent Avg": "{:.1f}", "Opp Allows": "{:.1f}", "Slate Avg": "{:.1f}", "Line": "{:g}",

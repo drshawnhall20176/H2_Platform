@@ -286,14 +286,18 @@ def _table_call(orig, name, self, data, args, kw):
         if cc is not None:
             kw["column_config"] = cc
         import pandas as pd
-        if name == "data_editor" and isinstance(data, pd.DataFrame) and "Sport" in data.columns \
-                and "League" not in data.columns:               # Dec 8: a tick grid keeps its Sport column (the
-            cfg = dict(kw.get("column_config") or {})           # page reads it back) but heads it League like
-            if cfg.get("Sport", "") is not None and not isinstance(cfg.get("Sport"), dict):   # every other table
+        base = getattr(data, "data", None) if not isinstance(data, pd.DataFrame) else data
+        if isinstance(base, pd.DataFrame) and "Sport" in base.columns \
+                and "League" not in base.columns:               # Dec 8: a tick grid or a styled table keeps its
+            cfg = dict(kw.get("column_config") or {})           # Sport column (the card reads it back) but heads it
+            if cfg.get("Sport", "") is not None and not isinstance(cfg.get("Sport"), dict):   # League everywhere
                 import streamlit as _st
                 cfg["Sport"] = cfg.get("Sport") or _st.column_config.TextColumn("League")
                 kw["column_config"] = cfg
-        data, cc = tidy_times(data, kw.get("column_config"), editable=name == "data_editor")
+        if base is not None and base is not data:               # Dec 8 (QC 2): a styled table gets the same header
+            _, cc = tidy_times(base, kw.get("column_config"), editable=True)    # names; its cells stay as styled
+        else:
+            data, cc = tidy_times(data, kw.get("column_config"), editable=name == "data_editor")
         if cc:
             kw["column_config"] = cc
         if kw.get("column_order"):
