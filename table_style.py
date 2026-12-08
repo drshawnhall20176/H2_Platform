@@ -261,7 +261,7 @@ def tidy_times(frame, cfg, editable=False):
             out = out.copy()
             out[tcol] = [v[:-3] if isinstance(v, str) and v.endswith(" ET") else v for v in out[tcol]]
     for c in out.columns:
-        if str(c) in ("Date", "Day", "Slate") and _txt(out[c]):
+        if str(c) in ("Date", "Day", "Slate", "Since") and _txt(out[c]):
             sv = [v for v in out[c] if isinstance(v, str)]
             if sv and all(_ISO_DAY.match(v) for v in sv):
                 from datetime import date as _d

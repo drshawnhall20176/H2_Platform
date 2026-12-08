@@ -120,30 +120,30 @@ def _rows(yday: str, today: str):
     except Exception:                                           # noqa: BLE001
         pass
     try:                                                        # 👝 Pocket Plays (30 days)
-        r30, r1 = C.pocket_record(today, 30), C.pocket_record(today, 1)
+        r30, r1 = C.pocket_record(today, C.since_days(today)), C.pocket_record(today, 1)   # Dec 8 (QC 3): total
 
         def pk(r):
             return {"w": sum(v["w"] for v in r.values()), "l": sum(v["n"] - v["w"] for v in r.values()), "p": 0,
                     "units": sum(v["units"] for v in r.values()), "be": sum(v.get("be", 0.0) for v in r.values())}
-        add("👝", "Pocket Plays", "last 30 days", pk(r30), pk(r1), "Pocket Plays")
+        add("👝", "Pocket Plays", C.RECORDS_SINCE, pk(r30), pk(r1), "Pocket Plays")
     except Exception:                                           # noqa: BLE001
         pass
     try:                                                        # 🎰 Long-shot finder (30 days)
         import pocket_sgp as PS
-        hist = PS.history(datetime.fromisoformat(today).date())
+        hist = PS.history(datetime.fromisoformat(today).date(), days=C.since_days(today))
 
         def ls(boards):
             r = PS.record(boards)
             return {"w": r["s_w"] + r["p_won"], "l": (r["s_n"] - r["s_w"]) + (r["p_n"] - r["p_won"]), "p": 0,
                     "units": r["s_units"] + r.get("p_units", 0.0), "be": r.get("s_be", 0.0) + r.get("p_be", 0.0)}
-        add("🎰", "Long-shot finder", "last 30 days", ls(hist),
+        add("🎰", "Long-shot finder", C.RECORDS_SINCE, ls(hist),
             ls([b for b in hist if str(b.get("_key", "")).endswith(yday)]), "Long-shot finder")
     except Exception:                                           # noqa: BLE001
         pass
     try:                                                        # 💎 members' Long Shots (30 days, saved daily)
         import long_shots_scan as LSS
-        r = LSS.record(today)
-        add("💎", "Long Shots (members' page)", "last 30 days", dict(r["total"], p=0), dict(r["yday"], p=0),
+        r = LSS.record(today, days=C.since_days(today))
+        add("💎", "Long Shots (members' page)", C.RECORDS_SINCE, dict(r["total"], p=0), dict(r["yday"], p=0),
             "Long Shots")
     except Exception:                                           # noqa: BLE001
         pass
