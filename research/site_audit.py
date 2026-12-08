@@ -16,7 +16,7 @@ JS = r"""
   const main = document.querySelector('[data-testid=stMain]') || document.body;
   const txt = e => (e.innerText || '').trim().replace(/\s+/g, ' ');
   const out = {};
-  const h = main.querySelector('h1'); out.h1 = h ? txt(h).slice(0, 80) : null;
+  const h = main.querySelector('h1, h2'); out.h1 = h ? txt(h).slice(0, 80) : txt(main).slice(0, 80);
   out.howto = [...main.querySelectorAll('[data-testid=stExpander] summary')].some(s => /How to read/i.test(s.innerText));
   out.expanders = [...main.querySelectorAll('[data-testid=stExpander] summary')].map(s => txt(s).slice(0, 50)).slice(0, 12);
   out.sportbar = [...main.querySelectorAll('button')].filter(b => /^(🌐|🏈|🏀|🏒|🌍|⚽|🎾|🥊)/.test(txt(b))).length;
@@ -69,6 +69,14 @@ def crawl(build, port, b):
     pg = ctx.new_page()
     pg.goto(f"http://localhost:{port}/", wait_until="domcontentloaded", timeout=120000)
     settle(pg)
+    for _ in range(3):                                          # the sidebar folds pages under "View more"
+        try:
+            more = pg.get_by_text("View more", exact=False)
+            if more.count():
+                more.first.click(timeout=4000)
+                pg.wait_for_timeout(1500)
+        except Exception:                                       # noqa: BLE001
+            break
     links = pg.eval_on_selector_all('[data-testid=stSidebar] a[href]', 'as => as.map(a => [a.innerText.trim(), a.getAttribute("href")])')
     seen = []
     for name, href in links:
