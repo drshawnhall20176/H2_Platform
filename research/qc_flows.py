@@ -9,6 +9,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import qc_core  # noqa: E402
 
 BUILD = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("QC_BUILD", "members")).strip()
@@ -92,7 +93,23 @@ def wl(text):
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def probe(pg, slug):
+    goto(pg, slug)
+    print("PROBE " + json.dumps({"slug": slug, **pg.evaluate("""() => {
+      const m = document.querySelector('[data-testid=stMain]');
+      const hs = [...m.querySelectorAll('h1,h2,h3')].slice(0, 3).map(h => h.tagName + ':' + h.innerText.trim().slice(0, 40));
+      const bs = [...m.querySelectorAll('button')].slice(0, 16).map(b => (b.getAttribute('data-testid') || '-') + '|' +
+                 b.innerText.trim().slice(0, 24) + '|' + (b.closest('[data-testid=stButtonGroup]') ? 'G' : ''));
+      return {hs, bs};
+    }""")}, ensure_ascii=False), flush=True)
+
+
 def flows(pg):
+    for sl in ("", "nba_game_lab?sport=NBA", "players?sport=NBA", "hot_hand_engine?sport=NBA"):
+        try:
+            probe(pg, sl)
+        except Exception as e:                                  # noqa: BLE001
+            print("PROBE-ERR", sl, type(e).__name__, flush=True)
     # 1. Today's date arrows and the Today button
     try:
         goto(pg, "")
@@ -176,7 +193,7 @@ def flows(pg):
             goto(pg, slug)
             n = pg.locator(f"{MAIN} [data-testid=stDataFrame]").count()
             done = []
-            for i in range(min(n, 8)):
+            for i in reversed(range(min(n, 8))):             # the page's main table is usually the last
                 cells = grid_cells(pg, i) or {"h": [], "c": []}
                 if "Player" not in cells["h"] and "Game" not in cells["h"] and "Match" not in cells["h"]:
                     continue
@@ -241,7 +258,7 @@ def flows(pg):
                    if re.match(r"^(🏈|🏀|🏒|🌍|⚽|🎾|🥊)", t)]
         parts = {}
         for t in dict.fromkeys(sports_):
-            pill(pg, t.split(" ", 1)[1])
+            pill(pg, t.split(" ", 1)[-1])
             parts[t] = rec()
         tw = wl(tot.split(")", 1)[-1] if tot else "")
         sw = [wl(v.split(")", 1)[-1]) for v in parts.values() if v]
@@ -256,8 +273,8 @@ def flows(pg):
         goto(pg, "players?sport=NBA")
         opts = pg.eval_on_selector_all(f"{MAIN} [data-testid=stButtonGroup] button", "bs => bs.map(b => b.innerText.trim())")
         seen = []
-        for o in opts[:8]:
-            pg.locator(f"{MAIN} [data-testid=stButtonGroup] button", has_text=o).first.click(timeout=8000)
+        for i, o in enumerate(opts[:8]):
+            pg.locator(f"{MAIN} [data-testid=stButtonGroup] button").nth(i).click(timeout=8000)
             qc_core.settle(pg)
             st_ = page_state(pg)
             seen.append({"view": o[:30], "exc": st_["exc"], "tables": pg.locator(f"{MAIN} [data-testid=stDataFrame]").count()})
