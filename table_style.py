@@ -142,7 +142,7 @@ def league_first(frame, column_config=None, editable: bool = False):
 
 # Dec 8 (owner: "every page is a new discovery ... Aside from a result column or a tick box, the League identifier
 # should be the first column, followed by league or match time, team, player, etc."): one leading order, site-wide.
-RESULT_COLS = ("Result", "W/L", "Graded")
+RESULT_COLS = ("Result", "W/L")            # not "Graded": on a summary it is a count, not a result
 TEAM_COLS = ("Team", "Teams")
 PLAYER_COLS = ("Player", "Fighter")
 TICK_HINTS = ("✓", "✅", "Log", "Pick it", "Tick", "Select", "Add")
@@ -162,7 +162,7 @@ def lead_cols(cols, frame=None):
                     break
         except Exception:                                       # noqa: BLE001
             pass
-    for group in (RESULT_COLS, ("League",), TIME_COLS, GAME_COLS, TEAM_COLS, PLAYER_COLS):
+    for group in (RESULT_COLS, ("League", "Sport"), TIME_COLS, GAME_COLS, TEAM_COLS, PLAYER_COLS):
         c = next((cols[i] for i, x in enumerate(s) if x in group and cols[i] not in lead), None)
         if c is not None:
             lead.append(c)
@@ -170,9 +170,13 @@ def lead_cols(cols, frame=None):
 
 
 def sport_all() -> bool:
+    """All sports is on for THIS page: a page that spans sports with the All choice. A one-league page (a Game Lab,
+    Hot Hand) shows one sport whatever the scope flag says."""
     try:
+        import streamlit as _st
         import sport_scope as _SS
-        return _SS.current() in (_SS.ALL, _SS.MANY)
+        here = _st.session_state.get(_SS.PAGE_KEY) or ""
+        return _SS.current() in (_SS.ALL, _SS.MANY) and (here in _SS.MULTI_PAGES)
     except Exception:                                           # noqa: BLE001
         return False
 

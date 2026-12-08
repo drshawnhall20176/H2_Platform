@@ -158,3 +158,16 @@ def _money_unpaused(monkeypatch, request):
         monkeypatch.setattr(_PE, "MONEY_PAUSED", False)
     except Exception:                                           # noqa: BLE001
         pass
+
+
+@pytest.fixture(autouse=True)
+def _plain_streamlit_tables():
+    """Dec 8: a test that installs the site's table styling (table_style.install) must not leave it on for the tests
+    after it -- the styling now adds a League column, which pages' own table tests don't expect."""
+    import streamlit as st
+    from streamlit.delta_generator import DeltaGenerator as DG
+    saved = {n: (getattr(DG, n), getattr(st, n)) for n in ("dataframe", "data_editor")}
+    yield
+    for n, (dg_fn, st_fn) in saved.items():
+        setattr(DG, n, dg_fn)
+        setattr(st, n, st_fn)

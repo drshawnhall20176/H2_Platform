@@ -72,3 +72,30 @@ def test_many_league_pages_name_the_league_dec8(monkeypatch):
         assert TS.lead_cols(list(df.columns), df)[:3] == ["League", "Kickoff (ET)", "Match"]
     finally:
         st.session_state.pop(TS.TABLE_LEAGUE, None)
+
+
+def test_graded_counts_stay_put_and_sport_leads_like_league_dec8():
+    import pandas as pd
+    import table_style as TS
+    summ = pd.DataFrame([{"Angle": "x", "Graded": 10, "Hit rate": 0.5}])
+    assert TS.lead_cols(list(summ.columns), summ) == ["Angle", "Graded", "Hit rate"]
+    grid = pd.DataFrame([{"Result": "W", "Game time (ET)": "7:00 PM", "Captured (ET)": "1:00 PM", "Sport": "NBA",
+                          "Player": "A"}])
+    assert TS.lead_cols(list(grid.columns), grid)[:3] == ["Result", "Sport", "Game time (ET)"]
+
+
+def test_one_league_page_gets_league_even_when_all_sports_flag_is_on_dec8(monkeypatch):
+    import pandas as pd
+    import streamlit as st
+    import sport_scope as SC
+    import table_style as TS
+    monkeypatch.setattr(SC, "current", lambda: SC.ALL)
+    st.session_state[SC.PAGE_KEY] = "hot_hand_engine"
+    st.session_state["sport"] = "NBA"
+    try:
+        df = TS.add_league(pd.DataFrame([{"Game": "A @ B", "Player": "x"}]))
+        assert list(df.columns)[0] == "League"
+        st.session_state[SC.PAGE_KEY] = "price_edge"                       # a page spanning sports, All on
+        assert "League" not in TS.add_league(pd.DataFrame([{"Game": "A @ B", "Player": "x"}])).columns
+    finally:
+        st.session_state.pop(SC.PAGE_KEY, None)
