@@ -70,18 +70,8 @@ if current not in keys:
 import sport_scope as _SC  # noqa: E402                          Dec 4 (owner): "there is no All Sports selection"
 _all = _SC.current() in (_SC.ALL, _SC.MANY)
 
-C.section_header("🏟", "Select League")
-with st.container(horizontal=True, horizontal_alignment="left"):
-    if st.button("🌐 All sports", key="league_sched_sport_btn_all", type="primary" if _all else "secondary",
-                 width="content"):
-        _SC.choose(_SC.ALL)
-        st.rerun()
-    for s in live:
-        if st.button(f"{s.icon} {s.label}", key=f"league_sched_sport_btn_{s.key}",
-                     type="primary" if (not _all and current == s.key) else "secondary", width="content"):
-            _SC.choose(s.key)                                   # the same choice as the sidebar picker
-            st.rerun()
-
+C.page_header("📅", "League Schedules",                         # Dec 8 (owner audit): the site's header, and the
+              "Every league's games for a day: pick 🌐 All sports or one league in the sport bar.")   # shared bar
 
 def _count(x) -> int:
     """Games in a schedule_board result (groups nest conference -> division -> games)."""

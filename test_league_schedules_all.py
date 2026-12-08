@@ -15,7 +15,7 @@ def test_all_sports_shows_every_league_with_games(monkeypatch):
     at = AppTest.from_file("views/28_League_Schedules.py", default_timeout=60)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any(b.label == "🌐 All sports" and b.proto.type == "primary" for b in at.button)
+    # Dec 8: the page no longer draws its own sport buttons; the shared top sport bar (streamlit_app) does
     shown = " ".join(m.value for m in at.markdown)
     assert "Knicks" in shown and "Caps" in shown
 

@@ -47,8 +47,9 @@ def centered(data: Any, column_config: Optional[Dict] = None) -> Optional[Dict]:
 # Row-selection tables and data editors are left in their own order (their callers map rows by position).
 import re as _re
 
-TIME_COLS = ("Time", "Tip (ET)", "Kickoff (ET)", "Time (ET)", "Start (ET)", "Start", "Kickoff", "When", "Tip")
-GAME_COLS = ("Game", "Matchup", "Fight")
+TIME_COLS = ("Time", "Tip (ET)", "Kickoff (ET)", "Time (ET)", "Start (ET)", "Start", "Kickoff", "When", "Tip",
+             "Game time (ET)", "Starts")
+GAME_COLS = ("Game", "Matchup", "Fight", "Match")
 ROW_COLS = ("Game", "Matchup", "Fight", "Player", "Pick", "Bet")
 RENAME = {"Book says": "Market says", "Book price": "Market price", "Book no-vig": "Market no-vig",
           "Book line": "Market line", "Book implied*": "Market implied*", "Book has": "Market has",
@@ -168,6 +169,17 @@ def lead_cols(cols, frame=None):
     return lead + [c for c in cols if c not in lead]
 
 
+def sport_all() -> bool:
+    try:
+        import sport_scope as _SS
+        return _SS.current() in (_SS.ALL, _SS.MANY)
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
+TABLE_LEAGUE = "_table_league"          # set by a page that shows one league of a many-league sport (soccer, intl)
+
+
 def add_league(frame, sport=None):
     """A table of games or players with no league column gets one, from the page's single sport (Dec 8). An all-sports
     page (or an unknown sport) is left alone."""
@@ -179,13 +191,21 @@ def add_league(frame, sport=None):
         return frame
     if sport is None:
         try:
+            import streamlit as _st
+            sport = _st.session_state.get(TABLE_LEAGUE) or None  # a page whose sport holds several leagues names one
+        except Exception:                                       # noqa: BLE001
+            sport = None
+    if sport is None:
+        try:
             import sports as _S
             sport = _S.active_key()
             if sport not in _S.REGISTRY:
                 return frame
+            if sport_all():
+                return frame                                    # all sports on: the league is unknown per row
         except Exception:                                       # noqa: BLE001
             return frame
-    if not sport or str(sport).upper() in ("ALL", "ALL SPORTS"):
+    if not sport or str(sport).upper() in ("ALL", "ALL SPORTS", "__ALL__"):
         return frame
     frame = frame.copy()
     frame.insert(0, "League", str(sport))

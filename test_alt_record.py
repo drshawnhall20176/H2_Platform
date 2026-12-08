@@ -50,3 +50,25 @@ def test_one_leading_order_site_wide_dec8():
     assert "League" not in TS.add_league(pd.DataFrame([{"Market": "Points", "W-L": "3-2"}]), "NBA").columns
     grid = pd.DataFrame([{"Pick": "x", "✓": False, "Game": "g"}])
     assert TS.lead_cols(list(grid.columns), grid)[0] == "✓"                  # a tick box stays first
+
+
+def test_top_sport_bar_covers_sport_pages_but_not_pages_with_their_own_dec8():
+    import streamlit_app as SA
+    import sport_scope as SC
+    for p in SA.OWN_BAR:
+        assert p in ("", "today", "best_bets", "pickem_board", "live_games")
+    assert "league_schedules" not in SA.OWN_BAR and "league_schedules" in SC.MULTI_PAGES
+    assert SC.is_one_sport("nba_game_lab") and SC.is_one_sport("players")
+
+
+def test_many_league_pages_name_the_league_dec8(monkeypatch):
+    import pandas as pd
+    import streamlit as st
+    import table_style as TS
+    st.session_state[TS.TABLE_LEAGUE] = "Premier League"
+    try:
+        df = TS.add_league(pd.DataFrame([{"Kickoff (ET)": "3:00 PM", "Match": "A vs B"}]))
+        assert list(df.columns)[0] == "League" and df["League"].iloc[0] == "Premier League"
+        assert TS.lead_cols(list(df.columns), df)[:3] == ["League", "Kickoff (ET)", "Match"]
+    finally:
+        st.session_state.pop(TS.TABLE_LEAGUE, None)

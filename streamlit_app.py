@@ -849,17 +849,45 @@ def _rg_settings():
     return _RG.settings()
 
 
+OWN_BAR = ("", "today", "best_bets", "pickem_board", "live_games")   # pages that draw their own
+
+
+def _top_sport_bar(audience, slug) -> None:
+    """Dec 8 (owner: "every page is a new discovery"): the sport pills at the top of every page where the sport
+    matters, in the same place and style as Today's -- All sports first where the page spans sports, only the sports
+    themselves on a one-league tool. Same choice as the sidebar picker (sport_scope)."""
+    import sport_scope as _SCB
+    if st.session_state.pop("_bar_drawn", False):                # the classic layout's bar is already on the page
+        return
+    p = slug or ""
+    one = _SCB.is_one_sport(p)
+    if p in OWN_BAR or not (one or p in _SCB.MULTI_PAGES):
+        return
+    keys = [s_.key for s_ in sports.selectable_sports(audience != "public")]
+    opts = keys if one else [ALL_SPORTS] + keys
+    if len(opts) < 2:
+        return
+    cur = _SCB.current()
+    now = ALL_SPORTS if (not one and cur in (_SCB.ALL, _SCB.MANY)) else st.session_state.get("sport")
+
+    def _switch():
+        k = st.session_state.get("_top_sport_bar")
+        if k:
+            _SCB.choose(_SCB.ALL if k == ALL_SPORTS else k)
+    st.session_state["_top_sport_bar"] = now if now in opts else None
+    st.pills("Sport", opts, key="_top_sport_bar", on_change=_switch, label_visibility="collapsed",
+             format_func=lambda k: "🌐 All sports" if k == ALL_SPORTS else
+             f"{sports.get(k).icon} {sports.get(k).label.split(' — ')[0]}")
+
+
 def _page_extras(audience, slug) -> None:
     """Dec 1 (owner): count the page view (usage.py: counts only) and, on his switch, the responsible-gaming line in
     the members' sidebar."""
+    st.session_state.pop("_table_league", None)                # Dec 8: a page names its own league, never the last one's
     try:                                                        # Dec 4 (owner): a one-league tool says which league
         import sport_scope as _SCX
+        _top_sport_bar(audience, slug)                          # Dec 8 (owner audit): the same bar on every page
         if _SCX.is_one_sport(slug):
-            import sports as _SPX
-            _sp = _SPX.get(st.session_state.get("sport") or "")
-            if _sp is not None:
-                st.caption(f"{_sp.icon} Showing **{_sp.label}** — this page covers one league at a time. Change it "
-                           "with **Sport** in the sidebar.")
             if st.session_state.pop(_SCX.NOTE_KEY, False):
                 st.toast("This page shows one league at a time. 🌐 All sports is on Today, All picks, Pick'em, Live, "
                          "Schedule and the records.", icon="🌐")
@@ -913,6 +941,7 @@ def sport_bar(url_path, page_of: dict, keys, page_ok) -> None:
             _SCB.choose(_SCB.ALL if k == ALL_SPORTS else k)
     cur = ALL_SPORTS if whole and _SCB.current() in (_SCB.ALL, _SCB.MANY) else st.session_state.get("sport")
     st.session_state["_sport_bar"] = cur if cur in opts else None
+    st.session_state["_bar_drawn"] = True                       # Dec 8: the page-level bar below steps aside
     st.pills("Sport", opts, key="_sport_bar", on_change=_switch, label_visibility="collapsed",
              format_func=lambda k: "🌐 All sports" if k == ALL_SPORTS else
              f"{sports.get(k).icon} {sports.get(k).label.split(' — ')[0]}")
