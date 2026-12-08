@@ -29,7 +29,7 @@ def corr(a, b):
 
 for sport in ("NBA", "NCAAMB", "NHL"):
     plays = GH.fetch_graded_plays(sport, since_date=SINCE) or []
-    days = sorted({p["slate_date"] for p in plays})
+    days = sorted({p["SlateDate"] for p in plays if p.get("SlateDate")})
     reads = {}
     for d in days:
         for (pl, mk), r in MV.latest_reads(sport, d).items():
@@ -37,15 +37,15 @@ for sport in ("NBA", "NCAAMB", "NHL"):
     by = defaultdict(list)
     seen = set()
     for p in plays:
-        k = (p["slate_date"], MV.norm_name(p.get("player")), p["market"])
-        if k in seen or p.get("actual_value") is None:
+        k = (p["SlateDate"], MV.norm_name(p.get("Player")), p["Market"])
+        if k in seen or p.get("Actual") is None:
             continue
         r = reads.get(k)
         if not r:
             continue
         seen.add(k)
-        line, proj, act = float(r["line"]), float(r["projection"]), float(p["actual_value"])
-        by[p["market"]].append((proj, line, act))
+        line, proj, act = float(r["line"]), float(r["projection"]), float(p["Actual"])
+        by[p["Market"]].append((proj, line, act))
     print(f"\n== {sport}: {len(seen)} graded props with a saved projection and line, {days[0] if days else '-'} to "
           f"{days[-1] if days else '-'}")
     print(f"{'market':<16}{'n':>5}{'proj-line':>10}{'proj-act':>10}{'line-act':>10}{'MAE proj':>9}{'MAE line':>9}"
