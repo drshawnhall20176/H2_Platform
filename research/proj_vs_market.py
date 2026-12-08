@@ -82,7 +82,10 @@ for mk, rs in sorted(bym.items(), key=lambda kv: -len(kv[1])):
     gaps = [g for g, *_ in rs]
     print(f"{mk:<16} n={len(rs):>3} mean {S.mean(gaps):+.2f} median {S.median(gaps):+.2f} above line "
           f"{sum(g > 0 for g in gaps) / len(gaps):.0%}")
-pra = sorted(bym.get("Pts+Reb+Ast", []), key=lambda x: -abs(x[0]))[:12]
+pra = sorted(bym.get("PRA", []), key=lambda x: -abs(x[0]))[:14]
 print("Biggest PRA gaps tonight (player, line, projection, gap):")
 for g, p, l, pr in pra:
+    print(f"  {p:<26} line {l:>5.1f}  proj {pr:>5.1f}  {g:+.1f}")
+print("King of the Court names, PRA line vs projection:")
+for g, p, l, pr in sorted(bym.get("PRA", []), key=lambda x: -x[3])[:10]:
     print(f"  {p:<26} line {l:>5.1f}  proj {pr:>5.1f}  {g:+.1f}")
