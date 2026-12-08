@@ -64,6 +64,16 @@ def settle(pg, cap=75):
         pg.wait_for_timeout(1500)
 
 
+SLUGS = ("command_center best_bets graded_picks suggested_parlays slip_lab hot_hand_engine matchup_lab nfl_matchup_lab "
+         "anytime_td_engine qb_lab edge_board league_schedules ncaaf_qb_lab ncaaf_matchup_lab ncaaf_player_lines "
+         "ncaaf_game_lab nfl_player_lines nfl_game_lab ncaaf_hot_hand_engine ncaaf_anytime_td_engine nfl_hot_hand_engine "
+         "position_matchups analyst_desk analyst_record tennis_lab intl_hoops soccer_lab ncaamb_game_lab nba_game_lab "
+         "nhl_game_lab game_script pickem_board soft_spots alt_lines price_edge market_guide official_record dmv_daily "
+         "edge_reports discord_picks trends promotions players model_record live_games long_shots").split()
+SPORT_OF = {"nfl_": "NFL", "ncaaf_": "NCAAF", "nba_": "NBA", "nhl_": "NHL", "ncaamb_": "NCAAMB", "qb_lab": "NFL",
+            "anytime_td": "NFL", "tennis": "TENNIS", "intl_": "INTL", "soccer": "SOCCER"}
+
+
 def crawl(build, port, b):
     ctx = b.new_context(viewport={"width": 2400, "height": 1400})
     pg = ctx.new_page()
@@ -84,8 +94,18 @@ def crawl(build, port, b):
         if path in [s for _, s in seen]:
             continue
         seen.append((name, path))
+    for slug in SLUGS:                                          # every page, not just the sidebar's first ten
+        if slug not in [s for _, s in seen]:
+            seen.append((slug, slug))
+    for slug in ("players", "pickem_board", "price_edge", "alt_lines", "soft_spots", "long_shots", "trends"):
+        for sk in ("NBA", "NHL", "NCAAMB"):                     # the cross-sport pages, one sport at a time
+            seen.append((f"{slug}·{sk}", f"{slug}?sport={sk}"))
     print(f"\n######## {build}: {len(seen)} pages", flush=True)
     for name, path in seen:
+        if "?" not in path:
+            sk = next((v for k, v in SPORT_OF.items() if path.startswith(k)), None)
+            if sk:
+                path = f"{path}?sport={sk}"
         try:
             pg.goto(f"http://localhost:{port}/{path}", wait_until="domcontentloaded", timeout=120000)
             settle(pg)
