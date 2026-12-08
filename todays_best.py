@@ -157,8 +157,12 @@ def save_props(sport: str, date_str: str, plays, meta=None) -> None:
         import model_store as MS
         slim = [dict(r, values=list(r.get("values") or [])[:10], mins=list(r.get("mins") or [])[:10])
                 for r in props_rows(sport, timed, cap=False)]
+        # Dec 8 (owner: alt-line record): a rebuild after tip-off emptied the day's list (started games leave the
+        # board), so every past day read back as nothing. Started games keep their rows, like the picks above.
         MS.save_setting(KEY_ALL.format(sport=sport, date=date_str),
-                        {"at": datetime.now(timezone.utc).isoformat(), "rows": slim})
+                        {"at": datetime.now(timezone.utc).isoformat(),
+                         "rows": keep_started(slim, load_all_props(sport, date_str),
+                                              on_board={p.get("Game") for p in timed if p.get("Game")})})
     except Exception:                                           # noqa: BLE001
         pass
     # Nov 25 (members: PropSeason's game card scrolls to every player and his props): every prop the model read, slim,
@@ -168,7 +172,9 @@ def save_props(sport: str, date_str: str, plays, meta=None) -> None:
         reads = [{k: (list(r.get(k) or [])[:10] if k in ("values", "mins") else r.get(k)) for k in READ_FIELDS}
                  for r in props_rows(sport, timed, cap=False, playable_only=False)]
         MS.save_setting(KEY_READS.format(sport=sport, date=date_str),
-                        {"at": datetime.now(timezone.utc).isoformat(), "rows": reads})
+                        {"at": datetime.now(timezone.utc).isoformat(),
+                         "rows": keep_started(reads, load_reads(sport, date_str),
+                                              on_board={p.get("Game") for p in timed if p.get("Game")})})
     except Exception:                                           # noqa: BLE001
         pass
     try:                                                        # Dec 1 (owner): H2's own number, first sighting

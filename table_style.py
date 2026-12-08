@@ -47,8 +47,9 @@ def centered(data: Any, column_config: Optional[Dict] = None) -> Optional[Dict]:
 # Row-selection tables and data editors are left in their own order (their callers map rows by position).
 import re as _re
 
-TIME_COLS = ("Time", "Tip (ET)", "Kickoff (ET)", "Time (ET)", "Start (ET)", "Start", "Kickoff", "When", "Tip")
-GAME_COLS = ("Game", "Matchup", "Fight")
+TIME_COLS = ("Time", "Tip (ET)", "Kickoff (ET)", "Time (ET)", "Start (ET)", "Start", "Kickoff", "When", "Tip",
+             "Game time (ET)", "Starts")
+GAME_COLS = ("Game", "Matchup", "Fight", "Match")
 ROW_COLS = ("Game", "Matchup", "Fight", "Player", "Pick", "Bet")
 RENAME = {"Book says": "Market says", "Book price": "Market price", "Book no-vig": "Market no-vig",
           "Book line": "Market line", "Book implied*": "Market implied*", "Book has": "Market has",
@@ -139,6 +140,78 @@ def league_first(frame, column_config=None, editable: bool = False):
     return frame, cfg
 
 
+# Dec 8 (owner: "every page is a new discovery ... Aside from a result column or a tick box, the League identifier
+# should be the first column, followed by league or match time, team, player, etc."): one leading order, site-wide.
+RESULT_COLS = ("Result", "W/L", "Graded")
+TEAM_COLS = ("Team", "Teams")
+PLAYER_COLS = ("Player", "Fighter")
+TICK_HINTS = ("✓", "✅", "Log", "Pick it", "Tick", "Select", "Add")
+
+
+def lead_cols(cols, frame=None):
+    """The leading order for a table's columns: a tick box, a result, League, the time, the game, the team, the player
+    -- then everything else as the page had it."""
+    cols = [c for c in cols]
+    s = [str(c) for c in cols]
+    lead = []
+    if frame is not None:                                       # a tick grid's checkbox column stays first
+        try:
+            for c in cols:
+                if str(frame[c].dtype) == "bool" and (str(c) in TICK_HINTS or c == cols[0]):
+                    lead.append(c)
+                    break
+        except Exception:                                       # noqa: BLE001
+            pass
+    for group in (RESULT_COLS, ("League",), TIME_COLS, GAME_COLS, TEAM_COLS, PLAYER_COLS):
+        c = next((cols[i] for i, x in enumerate(s) if x in group and cols[i] not in lead), None)
+        if c is not None:
+            lead.append(c)
+    return lead + [c for c in cols if c not in lead]
+
+
+def sport_all() -> bool:
+    try:
+        import sport_scope as _SS
+        return _SS.current() in (_SS.ALL, _SS.MANY)
+    except Exception:                                           # noqa: BLE001
+        return False
+
+
+TABLE_LEAGUE = "_table_league"          # set by a page that shows one league of a many-league sport (soccer, intl)
+
+
+def add_league(frame, sport=None):
+    """A table of games or players with no league column gets one, from the page's single sport (Dec 8). An all-sports
+    page (or an unknown sport) is left alone."""
+    import pandas as pd
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        return frame
+    s = {str(c) for c in frame.columns}
+    if s & {"League", "Sport"} or not s & set(GAME_COLS + TEAM_COLS + PLAYER_COLS + ("Pick", "Bet")):
+        return frame
+    if sport is None:
+        try:
+            import streamlit as _st
+            sport = _st.session_state.get(TABLE_LEAGUE) or None  # a page whose sport holds several leagues names one
+        except Exception:                                       # noqa: BLE001
+            sport = None
+    if sport is None:
+        try:
+            import sports as _S
+            sport = _S.active_key()
+            if sport not in _S.REGISTRY:
+                return frame
+            if sport_all():
+                return frame                                    # all sports on: the league is unknown per row
+        except Exception:                                       # noqa: BLE001
+            return frame
+    if not sport or str(sport).upper() in ("ALL", "ALL SPORTS", "__ALL__"):
+        return frame
+    frame = frame.copy()
+    frame.insert(0, "League", str(sport))
+    return frame
+
+
 def order_for(frame, order):
     """Dec 7 (owner: no league identifier on Best prices' All sports table): league_first renames a lone Sport column
     to League, but a caller's column_order still named "Sport" -- so the column was left out. The order follows the
@@ -149,7 +222,38 @@ def order_for(frame, order):
         out = ["League"] + out
     elif "League" in out and out[0] != "League":
         out = ["League"] + [c for c in out if c != "League"]
-    return out
+    return lead_cols(out, frame if all(c in cols for c in out) else None)   # Dec 8: the same leading order
+
+
+def _table_call(orig, name, self, data, args, kw):
+    """The styling every st.dataframe / st.data_editor gets. Dec 8: a module-level function the installed wrapper looks
+    up on each call, so a redeploy's reload of this module (streamlit_app) changes it without a reboot -- before, the
+    wrapper's own body was frozen at the first install and the Dec 7 column-order fix needed both sites rebooted."""
+    try:
+        if name == "dataframe" and not kw.get("on_select") and kw.get("selection_mode") is None:
+            data, cc = conform(data, kw.get("column_config"))
+            if cc is not None:
+                kw["column_config"] = cc
+        if name == "dataframe":
+            data = add_league(data)                             # Dec 8: every games/players table names its league
+        data, cc = league_first(data, kw.get("column_config"), editable=name == "data_editor")
+        if cc is not None:
+            kw["column_config"] = cc
+        if kw.get("column_order"):
+            kw["column_order"] = order_for(data, kw["column_order"])
+        else:
+            import pandas as pd
+            if isinstance(data, pd.DataFrame) and not data.empty:
+                order = lead_cols(list(data.columns), data)
+                if order != list(data.columns):
+                    if name == "dataframe":
+                        data = data[order]                      # Dec 8: the one leading order, every table
+                    else:
+                        kw["column_order"] = [str(c) for c in order]    # a tick grid: shown in order, data untouched
+        kw["column_config"] = centered(data, kw.get("column_config"))
+    except Exception:                                           # noqa: BLE001 -- styling never breaks a table
+        pass
+    return orig(self, data, *args, **kw)
 
 
 def install() -> None:
@@ -161,20 +265,7 @@ def install() -> None:
         orig = getattr(DG, name)
 
         def wrap(self, data=None, *args, _orig=orig, _name=name, **kw):
-            try:
-                if _name == "dataframe" and not kw.get("on_select") and kw.get("selection_mode") is None:
-                    data, cc = conform(data, kw.get("column_config"))
-                    if cc is not None:
-                        kw["column_config"] = cc
-                data, cc = league_first(data, kw.get("column_config"), editable=_name == "data_editor")
-                if cc is not None:
-                    kw["column_config"] = cc
-                if kw.get("column_order"):
-                    kw["column_order"] = order_for(data, kw["column_order"])
-                kw["column_config"] = centered(data, kw.get("column_config"))
-            except Exception:                                   # noqa: BLE001 -- styling never breaks a table
-                pass
-            return _orig(self, data, *args, **kw)
+            return _table_call(_orig, _name, self, data, args, kw)   # looked up per call: a redeploy's reload counts
         wrap._h2_centered = True
         wrap.__doc__ = orig.__doc__
         setattr(DG, name, wrap)
@@ -273,6 +364,26 @@ def _as_frame(data):
     return None
 
 
+def _phone_call(orig, self, data, args, kw):
+    """On a phone, a wide table drawn as cards with the full table one tap away; otherwise the normal table."""
+    try:
+        frame = _as_frame(data)
+        if (frame is not None and len(frame.columns) >= PHONE_MIN_COLS and not kw.get("on_select")
+                and kw.get("selection_mode") is None and len(frame) and phone_mode()):
+            frame, cc = conform(frame, kw.get("column_config"))           # Nov 24: same order as the table
+            frame, cc = league_first(frame, cc)
+            cfg = centered(frame, cc) or {}
+            self.markdown(cards_html(frame, cfg), unsafe_allow_html=True)
+            more = len(frame) - CARD_ROWS
+            exp = self.expander(f"Full table ({len(frame)} rows, scroll sideways)" if more <= 0 else
+                                f"+{more} more — open the full table ({len(frame)} rows)")
+            orig(exp, data, *args, **kw)
+            return None
+    except Exception:                                           # noqa: BLE001 -- a phone never gets a broken page
+        pass
+    return orig(self, data, *args, **kw)
+
+
 def install_phone() -> None:
     """On a phone, wide st.dataframe tables become cards (the data editors keep their table: they're for ticking)."""
     from streamlit.delta_generator import DeltaGenerator as DG
@@ -282,22 +393,7 @@ def install_phone() -> None:
     orig = DG.dataframe
 
     def wrap(self, data=None, *args, **kw):
-        try:
-            frame = _as_frame(data)
-            if (frame is not None and len(frame.columns) >= PHONE_MIN_COLS and not kw.get("on_select")
-                    and kw.get("selection_mode") is None and len(frame) and phone_mode()):
-                frame, cc = conform(frame, kw.get("column_config"))       # Nov 24: same order as the table
-                frame, cc = league_first(frame, cc)
-                cfg = centered(frame, cc) or {}
-                self.markdown(cards_html(frame, cfg), unsafe_allow_html=True)
-                more = len(frame) - CARD_ROWS
-                exp = self.expander(f"Full table ({len(frame)} rows, scroll sideways)" if more <= 0 else
-                                    f"+{more} more — open the full table ({len(frame)} rows)")
-                orig(exp, data, *args, **kw)
-                return None
-        except Exception:                                       # noqa: BLE001 -- a phone never gets a broken page
-            pass
-        return orig(self, data, *args, **kw)
+        return _phone_call(orig, self, data, args, kw)          # Dec 8: looked up per call, like _table_call
     wrap._h2_phone = True
     wrap._h2_centered = getattr(orig, "_h2_centered", False)
     setattr(DG, "dataframe", wrap)

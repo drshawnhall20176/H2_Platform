@@ -27,4 +27,5 @@ if not shown:
     st.stop()
 league = st.radio("League (playing today or tomorrow)", shown, format_func=lambda k: I.LEAGUES[k]["title"],
                   horizontal=True, key="ih_league")
+st.session_state["_table_league"] = I.LEAGUES[league]["title"]    # Dec 8: tables name the league
 HG.render(league)
