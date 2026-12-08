@@ -55,6 +55,7 @@ def start(app, port, audience):
             if os.environ.get(k):
                 f.write(f'{k} = "{os.environ[k]}"\n')
     env = {k: v for k, v in os.environ.items() if k not in SECRETS}
+    env["H2_QC"] = "1"                                          # QC page views never count as member usage
     srv = subprocess.Popen([sys.executable, "-m", "streamlit", "run", app, "--server.headless", "true",
                             "--server.port", str(port), "--browser.gatherUsageStats", "false"], cwd=HERE, env=env,
                            stdout=open(f"/tmp/h2_{port}.log", "w"), stderr=subprocess.STDOUT)
