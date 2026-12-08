@@ -263,7 +263,7 @@ def tidy_times(frame, cfg, editable=False):
     for c in out.columns:
         if str(c) in ("Date", "Day", "Slate", "Since") and _txt(out[c]):
             sv = [v for v in out[c] if isinstance(v, str)]
-            if sv and all(_ISO_DAY.match(v) for v in sv):
+            if sv and sum(bool(_ISO_DAY.match(v)) for v in sv) * 2 >= len(sv):   # a Total row stays as written
                 from datetime import date as _d
                 out = out.copy() if out is frame else out
                 out[c] = [(_d.fromisoformat(v).strftime("%a %b ") + str(_d.fromisoformat(v).day))

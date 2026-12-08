@@ -47,3 +47,12 @@ def test_styled_table_gets_league_and_time_headers(monkeypatch):
     assert cfg["Sport"]["label"] == "League"
     assert cfg["Game time (ET)"]["label"] == "Time (ET)"
     assert seen["data"] is sty
+
+
+def test_iso_dates_format_beside_a_total_row():
+    """Dec 8 (QC 3): a daily table that ends in a total row still reads Mon Dec 7; the total row stays as written."""
+    import pandas as pd
+    import table_style as TS
+    df = pd.DataFrame({"Date": ["2026-12-07", "2026-12-06", "Last 7 days"], "W": [1, 2, 3]})
+    out, _ = TS.tidy_times(df, None)
+    assert list(out["Date"]) == ["Mon Dec 7", "Sun Dec 6", "Last 7 days"]
