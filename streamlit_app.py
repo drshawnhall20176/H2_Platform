@@ -874,6 +874,9 @@ def _top_sport_bar(audience, slug) -> None:
         k = st.session_state.get("_top_sport_bar")
         if k:
             _SCB.choose(_SCB.ALL if k == ALL_SPORTS else k)
+            nxt = _SCB.games_page_for(p, k)
+            if nxt:                                             # Dec 8 (click-through QC): Games on NBA -> NHL opened
+                st.session_state["_goto_page"] = nxt            # Today; the NHL Game Lab is a different page
     st.session_state["_top_sport_bar"] = now if now in opts else None
     st.pills("Sport", opts, key="_top_sport_bar", on_change=_switch, label_visibility="collapsed",
              format_func=lambda k: "🌐 All sports" if k == ALL_SPORTS else

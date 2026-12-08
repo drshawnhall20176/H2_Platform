@@ -32,13 +32,26 @@ MULTI_PAGES = ("today", "test_list", "rule_scoreboard", "analyst_record", "my_co
                "best_bets", "live_games")                        # Dec 4 (owner, "yes"): All picks and Live too
 # Dec 4: tools that study one league's numbers -- they say which league they show, and All sports isn't offered as a
 # jump to Today from them any more
+LAB_GAMES = ("intl_hoops", "soccer_lab", "tennis_lab")     # Dec 8 (click-through QC): Games for the lab sports
 ONE_SPORT_PAGES = ("players", "soft_spots", "alt_lines", "trends", "market_guide", "model_record", "analyst_desk")
 NOTE_KEY = "_scope_one_sport_note"
 
 
+GAMES_PAGES = {"NBA": "nba_game_lab", "NHL": "nhl_game_lab", "NCAAMB": "ncaamb_game_lab", "NFL": "nfl_game_lab",
+               "NCAAF": "ncaaf_game_lab", "INTL": "intl_hoops", "SOCCER": "soccer_lab", "TENNIS": "tennis_lab"}
+
+
+def games_page_for(here: str, sport: str):
+    """Dec 8 (click-through QC): each sport's Games page is its own page, so a sport picked on one of them moves the
+    member to that sport's Games page -- not to Today, where the menu's fallback used to land him."""
+    if here in GAMES_PAGES.values() and GAMES_PAGES.get(sport) not in (None, here):
+        return GAMES_PAGES[sport]
+    return None
+
+
 def is_one_sport(url_path: Optional[str]) -> bool:
     p = url_path or ""
-    return p in ONE_SPORT_PAGES or p.endswith("_game_lab")
+    return p in ONE_SPORT_PAGES or p.endswith("_game_lab") or p in LAB_GAMES   # Dec 8: every Games page
 
 
 def _ss():
