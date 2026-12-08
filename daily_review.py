@@ -232,6 +232,41 @@ def notes(slates: Dict[str, Dict]) -> List[str]:
     return out
 
 
+LINE_GAP = 3.0          # Dec 8 (owner): where the projection sits this far from the line, who was closer to the result?
+LINE_MIN_N = 40
+
+
+def line_check(rows: Sequence[Dict], gap: float = LINE_GAP, min_n: int = LINE_MIN_N) -> List[Dict]:
+    """Dec 8 (owner: members compare our projections with other sites; on Dec 8 the model's PRA sat 9 points off the
+    line on the slate's two biggest names): per market over the trend window, every graded prop -- the combined
+    markets (PRA, PR, PA, RA) included -- where the projection and the line were more than `gap` apart: how often the
+    LINE was closer to what happened, and each one's average miss. A market where the line keeps winning those is a
+    projection the platform should not be showing members as better than the market."""
+    by: Dict[str, List[tuple]] = {}
+    for r in rows or []:
+        try:
+            p, ln, a = float(r["projection"]), float(r["line"]), float(r["actual"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if abs(p - ln) > gap:
+            by.setdefault(r.get("market") or "?", []).append((p, ln, a))
+    out = []
+    for m, xs in sorted(by.items()):
+        if len(xs) < min_n:
+            continue
+        line_closer = sum(abs(ln - a) < abs(p - a) for p, ln, a in xs) / len(xs)
+        out.append({"market": m, "n": len(xs), "line_closer": round(line_closer, 3),
+                    "miss_model": round(sum(abs(p - a) for p, ln, a in xs) / len(xs), 2),
+                    "miss_line": round(sum(abs(ln - a) for p, ln, a in xs) / len(xs), 2)})
+    return sorted(out, key=lambda x: -x["line_closer"])
+
+
+def line_check_notes(checks: Sequence[Dict]) -> List[str]:
+    return [f"[PROJ vs LINE] {c['market']}: where the projection was {LINE_GAP:g}+ off the line ({c['n']} props), the "
+            f"line was closer to the result {c['line_closer']:.0%} of the time (average miss: model "
+            f"{c['miss_model']:.1f}, line {c['miss_line']:.1f})." for c in checks if c["line_closer"] > 0.55]
+
+
 # --------------------------------------------------------------------------- grading
 def grade_dates(sport: str, dates: Sequence[str], fetch: Callable = PG._http,
                 db_path: Optional[str] = None) -> Dict[str, List[Dict]]:
@@ -394,8 +429,8 @@ def review_sport(sport: str, morning: str, open_bets: Sequence[Dict], fetch: Cal
     return {"sport": sport, "morning": morning, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "slates": slates, "notes": notes(slates) + CAL.auto_notes(cal.get("auto") or [])
             + PG.auto_tuning_notes(auto_tune) + calibration_notes(cal)
-            + game_pick_notes(games_rep),
-            "calibration": cal, "game_picks": games_rep,
+            + game_pick_notes(games_rep) + line_check_notes(line_check(trend_rows)),
+            "calibration": cal, "game_picks": games_rep, "line_check": line_check(trend_rows),
             "trend": {"days": TREND_DAYS, "slates": len(trend), "graded": len(trend_rows),
                       "use": PG.use_record(trend_rows), "beat": PG.beat_model(trend_rows),
                       "sides": PG.side_record(trend_rows), "clv": _clv(trend),

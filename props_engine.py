@@ -83,6 +83,30 @@ LOW_COUNT_LINE = 5.0
 LOW_COUNT_MIN_EV = 0.06
 HIT_CONFLICT_MIN_GAMES = 4
 GAP_MODEL_WEIGHT = 0.20
+# Dec 8 (owner: "users will complain as they compare our model projections against others ... incorporate the
+# remaining now"): each basketball projection is pulled toward the posted line by the share that predicted results
+# best -- line + k * (projection - line), k fitted per market on 13 graded nights (Nov 21 - Dec 7; NBA 10,221 props,
+# NCAAMB 4,982; research/shrink_fit.py). For NBA points and the points combos the best k was ~0: the line alone beat
+# the projection (on props 3+ apart the line was closer 63-65% of the time). Floored at SHRINK_FLOOR so the model's
+# lean still shows; the raw number is kept as "projection_raw". Refit with research/shrink_fit.py.
+SHRINK_FLOOR = 0.2
+SHRINK = {
+    "NBA": {"Points": 0.0, "PR": 0.0, "PRA": 0.05, "PA": 0.10, "RA": 0.25, "Rebounds": 0.25, "Assists": 0.40,
+            "Threes Made": 0.55, "Steals": 0.65, "Blocks+Steals": 0.65, "Blocks": 0.85},
+    "NCAAMB": {"Points": 0.0, "PA": 0.10, "Threes Made": 0.0, "PR": 0.45, "RA": 0.45, "PRA": 0.55, "Rebounds": 0.65,
+               "Assists": 0.85, "Steals": 1.0},
+}
+
+
+def shrink_to_line(sport: str, market: str, projection, line):
+    """(projection pulled toward the line, the share kept). Unchanged when there's no line or no fitted share."""
+    if projection is None or line is None:
+        return projection, 1.0
+    k = (SHRINK.get(str(sport or "").upper()) or {}).get(market)
+    if k is None:
+        return projection, 1.0
+    k = max(SHRINK_FLOOR, min(1.0, float(k)))
+    return float(line) + k * (float(projection) - float(line)), k
 GAP_TAG = "market-gap"
 STAR_OUT_TAG = "star-out"    # Oct 31: a teammate freshly out moved this player's projection (bump or top option)
 

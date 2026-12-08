@@ -45,6 +45,26 @@ RATIO_Q = (
 )
 RATIO_SHRINK = 0.8
 FIELD_TOP = 5                             # "the field" = everyone outside the top 5 by King chance
+# Dec 8 (owner: "users will complain as they compare our model projections against others"): on the night's two
+# biggest names the model's PRA sat 9 points off the sportsbook line (Wembanyama 54.5 vs 45.5, Tatum 33.6 vs 41.5).
+# Where the model and the line disagree by more than ANCHOR_GAP, the simulation runs on the line and the row says so.
+ANCHOR_GAP = 3.0
+
+
+def market_pra(reads: Dict) -> Dict[str, Dict]:
+    """{normalized player: {"line", "book"}} -- the posted PRA line from the day's saved board reads."""
+    out = {}
+    for (p, mk), r in (reads or {}).items():
+        if mk == "PRA" and r.get("line") is not None:
+            out[p] = {"line": float(r["line"]), "book": r.get("book")}
+    return out
+
+
+def anchor(proj: float, line: Optional[float], gap: float = ANCHOR_GAP):
+    """(projection to simulate, whether it was pulled to the line)."""
+    if line is None or proj is None or abs(float(proj) - float(line)) <= gap:
+        return proj, False
+    return float(line), True
 
 
 def _pct(xs: Sequence[float], q: float) -> Optional[float]:
@@ -87,13 +107,15 @@ def model_pra(reads: Dict) -> Dict[str, float]:
 
 
 def build(board: Sequence[Dict], player_info: Dict, blow: Dict[str, Dict], out_players: Optional[set] = None,
-          sims: int = SIMS, seed: int = 7, model_proj: Optional[Dict[str, float]] = None) -> List[Dict]:
+          sims: int = SIMS, seed: int = 7, model_proj: Optional[Dict[str, float]] = None,
+          lines: Optional[Dict[str, Dict]] = None) -> List[Dict]:
     """board: Hot Hand rows (Player, Team, Opp, Market, Recent Avg, Matchup Score, Game); player_info:
     {(player, team): {"min": avg minutes, "pra": [recent PRA games]}}. model_proj: {normalized player: the model's
     PRA projection} -- used for Proj PRA whenever the model has one (Nov 17: one model across the site); the Hot
     Hand's form x matchup sum only fills in for players the model has no read on."""
     import model_view as MV
     model_proj = model_proj or {}
+    lines = lines or {}
     out_players = out_players or set()
     agg: Dict[tuple, Dict] = {}
     for b in board:
@@ -124,10 +146,16 @@ def build(board: Sequence[Dict], player_info: Dict, blow: Dict[str, Dict], out_p
         mp = model_proj.get(MV.norm_name(a["Player"]))
         if mp is not None:
             a["proj"] = mp
-            adj = a["proj"] * (1 - risk / mins) if mins else a["proj"]
+        own = a["proj"]
+        ln = (lines.get(MV.norm_name(a["Player"])) or {}).get("line")
+        a["proj"], pulled = anchor(own, ln)
+        adj = a["proj"] * (1 - risk / mins) if mins else a["proj"]
+        src = "model" if mp is not None else "form × matchup"
+        if pulled:
+            src = f"line (model said {own:.1f})"
         rows.append({"Player": a["Player"], "Team": a["Team"], "Opp": a["Opp"], "Game": a["Game"],
                      "Form PRA": round(a["form"], 1), "Proj PRA": round(a["proj"], 1),
-                     "Source": "model" if mp is not None else "form × matchup",
+                     "PRA line": ln, "Source": src,
                      "Minutes": None if mins is None else round(mins, 1),
                      "Blowout chance": chance, "Min at risk": round(risk, 1) if risk else 0.0,
                      "Adj PRA": round(adj, 1), "Ceiling (90th)": None if not pra_log else round(_pct(pra_log, 0.9), 1),
