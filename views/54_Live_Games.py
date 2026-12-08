@@ -538,7 +538,7 @@ def board():
             _CL.auto_table(sport=None, data=pd.DataFrame(LL.next_up(
                 C.by_kickoff(later), _pre, _start_home, lambda g: C._kick_dt(g.get("kickoff")), datetime.now(_ET))),
                 hide_index=True, width="stretch")
-            st.caption("Pre-game favourite and projected score (away–home) come from "
+            st.caption("Pre-game favorite and projected score (away–home) come from "
                        + ("the books' line" if football else "the Game Lab's projection")
                        + f", for the next {LL.NEXT_N} games. — = no pre-game read yet.")
     if done:

@@ -70,7 +70,7 @@ def test_official_record_page_renders(monkeypatch):
     at = AppTest.from_file("views/82_Official_Record.py", default_timeout=60)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any(m.label == "Record (total)" and m.value == "1–0" for m in at.metric)
+    assert any(m.label == "Record (total, since 12/2)" and m.value == "1–0" for m in at.metric)
     assert any("Past official picks (1)" in m.value for m in at.markdown)
     assert any("Open picks (0)" in m.value for m in at.markdown)
     picks = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
@@ -94,7 +94,7 @@ def test_official_record_filters_by_the_sidebar_sport(monkeypatch):
     at.session_state["sport"] = "NBA"
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any(m.label == "Record (total)" and m.value == "1–0" for m in at.metric)
+    assert any(m.label == "Record (total, since 12/2)" and m.value == "1–0" for m in at.metric)
 
 
 def test_official_record_shows_the_prior_day_beside_the_total(monkeypatch):

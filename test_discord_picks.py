@@ -87,7 +87,7 @@ def test_page_renders_winners_and_losers(monkeypatch):
     at = AppTest.from_file("views/86_Discord_Picks.py", default_timeout=60)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any(m.label == "Record (total)" and m.value == "1–1" for m in at.metric)
+    assert any(m.label == "Record (total, since 12/3)" and m.value == "1–1" for m in at.metric)
     past = next(d.value for d in at.dataframe if "Pick" in d.value.columns)
     assert set(past["Result"]) == {"✅ Win", "❌ Loss"} and list(past.columns)[0] == "Result"
 
@@ -135,11 +135,11 @@ def test_a_sidebar_sport_filters_the_page(monkeypatch):
     monkeypatch.setattr(DP, "rows_between", lambda a, b, get=None: rows)
     at = AppTest.from_file("views/86_Discord_Picks.py", default_timeout=60)
     at.run()
-    assert any(m.label == "Record (total)" and m.value == "1–1" for m in at.metric)       # a new visit: All sports
+    assert any(m.label == "Record (total, since 12/3)" and m.value == "1–1" for m in at.metric)       # a new visit: All sports
     at.session_state["cc_all"] = False
     at.session_state["sport"] = "NHL"
     at.run()
-    assert any(m.label == "Record (total)" and m.value == "0–1" for m in at.metric)
+    assert any(m.label == "Record (total, since 12/3)" and m.value == "0–1" for m in at.metric)
 
 
 

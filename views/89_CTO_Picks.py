@@ -42,9 +42,9 @@ else:
     st.caption("No CTO picks submitted for today yet.")
 _tot_s, _yd_s = CP.ledger_record(CP.LEDGER_SINCE, _yd), CP.ledger_record(_yd, _yd)
 _tot_p, _yd_p = CP.ledger_record(CP.LEDGER_SINCE, _yd, CP.KIND_PICKEM), CP.ledger_record(_yd, _yd, CP.KIND_PICKEM)
-C.record_pair(_tot_s, _yd_s, _yd, total_label=f"Singles (total, since {CP.LEDGER_SINCE[5:].replace('-', '/')})",
+C.record_pair(_tot_s, _yd_s, _yd, total_label=f"Singles ({C.since_label(CP.LEDGER_SINCE)})",
               total_help="One unit a single at the price posted before the game, graded from the box score.")
-C.record_pair(_tot_p, _yd_p, _yd, total_label="Pick'em legs (total)",
+C.record_pair(_tot_p, _yd_p, _yd, total_label=f"Pick'em legs ({C.since_label(CP.LEDGER_SINCE)})",
               total_help="Every leg of the CTO's 6-pick entries, at the 6-pick break-even price (-122).")
 _rows = [dict(r, Type="single") for r in CP.ledger_rows(_today)] + \
         [dict(r, Type=f"{r.get('app')} leg") for r in CP.ledger_rows(_today, CP.KIND_PICKEM)]

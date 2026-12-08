@@ -20,6 +20,17 @@ import analyst_calibration as CAL
 import analyst_ledger as AL
 import analyst_tools as AT
 import components as C
+
+
+def _et(ts):
+    """2026-12-08T08:21:55+00:00 -> 'Dec 8, 3:21 AM' (Eastern)."""
+    try:
+        from datetime import datetime as _dt
+        import pytz as _tz
+        t = _dt.fromisoformat(str(ts).replace("Z", "+00:00")).astimezone(_tz.timezone("US/Eastern"))
+        return f"{t:%b} {t.day}, {t:%I:%M %p}".replace(" 0", " ")
+    except Exception:                                           # noqa: BLE001
+        return ts
 import sports
 
 C.base_css()
@@ -91,7 +102,8 @@ def _derive(sport_pick, today, _all_rows, _rows, _graded):
                    for sp in sorted({r["sport"] for r in _graded})],
            "hm": [{"result": AT.result_label(r), "chance": r.get("model_prob")} for r in _rows],
            "calls": [{
-               "Locked at (UTC)": r["logged_at"], "Date": r["date"], "Sport": r["sport"], "Game": r.get("game"),
+               "Locked (ET)": _et(r["logged_at"]), "Date": r["date"],     # Dec 8 (QC): Eastern, like every page
+               "Sport": r["sport"], "Game": r.get("game"),
                "Player": r["player"],
                "Play": f"{r['side']} {r['line']:g} {r['market']}" if r.get("line") is not None else f"{r['side']} {r['market']}",
                "Model": r.get("model_prob"), "Price": r.get("price"), "Book": r.get("price_book"),

@@ -19,7 +19,7 @@ C.page_header("🎰", "Long-shot finder",
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def _hist(d):
-    return PS.history(datetime.fromisoformat(d).date())
+    return PS.history(datetime.fromisoformat(d).date(), days=C.since_days(d))   # Dec 8 (QC): total
 
 
 def _ls_sum(boards):
@@ -33,8 +33,8 @@ try:                                                            # Dec 5 (owner):
     _ls_h = _hist(_ls_day)
     _ls_y = C.yesterday_et()
     C.record_pair(_ls_sum(_ls_h), _ls_sum([b for b in _ls_h if str(b.get("_key", "")).endswith(_ls_y)]),
-                  total_label="Record (30 days)",
-                  total_help="Board singles and parlays, one unit each at the price shown, last 30 days")
+                  total_label=f"Record ({C.since_label()})",
+                  total_help="Board singles and parlays, one unit each at the price shown")
 except Exception:                                               # noqa: BLE001
     pass
 st.caption("The bot reads the full alt ladders (the same rungs and honest chances the player cards show), not only the "

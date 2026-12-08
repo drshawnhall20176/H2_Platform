@@ -78,13 +78,13 @@ def test_the_page_can_be_narrowed_to_a_sport_or_to_what_was_actually_published(d
 def test_every_call_is_listed_with_its_lock_time_and_result_and_can_be_filtered(db):
     seed(db)
     at = run()
-    table = [d.value for d in at.dataframe if "Locked at (UTC)" in d.value.columns][0]
+    table = [d.value for d in at.dataframe if "Locked (ET)" in d.value.columns][0]
     assert len(table) == 5 and set(table["Result"]) == {"Hit", "Miss", "Void", "Open"}
     row = table[table["Player"] == "Hit One"].iloc[0]
-    assert row["Locked at (UTC)"] == "2026-10-01T18:00:00+00:00" and row["Play"] == "Over 20.5 Points" and row["Gem"] == "💎"
+    assert row["Locked (ET)"] == "Oct 1, 2:00 PM" and row["Play"] == "Over 20.5 Points" and row["Gem"] == "💎"
     assert row["Published"] == "2026-10-01T19:00:00+00:00" and row["Book"] == "draftkings" and row["Actual"] == 25
     [x for x in at.multiselect if x.label == "Result"][0].set_value(["Miss", "Void"]).run()
-    table = [d.value for d in at.dataframe if "Locked at (UTC)" in d.value.columns][0]
+    table = [d.value for d in at.dataframe if "Locked (ET)" in d.value.columns][0]
     assert set(table["Player"]) == {"Miss One", "Void One"} and any("2 of 5 calls" in m.value for m in at.markdown)
 
 

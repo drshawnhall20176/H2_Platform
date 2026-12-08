@@ -73,9 +73,9 @@ app = c1.radio("App", list(PK.APPS), format_func=lambda k: PK.APPS[k]["name"], h
 cfg = PK.APPS[app]
 try:                                                            # Dec 7 (owner): total and yesterday W-L, like every
     import pickem_slip as _PSr                                  # other pick page -- the lines this board marked good
-    _wl = _PSr.wl_pair(app, datetime.now(ET).date())            # enough for an entry, graded each morning
+    _wl = _PSr.wl_pair(app, datetime.now(ET).date(), days=C.since_days())   # Dec 8 (QC): total, like every record            # enough for an entry, graded each morning
     if _wl["total"]["w"] + _wl["total"]["l"]:
-        C.record_pair(_wl["total"], _wl["yday"], total_label=f"Entry-grade lines · {cfg['name']} (60 days)",
+        C.record_pair(_wl["total"], _wl["yday"], total_label=f"Entry-grade lines · {cfg['name']} ({C.since_label()})",
                       total_help=f"Every line this board rated at or over {cfg['name']}'s {_PSr.app_bar(app):.1%} "
                                  "per-pick break-even (the lines its entries are built from), graded the next morning. "
                                  "A hit is a win, a miss a loss. Pick'em legs have no price, so no units.",

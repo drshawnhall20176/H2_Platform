@@ -74,13 +74,13 @@ def next_up(later: List[Dict], pre_for: Callable[[Dict], Optional[Dict]], win_ho
     rows = []
     for i, g in enumerate(later):
         row = {"Start": g.get("detail") or g.get("kickoff"), "Starts in": starts_in(when(g), now),
-               "Game": f"{g.get('away')} @ {g.get('home')}", "Pre-game favourite": "—", "Projected score": "—"}
+               "Game": f"{g.get('away')} @ {g.get('home')}", "Pre-game favorite": "—", "Projected score": "—"}
         pre = pre_for(g) if i < n else None
         if pre and pre.get("model_margin") is not None and pre.get("model_total") is not None:
             m, t = float(pre["model_margin"]), float(pre["model_total"])
             row["Projected score"] = f"{(t - m) / 2:.0f}–{(t + m) / 2:.0f}"
             p = win_home_for(g, pre)
             if p is not None:
-                row["Pre-game favourite"] = f"{g.get('home')} {p:.0%}" if p >= 0.5 else f"{g.get('away')} {1 - p:.0%}"
+                row["Pre-game favorite"] = f"{g.get('home')} {p:.0%}" if p >= 0.5 else f"{g.get('away')} {1 - p:.0%}"
         rows.append(row)
     return rows
