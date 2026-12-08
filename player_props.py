@@ -420,6 +420,8 @@ def player_rows(rotation_list: Sequence[Dict], defense, market: str, cur_table: 
             price_src, p_mkt = "book", book.get("p_market")
         else:
             over_p = under_p = price_src = p_mkt = None
+        proj_raw = proj
+        proj, _kept = PE.shrink_to_line(ctx.get("sport") or "NBA", market, proj, line)   # Dec 8: toward the line
         read = PE.read_line(proj, values, line, dist, over_p, under_p, p_mkt, ctx.get("slope", 1.0),
                             PE.weight_for(ctx, ctx.get("sport") or "NBA", market), news_checked=bool(ctx.get("news_checked")),
                         side_factors=PE.side_factors_for(ctx.get("sport") or "NBA"),
@@ -438,7 +440,7 @@ def player_rows(rotation_list: Sequence[Dict], defense, market: str, cur_table: 
             "avg_min": r["avg_min"], "opp": opp, "recent_avg": recent_avg, "form": recent_avg,
             "games": len(values), "season_games": b["f"]["season_games"], "filled": b["f"]["filled"],
             "factor": fac["factor"], "season_weight": fac["season_weight"], "basis": fac["basis"],
-            "env": env_mult, "projection": proj, "line": line, "line_src": line_src,
+            "env": env_mult, "projection": proj, "projection_raw": proj_raw, "line": line, "line_src": line_src,
             "over_price": over_p, "under_price": under_p, "price_src": price_src, "book": book,
             "hit": (len(hits), len(values)) if line is not None and values else None,
             "p_model": read["p_model"], "p_market": read["p_market"], "p_final": read["p_final"], "gap": read.get("gap"), "gap_pct": read.get("gap_pct"),
