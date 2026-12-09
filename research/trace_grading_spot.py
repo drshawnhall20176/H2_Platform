@@ -60,19 +60,15 @@ def box(sport, day):
 random.seed(9)
 ok = bad = skipped = 0
 for sport in ("NCAAMB", "NHL"):
+    import daily_review as DR
     allr = []
-    for dd in (1, 2):
-        dday = (date.today() - timedelta(days=dd)).isoformat()
-        got = MS.get_setting(f"pg_graded:v1:{sport}:{dday}", None) or []
-        if got and isinstance(got, list):
-            print(f"{sport} {dday}: row keys {sorted(got[0].keys())[:30]}")
-        for r in got if isinstance(got, list) else []:
-            if r.get("actual") is None or r.get("line") is None:
-                continue
-            res = r.get("result") or r.get("hit")
-            hit = None if res in (None, "push") else int(res in (1, True, "hit", "win", "W"))
-            allr.append((dday, r.get("market"), r.get("player"), r.get("side") or "Over", float(r["line"]),
-                         float(r["actual"]), hit if hit is not None else -1))
+    dday = (date.today() - timedelta(days=1)).isoformat()
+    for r in DR.grade_dates(sport, [dday]).get(dday, []):
+        if r.get("actual") is None or r.get("line") is None:
+            continue
+        res = r.get("result")
+        hit = -1 if res not in ("hit", "miss") else int(res == "hit")
+        allr.append((dday, r.get("market"), r.get("player"), r.get("side") or "Over", float(r["line"]), float(r["actual"]), hit))
     rows = [r for r in allr if r[1] in MK[sport]]
     print(f"{sport}: {len(allr)} graded, markets {sorted({str(r[1]) for r in allr})}")
     sample = random.sample(rows, min(15, len(rows)))
