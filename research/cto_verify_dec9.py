@@ -9,6 +9,10 @@ import model_view as MV  # noqa: E402
 day = (datetime.now(timezone.utc) - timedelta(hours=5)).strftime("%Y-%m-%d")
 offers = BBD.fetch_generic_offers("NHL", day, os.environ.get("ODDS_API_KEY"))
 rd = MV.latest_reads("NHL", day)
+print("KEYS", sorted(offers[0].keys()))
+for o in offers:
+    if "Paul" in str(o) and "Nick" in str(o) or "Hischier" in str(o):
+        print("RAW", {k: o.get(k) for k in o if k not in ("raw",)})
 for name, mk, line in (("Nick Paul", "player_shots_on_goal", 1.5), ("Nico Hischier", "player_shots_on_goal", 2.5),
                        ("Luca Cagnoni", "player_shots_on_goal", 1.5)):
     xs = [o for o in offers if o.get("player") == name and o.get("market_key") == mk and float(o.get("line") or -1) == line]
