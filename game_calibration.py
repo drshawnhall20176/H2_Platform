@@ -35,6 +35,11 @@ K = 150                       # shrink: n games count n / (n + K) -- 150 games i
 # margin's slope (NBA: 218 games, +-1.2 points), but it was shrunk with the margin's K -- a 2.8-point high bias was cut
 # to 1.7 and NBA totals still ran 2.6 high after the fix (the market: 0.9). Totals get their own, lighter shrink.
 K_TOT = 30
+# Dec 9 (owner: the models should adjust in near real time): totals drift within a season faster than 45 days follows --
+# NCAAMB totals ran 3.4 high over the last two weeks while the 45-day fit took off only 0.75. Walk-forward test
+# (research/gamecal_window.py, last ~5 weeks): a 21-day totals window cut the corrected bias NBA +1.1 -> +0.5, NCAAMB
+# +3.1 -> +2.6, NHL unchanged, with the same or lower miss. Margins keep 45 days (their slope needs the sample).
+DAYS_TOT = 21
 SCALE_RANGE = (0.6, 1.5)
 TOTAL_MAX_SHARE = 0.06        # a total shift never more than 6% of the league's average total
 CACHE_S = 600
@@ -63,8 +68,10 @@ def fit(recs: Iterable[Dict], today: str, days: int = DAYS) -> Dict:
     too little."""
     since = (date.fromisoformat(today) - timedelta(days=days)).isoformat()
     m, t = _pairs(recs, since)
+    since_tot = (date.fromisoformat(today) - timedelta(days=min(days, DAYS_TOT))).isoformat()
+    _, t = _pairs(recs, since_tot)
     out = {"scale": 1.0, "raw_scale": None, "center": 0.0, "total_shift": 0.0, "raw_shift": None, "n": len(m),
-           "n_tot": len(t), "since": since, "fitted": today}
+           "n_tot": len(t), "since": since, "since_tot": since_tot, "fitted": today}
     if len(m) >= MIN_N:
         mx = sum(a for a, _ in m) / len(m)
         my = sum(b for _, b in m) / len(m)
