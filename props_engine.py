@@ -93,6 +93,12 @@ SHRINK_FLOOR = 0.2
 SHRINK = {
     "NBA": {"Points": 0.0, "PR": 0.0, "PRA": 0.05, "PA": 0.10, "RA": 0.25, "Rebounds": 0.25, "Assists": 0.40,
             "Threes Made": 0.55, "Steals": 0.65, "Blocks+Steals": 0.65, "Blocks": 0.85},
+    # Dec 9 (morning review: the line beat the projection on NFL yardage and volume markets 57-82% of the time where
+    # they sat 3+ apart): NFL fitted on six weeks (Oct 28 - Dec 8, 7,428 graded props). TDs, sacks and interceptions
+    # keep the model's number (best k 1.0).
+    "NFL": {"Pass Yards": 0.0, "Pass Completions": 0.0, "Pass Attempts": 0.10, "Rush Yards": 0.0, "Rush Attempts": 0.0,
+            "Receiving Yards": 0.0, "Receptions": 0.30, "Tackles + Assists": 0.0, "Solo Tackles": 0.50,
+            "Kicking Points": 0.25, "FG Made": 0.60, "PATs Made": 0.55, "Passing TDs": 0.65},
     "NCAAMB": {"Points": 0.0, "PA": 0.10, "Threes Made": 0.0, "PR": 0.45, "RA": 0.45, "PRA": 0.55, "Rebounds": 0.65,
                "Assists": 0.85, "Steals": 1.0},
 }
