@@ -9,8 +9,8 @@ from datetime import date, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import daily_review as DR  # noqa: E402
 
-for sport in ("NBA", "NCAAMB"):
-    days = [(date(2026, 12, 7) - timedelta(days=i)).isoformat() for i in range(14)]
+for sport in (os.environ.get("FIT_SPORTS") or "NFL").split(","):
+    days = [(date(2026, 12, 8) - timedelta(days=i)).isoformat() for i in range(int(os.environ.get("FIT_DAYS") or 42))]
     graded = DR.grade_dates(sport, days)
     rows = [r for rs in graded.values() for r in rs if r.get("actual") is not None and r.get("projection") is not None]
     print(f"== {sport} graded {len(rows)}")
@@ -18,7 +18,7 @@ for sport in ("NBA", "NCAAMB"):
     for m in sorted({r["market"] for r in rows}):
         rs = [(float(r["projection"]), float(r["line"]), float(r["actual"]), r.get("result"), r.get("model_hit"))
               for r in rows if r["market"] == m]
-        if len(rs) < 100:
+        if len(rs) < 60:
             continue
         mae = {k: S.mean(abs(l + k * (p - l) - a) for p, l, a, *_ in rs) for k in ks}
         kb = min(mae, key=mae.get)
