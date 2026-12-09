@@ -35,36 +35,48 @@ NHL_MK = {"Shots on Goal": ["sog"], "Goals": ["goals"], "Assists": ["assists"], 
 
 
 def nba_official():
-    sched = requests.get("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json", headers=H, timeout=60).json()
+    """stats.nba.com (the league's own stats API; cdn.nba.com refuses the runner) via the platform's own client."""
+    import nba_stats_engine as NS
     out = {}
-    for gd in sched["leagueSchedule"]["gameDates"]:
-        for g in gd["games"]:
-            d = str(g.get("gameDateEst", ""))[:10]
-            if d not in DAYS or g.get("gameStatus") != 3:
+    for d in DAYS:
+        for g in NS.get_schedule(d, "00") or []:
+            gid = g.get("gameId")
+            data = NS._get_json(f"{NS.BASE}/boxscoretraditionalv3", {"GameID": gid, "StartPeriod": 0, "EndPeriod": 0,
+                                                                       "StartRange": 0, "EndRange": 0, "RangeType": 0})
+            if not data:
+                print(f"  NBA {d} {gid}: no box score")
                 continue
-            b = requests.get(f"https://cdn.nba.com/static/json/liveData/boxscore/boxscore_{g['gameId']}.json",
-                             headers=H, timeout=30).json()["game"]
+            bs = data.get("boxScoreTraditional") or {}
             for side in ("homeTeam", "awayTeam"):
-                for p in b[side]["players"]:
-                    st = p.get("statistics") or {}
-                    out[(d, norm(p.get("name") or f"{p.get('firstName')} {p.get('familyName')}"))] = st
+                for p in (bs.get(side) or {}).get("players", []):
+                    out[(d, norm(f"{p.get('firstName')} {p.get('familyName')}"))] = p.get("statistics") or {}
+    print(f"  NBA official players: {len(out)}")
     return out
 
 
 def nhl_official():
     out = {}
     for d in DAYS:
-        sc = requests.get(f"https://api-web.nhle.com/v1/score/{d}", timeout=30).json()
+        rr = requests.get(f"https://api-web.nhle.com/v1/score/{d}", timeout=30)
+        if rr.status_code != 200 or not rr.text.startswith("{"):
+            print(f"  NHL score {d}: {rr.status_code} {rr.text[:60]!r}")
+            continue
+        sc = rr.json()
         for g in sc.get("games", []):
             if g.get("gameState") not in ("OFF", "FINAL"):
                 continue
-            b = requests.get(f"https://api-web.nhle.com/v1/gamecenter/{g['id']}/boxscore", timeout=30).json()
+            rr = requests.get(f"https://api-web.nhle.com/v1/gamecenter/{g['id']}/boxscore", timeout=30)
+            if rr.status_code != 200:
+                print(f"  NHL {d} {g['id']}: {rr.status_code}")
+                continue
+            b = rr.json()
             for side in ("awayTeam", "homeTeam"):
                 grp = (b.get("playerByGameStats") or {}).get(side) or {}
                 for pos in ("forwards", "defense", "goalies"):
                     for p in grp.get(pos, []):
                         nm = (p.get("name") or {}).get("default", "")
                         out[(d, init_last(nm))] = p
+    print(f"  NHL official players: {len(out)}")
     return out
 
 
