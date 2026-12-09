@@ -81,3 +81,16 @@ def test_a_total_bias_is_corrected_nearly_in_full():
              "final_home": 115 + (i % 9 - 4), "final_away": 115} for i in range(218)]
     f = GC.fit(recs, "2026-12-04")
     assert abs(f["raw_shift"] - 3.0) < 0.1 and 2.6 <= f["total_shift"] <= 3.05
+
+
+def test_totals_use_the_shorter_window():
+    """Dec 9: totals fit on the last DAYS_TOT days only; margins keep the full window."""
+    import game_calibration as GC
+    today = "2026-12-09"
+    old = [{"kickoff": "2026-11-05", "model_margin_raw": 5.0, "model_total_raw": 150.0, "final_home": 75, "final_away": 75}
+           for _ in range(150)]                                  # 34 days ago: totals right on
+    new = [{"kickoff": "2026-12-01", "model_margin_raw": 5.0, "model_total_raw": 154.0, "final_home": 75, "final_away": 75}
+           for _ in range(150)]                                  # 8 days ago: totals 4 high
+    f = GC.fit(old + new, today)
+    assert f["n"] == 300 and f["n_tot"] == 150
+    assert f["raw_shift"] == 4.0 and f["total_shift"] > 3.0
