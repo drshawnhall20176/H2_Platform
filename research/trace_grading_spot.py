@@ -59,12 +59,14 @@ def box(sport, day):
 
 random.seed(9)
 ok = bad = skipped = 0
-for sport in ("NBA", "NCAAMB", "NHL"):
+for sport in ("NCAAMB", "NHL"):
     with MS._conn(None) as (con, ph):
         cur = con.cursor()
         cur.execute("SELECT slate_date, market, player, side, line, actual_value, hit FROM graded_plays WHERE sport=%s "
                     "AND slate_date >= %s AND actual_value IS NOT NULL", [sport, (date.today() - timedelta(days=3)).isoformat()])
-        rows = [r for r in cur.fetchall() if r[1] in MK[sport]]
+        allr = cur.fetchall()
+        rows = [r for r in allr if r[1] in MK[sport]]
+        print(f"{sport}: {len(allr)} graded, markets {sorted({r[1] for r in allr})}")
     sample = random.sample(rows, min(15, len(rows)))
     boxes = {}
     for day, mk, pl, side, line, actual, hit in sample:
