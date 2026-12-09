@@ -564,6 +564,8 @@ def injury_note(p: Dict, sport: str, status=None) -> str:
     """Nov 25 (PropSeason scrub): what tonight's ESPN injury report says about him, checked when the card opens."""
     try:
         import injury_check as IC
+        if status is None and not IC.covered(sport) and sport in IC.LEAGUES:
+            return "ℹ️ No injury report exists for college games — check his status before betting."
         state = p.get("_inj") or (status or IC.status)(sport, p.get("Player") or p.get("player"))
     except Exception:                                           # noqa: BLE001
         return ""
@@ -699,7 +701,7 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
         pass
     note = injury_note(p, sport)
     if note:
-        (st.error if note.startswith("🚑") else st.warning)(note)
+        (st.error if note.startswith("🚑") else st.info if note.startswith("ℹ️") else st.warning)(note)
     ls_pick = None
     if extras:                                                  # Nov 25 (owner): his long shots, right under the header
         try:

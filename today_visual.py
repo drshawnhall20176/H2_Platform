@@ -420,7 +420,7 @@ def no_prop_card(name: str, w: Dict) -> None:
     _st.markdown(head, unsafe_allow_html=True)
     note = PC.injury_note({"Player": name}, sport)
     if note:
-        (_st.error if note.startswith("🚑") else _st.warning)(note)
+        (_st.error if note.startswith("🚑") else _st.info if note.startswith("ℹ️") else _st.warning)(note)
     try:                                                        # Nov 26 (owner): the day's news, on every player card
         import news as NW
         NW.render_player(sport, name)

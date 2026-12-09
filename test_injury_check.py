@@ -101,3 +101,12 @@ def test_game_card_hides_a_stale_return_date():
     old = [{"name": "Ariel Hukporti", "pos": "C", "status": "out", "label": "Out", "type": "Achilles",
             "returns": "2026-10-01"}]
     assert "back ~" not in GC.injuries_html("76ers", old)
+
+
+def test_college_has_no_injury_report():
+    """Dec 9: ESPN publishes no college injury report -- the pages say 'not checked' instead of implying 'cleared'."""
+    import injury_check as IC
+    import player_card as PC
+    assert not IC.covered("NCAAMB") and not IC.covered("NCAAF") and IC.covered("NBA") and IC.covered("NHL")
+    assert "No injury report exists for college" in PC.injury_note({"Player": "X"}, "NCAAMB")
+    assert PC.injury_note({"Player": "X"}, "NBA", status=lambda s, n: None) == ""

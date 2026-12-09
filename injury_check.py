@@ -22,6 +22,20 @@ from typing import Callable, Dict, Iterable, List, Optional
 LEAGUES = {"NBA": "basketball/nba", "NFL": "football/nfl", "NHL": "hockey/nhl", "WNBA": "basketball/wnba",
            "NCAAF": "football/college-football", "NCAAMB": "basketball/mens-college-basketball"}
 URL = "https://site.api.espn.com/apis/site/v2/sports/{path}/injuries"
+# Dec 9 (owner: "fix the college injury check"): ESPN publishes NO college injury report. Probed every endpoint it has
+# (league report, ?team=, teams/{id}/injuries, ?enable=injuries, game summaries, the core API): all empty for men's
+# college basketball, so "no flag" on a college pick meant "not checked", never "cleared". The pages say so instead.
+NO_REPORT = {"NCAAMB", "NCAAF"}
+NO_REPORT_NOTE = ("ESPN publishes no injury report for college games, so nothing here is checked against injuries — "
+                  "no warning doesn't mean he's playing. Check the team's news before betting. A book pulling his "
+                  "prop is the only automatic status alarm.")
+
+
+def covered(sport: Optional[str]) -> bool:
+    """True when the platform has an injury report for this sport (college has none)."""
+    return bool(sport) and sport in LEAGUES and sport not in NO_REPORT
+
+
 TTL = 300                   # Nov 29 (owner: news speed): 5 minutes (was 10)
 _OUT_STATUS = {"out", "doubtful", "injured reserve", "suspension", "ir", "out for season"}
 _OUT_TEXT = re.compile(r"\b(?:is|will be|has been ruled|ruled|remains?)\s+(?:out|doubtful)\b|\bwon't play\b|\bwill not play\b",
