@@ -244,6 +244,9 @@ if _active.key == "NBA":
                 st.caption("The crown went to someone outside the model's top 5 on 9 of the 18 NBA nights we checked "
                            "(Oct 30 – Nov 17). A favorite's price only has value if it beats his chance here.")
             _kdf = pd.DataFrame(_k[:25])
+            if "Game" in _kdf:                                 # Dec 9: "Spurs @ Grizzlies" -- the full names pushed
+                _kdf["Game"] = _kdf["Game"].map(               # Player and King chance off a phone screen
+                    lambda g: " @ ".join(t.split()[-1] for t in str(g).split(" @ ")) if g else g)
             _kdf["Blowout chance"] = _kdf["Blowout chance"].apply(lambda v: "—" if v is None or v != v else f"{v:.0%}")
             # Nov 24 (owner): click a player's row to open his player card
             st.caption("👆 Click a player's row to open his player card.")

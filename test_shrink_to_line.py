@@ -25,3 +25,10 @@ def test_player_rows_show_the_pulled_projection_and_keep_the_raw_one():
                           context={"team": "PHI", "sport": "NBA"})[0]
     raw, line = row["projection_raw"], 20.5
     assert abs(row["projection"] - (line + PE.SHRINK_FLOOR * (raw - line))) < 1e-6
+
+
+def test_nfl_yardage_pulls_to_the_line_and_tds_keep_the_model_dec9():
+    p, k = PE.shrink_to_line("NFL", "Receiving Yards", 80.0, 60.5)
+    assert k == PE.SHRINK_FLOOR and abs(p - (60.5 + 0.2 * 19.5)) < 1e-9
+    assert PE.shrink_to_line("NFL", "Anytime TD", 0.6, 0.5) == (0.6, 1.0)
+    assert PE.shrink_to_line("NCAAF", "Rush Yards", 90.0, 70.5) == (90.0, 1.0)   # not fitted: untouched
