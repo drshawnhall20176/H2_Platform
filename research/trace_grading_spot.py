@@ -60,13 +60,21 @@ def box(sport, day):
 random.seed(9)
 ok = bad = skipped = 0
 for sport in ("NCAAMB", "NHL"):
-    with MS._conn(None) as (con, ph):
-        cur = con.cursor()
-        cur.execute("SELECT slate_date, market, player, side, line, actual_value, hit FROM graded_plays WHERE sport=%s "
-                    "AND slate_date >= %s AND actual_value IS NOT NULL", [sport, (date.today() - timedelta(days=3)).isoformat()])
-        allr = cur.fetchall()
-        rows = [r for r in allr if r[1] in MK[sport]]
-        print(f"{sport}: {len(allr)} graded, markets {sorted({r[1] for r in allr})}")
+    allr = []
+    for dd in (1, 2):
+        dday = (date.today() - timedelta(days=dd)).isoformat()
+        got = MS.get_setting(f"pg_graded:v1:{sport}:{dday}", None) or []
+        if got and isinstance(got, list):
+            print(f"{sport} {dday}: row keys {sorted(got[0].keys())[:30]}")
+        for r in got if isinstance(got, list) else []:
+            if r.get("actual") is None or r.get("line") is None:
+                continue
+            res = r.get("result") or r.get("hit")
+            hit = None if res in (None, "push") else int(res in (1, True, "hit", "win", "W"))
+            allr.append((dday, r.get("market"), r.get("player"), r.get("side") or "Over", float(r["line"]),
+                         float(r["actual"]), hit if hit is not None else -1))
+    rows = [r for r in allr if r[1] in MK[sport]]
+    print(f"{sport}: {len(allr)} graded, markets {sorted({str(r[1]) for r in allr})}")
     sample = random.sample(rows, min(15, len(rows)))
     boxes = {}
     for day, mk, pl, side, line, actual, hit in sample:
@@ -89,7 +97,7 @@ for sport in ("NCAAMB", "NHL"):
             print(f"SKIP  {sport} {day} {mk:<12} label missing {MK[sport][mk]} in {sorted(st)[:12]}")
             continue
         my_hit = None if mine == line else int((mine > line) == (str(side).lower() == "over"))
-        good = abs(mine - float(actual)) < 1e-6 and (my_hit is None or my_hit == int(hit))
+        good = abs(mine - float(actual)) < 1e-6 and (my_hit is None or hit == -1 or my_hit == int(hit))
         ok += good
         bad += (not good)
         print(f"{'OK ' if good else 'BAD'}   {sport} {day} {mk:<12} {pl:<24} {side:<5} {line:>5}  stored={actual:>5} hit={hit}  "
