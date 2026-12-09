@@ -27,10 +27,12 @@ DB_PATH = os.path.join(DATA_DIR, "model.db")
 
 SNAP_COLS = ["sport", "slate_date", "game", "team", "opp", "player", "player_id", "market", "slot", "grp",
              "projection", "proj_opp", "line", "side", "chance", "cushion", "use_tag", "price", "book", "ev",
-             "lean", "gap", "flags", "kickoff", "ts", "source", "p_model", "p_market", "over_price", "under_price"]
+             "lean", "gap", "flags", "kickoff", "ts", "source", "p_model", "p_market", "over_price", "under_price", "projection_raw"]
 # Nov 2: p_model / p_market (both P(over)) and both prices are stored so the weekly tuning report can fit how much
 # the model should count against the books' line, per market (blend_weights).
-_SNAP_ADDED = ("p_model", "p_market", "over_price", "under_price")
+_SNAP_ADDED = ("p_model", "p_market", "over_price", "under_price", "projection_raw")
+# Dec 9 (owner): the model's projection BEFORE the shrink toward the line (props_engine.shrink_to_line) is saved too --
+# without it the Dec 26 refit of the shrink would only see already-shrunk numbers. Same as projection where no shrink.
 # Nov 18: a prop's row was overwritten on every save, so only the last pre-game view survived -- what a tag said at
 # 10am (when you'd bet it) and the price then were lost, and closing-line value couldn't be measured. Two snapshots
 # of the row are now kept beside the latest: the FIRST time the prop was read ("first_") and the first time it
@@ -208,7 +210,8 @@ def snapshot_record(sport: str, slate_date: str, game: str, row: Dict, market: s
             "lean": row.get("lean"), "gap": row.get("gap"), "flags": json.dumps(row.get("flags") or []),
             "kickoff": kickoff, "ts": _now(), "source": source,
             "p_model": _f(row.get("p_model")), "p_market": _f(row.get("p_market")),
-            "over_price": _f(row.get("over_price")), "under_price": _f(row.get("under_price"))}
+            "over_price": _f(row.get("over_price")), "under_price": _f(row.get("under_price")),
+            "projection_raw": _f(row.get("projection_raw", proj))}
     entry = {"ts": rec["ts"], "line": rec["line"], "side": side, "use_tag": tag, "chance": chance,
              "over_price": rec["over_price"], "under_price": rec["under_price"], "p_market": rec["p_market"]}
     rec.update({f"first_{k}": v for k, v in entry.items()})
