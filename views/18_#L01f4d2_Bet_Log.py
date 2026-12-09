@@ -232,8 +232,9 @@ with st.expander("➕ Log a bet", expanded=False):
                           stake=stake, book=book, notes=notes,
                           ticket=ticket.strip(), sport=_active.key,
                           category=category, entry_odds_source="book")
-                id_note = f" (player ID {_pid} attached — will auto-settle)" if _pid else \
-                          " (no player ID attached — will need manual settlement)"
+                id_note = (f" (player ID {_pid} attached — will auto-settle)" if _pid else
+                           " (no player ID attached — will need manual settlement)" if _active.key == "MLB" else
+                           " — settles overnight by the player's name")   # Dec 9: only MLB settles by ID
                 _label = f"{_player} " if _player else ""
                 st.success(f"Logged: {_label}{market} {side} {line}{id_note}"
                            + (f"  ·  ticket “{ticket.strip()}”" if ticket.strip() else ""))

@@ -213,6 +213,7 @@ def label(k: str, get=None) -> str:
         return "🌐 All sports"
     try:
         sp = (get or __import__("sports").get)(k)
-        return f"{sp.icon} {sp.label}"
+        import sports as _S                                     # Dec 9: the sidebar names a sport the way every
+        return f"{sp.icon} {k}" + (" · beta" if k in _S.LAB_SPORTS else "")   # page's sport bar does
     except Exception:                                           # noqa: BLE001
         return str(k)

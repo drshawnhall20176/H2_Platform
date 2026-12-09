@@ -586,6 +586,8 @@ def price_row(r: Dict, key, slot: str, proj: Optional[float], opp: Optional[floa
     else:
         over_p = under_p = price_src = p_mkt = None
     floor = m.get("floor") or ((0.45, 8.0) if m["dist"] == "normal" else (0.25, 1.0))   # yardage is lumpy: one 60-yard catch
+    proj_raw = proj
+    proj, _kept = PE.shrink_to_line(sport or ctx.get("sport") or "NFL", market, proj, line)   # Dec 9: toward the line
     read = PE.read_line(proj, read_vals, line, m["dist"], over_p, under_p, p_mkt, ctx.get("slope", 1.0),
                         PE.weight_for(ctx, sport or ctx.get("sport") or "NFL", market), *floor, news_checked=bool(ctx.get("news_checked")),
                         side_factors=PE.side_factors_for(sport or ctx.get("sport") or "NFL"),
@@ -594,7 +596,7 @@ def price_row(r: Dict, key, slot: str, proj: Optional[float], opp: Optional[floa
     return {
         "pid": key, "player": r.get("name"), "slot": slot, "status": r.get("status"), "out": out,
         "opp": opp, "form": PE.wmean(vals) if vals else None, "games": len(vals),
-        "filled": False, "factor": factor, "env": env_mult, "projection": proj, "line": line,
+        "filled": False, "factor": factor, "env": env_mult, "projection": proj, "projection_raw": proj_raw, "line": line,
         "line_src": line_src, "over_price": over_p, "under_price": under_p, "price_src": price_src,
         "book": book, "hit": (len(hits), len(vals)) if line is not None and vals else None,
         "p_model": read["p_model"], "p_market": read["p_market"], "p_final": read["p_final"], "gap": read.get("gap"),

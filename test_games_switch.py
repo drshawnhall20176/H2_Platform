@@ -14,3 +14,10 @@ def test_lab_games_pages_get_the_sport_bar():
     import sport_scope as SC
     for p in ("intl_hoops", "soccer_lab", "tennis_lab", "nba_game_lab"):
         assert SC.is_one_sport(p)
+
+
+def test_sidebar_names_sports_like_the_sport_bar_dec9():
+    import sport_scope as SC
+    assert SC.label("NCAAMB").endswith(" NCAAMB")
+    assert SC.label("INTL").endswith(" INTL · beta")
+    assert SC.label(SC.ALL) == "🌐 All sports"
