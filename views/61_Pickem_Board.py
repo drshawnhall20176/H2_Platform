@@ -199,6 +199,10 @@ for x in legs:
     PK.flag(x, _mine, (_inj.get(x["sport"]) or {}).get(_IC._norm(x["player"])) if _IC else None,
             pulled=bool(_mine) and PK.pulled_by(_snaps.get(x["sport"]) or {}, x["player"], x.get("market_key"),
                                                _mine))
+# Dec 9: college has no injury report at all -- say so rather than show college legs with no warning as if checked
+_no_rep = sorted({x["sport"] for x in legs if _IC and x["sport"] in getattr(_IC, "NO_REPORT", ())})
+if _no_rep:
+    st.caption(f"⚠️ {', '.join(_no_rep)}: " + _IC.NO_REPORT_NOTE)
 
 # Nov 29 (owner: pick'em wired into the cards, and graded): keep the day's lines -- the player cards show them, the
 # daily review grades what the board suggested

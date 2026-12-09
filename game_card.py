@@ -801,6 +801,10 @@ def _injuries(sport: str, away: str, home: str, day: str, key: str = "gc") -> No
     import injury_check as IC
     if sport not in IC.LEAGUES or not IC.live_for(day):
         return
+    if not IC.covered(sport):
+        st.markdown("**Who's out**")
+        st.caption("⚠️ " + IC.NO_REPORT_NOTE)
+        return
     rep = IC.entries(sport)
     if not rep:
         return
