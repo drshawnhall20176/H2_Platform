@@ -112,7 +112,9 @@ else:
                        column_config={"sport": None})
     else:
         st.info("Nothing cleared every step in this run — no play is the right play.")
-    if _passes:
+    if not _passes:
+        st.caption("Cleared the funnel but left out: none tonight — every play that cleared made the list.")
+    else:
         with st.expander(f"Cleared the funnel but left out ({len(_passes)}) — same game or past the cap"):
             _CL.auto_table(_pd.DataFrame([{"League": _q["League"], "sport": _q["League"], "Player": _q.get("player"),
                                          "Pick": f"{_q['side']} {_q['line']:g} {_q['market']}",
