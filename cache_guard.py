@@ -39,6 +39,12 @@ HISTORY_KEY = "memory_history:{audience}"      # Dec 3: the flight recorder -- o
 HISTORY_MAX = 576
 TRIM_EVERY = 60                    # seconds between hand-backs of freed memory (tidy)
 ARENAS = 2
+# Dec 10 (members' site at 2.5-2.7 GB, Streamlit's ceiling; 31 cache clears that freed nothing): big temporary blocks
+# (odds feeds decoded, the day's line snapshots read) are now taken straight from the system and handed back when freed,
+# instead of staying in the heap. A/B on the runner, 14 Pick'em visits each (research/pickem_leak.py): 1,266 MB with
+# glibc's defaults vs 978 MB with these, both flat after the second visit.
+MMAP_THRESHOLD = 65536             # M_MMAP_THRESHOLD (-3): blocks this big or bigger come from mmap
+TRIM_THRESHOLD = 131072            # M_TRIM_THRESHOLD (-1): hand back a freed heap top past this size
 
 
 # --------------------------------------------------------------------------- the C heap (Nov 29)
@@ -63,6 +69,9 @@ def cap_arenas(n: int = ARENAS, libc=None) -> bool:
     ok = False
     try:
         ok = bool(lib and lib.mallopt(-8, int(n)))              # -8 = M_ARENA_MAX
+        if ok:
+            lib.mallopt(-3, MMAP_THRESHOLD)                     # -3 = M_MMAP_THRESHOLD
+            lib.mallopt(-1, TRIM_THRESHOLD)                     # -1 = M_TRIM_THRESHOLD
     except Exception:                                           # noqa: BLE001
         ok = False
     _STATE["arenas"] = ok
