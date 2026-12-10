@@ -168,7 +168,7 @@ def meters_html(g: Dict) -> str:
                  (HB.GOLD if bp >= 0.60 else HB.BLUE if bp >= 0.35 else HB.TEAL),
                  "—" if bp is None else f"{bp:.0%}")
     wc = g.get("win_chance")
-    out += meter(f"Likely winner: {g.get('winner') or '—'}", None if wc is None else (wc - 0.5) * 2, "coin flip",
+    out += meter(f"Winner pick: {g.get('winner') or '—'}", None if wc is None else (wc - 0.5) * 2, "coin flip",
                  "sure thing", HB.BLUE, "—" if wc is None else f"{wc:.0%}")
     return out
 
@@ -1114,7 +1114,7 @@ def _log_boxes(g: Dict, w: Dict, day: str, key: str) -> None:
     if w.get("money_pick") and w.get("money_market"):
         opts.append(("✓ Money", f"💰 Money pick: {w['money_pick']}"))
     if w.get("winner"):
-        opts.append(("✓ Winner", f"Likely winner: {w['winner']} ML"))
+        opts.append(("✓ Winner", f"Winner pick: {w['winner']} ML"))
     if not opts:
         return
     st.markdown("**Log it** (only you see this)")

@@ -72,8 +72,8 @@ try:                                                            # Nov 24: the ga
         if _gl:
             _cl.auto_table(pd.DataFrame(_gl), width="stretch", hide_index=True)
             st.caption("The model's game-line board, graded: 💰 Money picks (the tested tag), ✅ Model & market agree "
-                       "(a candidate rule being tracked), the Pick column and the Likely winner. 1 unit per pick at "
-                       "the price on the board.")
+                       "(a candidate rule being tracked), the Line pick (model favors) and the Winner pick — the same "
+                       "columns as the Games board. 1 unit per pick at the price on the board.")
         else:
             st.caption("No graded game lines in the last 7 days.")
         st.markdown("#### 🎯 Player-prop calls")

@@ -19,8 +19,10 @@ from datetime import date, timedelta
 from typing import Callable, Dict, List, Optional
 
 LINE_SPORTS = ("NBA", "NHL", "NFL", "NCAAF", "NCAAMB")
-GROUPS = [("money", "💰 Money picks"), ("agree", "✅ Model & market agree (Pick)"), ("pick", "Pick column"),
-          ("winner", "Likely winner")]
+# Dec 10 (owner: the Proof names didn't match the Games table): the same names the Games board shows (game_lines_table
+# DISPLAY) -- Line pick, Money pick, Winner pick.
+GROUPS = [("money", "💰 Money picks"), ("agree", "✅ Model & market agree (Line pick)"), ("pick", "Line pick (model favors)"),
+          ("winner", "Winner pick")]
 
 
 def _units(result: Optional[str], price) -> float:
