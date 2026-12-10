@@ -542,7 +542,7 @@ def game_close(r: Dict, full: Dict) -> Optional[Dict]:
     return close_mark("spread", None, r.get("money_line"), r.get("price"), it.get("bet_line"), it.get("price"))
 
 
-def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league", "official", "discord", "cto", "ctopk"),
+def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "league", "official", "discord", "cto", "ctopk", "capper"),
               sports_=None,
               get=None,
               save=None) -> Dict[str, str]:
@@ -558,6 +558,7 @@ def grade_day(day: str, kinds=("money", "strong", "games", "hot", "cand", "leagu
     targets += [("discord", s) for s in sp_list] * ("discord" in kinds)     # Dec 3: 📣 Discord picks (discord_picks.py)
     targets += [("cto", s) for s in sp_list] * ("cto" in kinds)             # Dec 7: the CTO's singles (cto_picks.py)
     targets += [("ctopk", s) for s in sp_list] * ("ctopk" in kinds)         # Dec 7: the CTO's pick'em legs
+    targets += [("capper", s) for s in sp_list] * ("capper" in kinds)       # Dec 10: the Capper Filter (capper_filter.py)
     if "league" in kinds:                                       # Dec 1: the capper league (league.py)
         try:
             import league as _LG
