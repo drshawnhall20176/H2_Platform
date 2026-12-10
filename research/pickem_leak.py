@@ -11,16 +11,19 @@ import memory_soak as MSK  # noqa: E402
 import subprocess
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright==1.48.0"], check=True)
 subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True, stdout=subprocess.DEVNULL)
-server = MSK.start_server(trace=True)
+TUNED = os.environ.get("PROBE_TUNED") or ("tuned" if os.environ.get("SCRIPT", "").endswith("_tuned.py") else "")
+if TUNED:
+    # glibc: big blocks straight from the OS (returned on free), trim freed tops sooner, two heaps
+    os.environ.update(MALLOC_MMAP_THRESHOLD_="65536", MALLOC_TRIM_THRESHOLD_="131072", MALLOC_ARENA_MAX="2")
+print("VARIANT", "tuned malloc" if TUNED else "baseline", flush=True)
+server = MSK.start_server(trace=False)
 try:
     time.sleep(5)
     for i in range(1, 15):
         t0 = time.time()
         MSK.tour_once(["pickem_board"], settle=40)
         print(f"VISIT {i:>2}: rss {MSK.rss(server.pid):.0f} MB threads {MSK.threads(server.pid)} ({time.time() - t0:.0f}s)", flush=True)
-        if i == 2:
-            MSK.mark(server, "after visit 2")
-    MSK.mark(server, "after visit 14")
+
 finally:
     server.terminate()
 try:
