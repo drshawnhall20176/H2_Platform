@@ -64,9 +64,11 @@ for sk in SPORTS:
         print("  MAP", dict(list(mm.items())[:40]))
     if rows:
         print("  CARD KEYS", sorted(rows[0].keys()))
+    combo = {"PRA": "player_points_rebounds_assists", "PR": "player_points_rebounds", "PA": "player_points_assists",
+             "RA": "player_rebounds_assists"}
     for r in reads.values():
         if not r.get("market_key"):
-            r["market_key"] = mm.get(r.get("market")) or MV.market_of(r.get("market"))
+            r["market_key"] = mm.get(r.get("market")) or combo.get(r.get("market")) or MV.market_of(r.get("market"))
     by_mk = {}
     for r in reads.values():
         if r.get("player") and r.get("market_key"):
@@ -94,8 +96,20 @@ for sk in SPORTS:
             print(f"  LEGS {app} error {type(e).__name__}: {e}")
             continue
         good = [x for x in L if x["basis"] == "books" and x.get("books_over_at_app") is not None]
+        rk = {(MV.norm_name(r.get("player")), r.get("market_key")): r for r in reads.values()}
         for x in good:
             pb = x["books_over_at_app"] if x["side"] == "More" else 1 - x["books_over_at_app"]
+            L0 = float(x["app_line"])
+            if abs(L0 - round(L0)) < 1e-6:          # whole-number line: a tie is a push (pick removed), not a win
+                rd_ = rk.get((MV.norm_name(x["player"]), x["market_key"]))
+                try:
+                    hi = PK.books_chance_at(rd_, x["book_line"], x["book_over"], L0 + 0.5)   # P(>= L+1)
+                    lo = PK.books_chance_at(rd_, x["book_line"], x["book_over"], L0 - 0.5)   # P(>= L)
+                    push = max(0.0, lo - hi)
+                    win = hi if x["side"] == "More" else 1 - lo
+                    pb = win / (1 - push) if push < 1 else 0.0
+                except Exception:  # noqa: BLE001
+                    pb = 0.0
             x["books_side"] = pb
             if pb > BE6[app] and not x.get("far"):
                 pk_legs[app].append(x)
@@ -126,14 +140,14 @@ for sk in SPORTS:
             if sh - be < 0.02:
                 continue
             pm = None
-            if read:
-                po = PK.p_more(read["projection"], read.get("values") or [], read.get("dist") or "normal",
-                               float(off["point"]))
-                pm = None if po is None else (po if side == "Over" else 1 - po)
+            if read and read.get("chance") is not None and abs(float(read["line"]) - float(off["point"])) < 1e-6:
+                rs = "Over" if read.get("side") in ("Over", "Yes") else "Under" if read.get("side") == "Under" else None
+                if rs:
+                    pm = float(read["chance"]) if rs == side else 1 - float(read["chance"])
             c = {"sport": sk, "player": off.get("player"), "market_key": mk, "market": names.get(mk, mk),
                  "line": off.get("point"), "side": side, "sharp": sh, "sharp_books": sorted(sharp), "be": be,
                  "price": int(float(pr[bb])), "book": bb, "edge": sh - be, "model": pm,
-                 "proj": read and read.get("projection"), "read_line": read and read.get("line"),
+                 "proj": read and read.get("projection"), "p_model": read and read.get("p_model"), "read_line": read and read.get("line"),
                  "team": read and (read.get("team_name") or read.get("team")), "opp": read and read.get("opp"),
                  "read_game": read and read.get("game"), "read_ts": read and read.get("ts"),
                  "game": f"{off.get('away_team')} @ {off.get('home_team')}", "kickoff": off.get("commence_time"),
@@ -145,7 +159,8 @@ for sk in SPORTS:
 cands.sort(key=lambda c: -c["edge"])
 print("\n===== STEP 3: sharp edge >= 2 pts (all), top 60")
 for c in cands[:60]:
-    m = "no read" if c["model"] is None else f"model {c['model']:.1%} proj {c['proj']}"
+    m = ("no read" if not c["proj"] else f"read at other line {c['read_line']}") if c["model"] is None else \
+        f"model {c['model']:.1%} proj {c['proj']} p_model {c['p_model']}"
     print(f"  {'QUAL' if c['qual'] else 'fail'} {c['sport']} {c['game']} | {c['player']} {c['market']} {c['side']} "
           f"{c['line']} | sharp {c['sharp']:.1%} ({','.join(c['sharp_books'])}) | best {c['price']:+d} {c['book']} "
           f"BE {c['be']:.1%} edge {c['edge']:+.1%} | {m}")
@@ -168,6 +183,6 @@ for app, xs in pk_legs.items():
     for x in xs:
         tag = "" if x.get("game") not in gs else " (same game)"
         gs.append(x.get("game"))
-        print(f"  {app} {x['sport']} {x['game']} | {x['player']} {x['market']} {x['side']} {x['app_line']} | books "
+        print(f"  {app} {x['sport']} {x['game']} | {x['player']} {x['market']} {x['side']} {x['app_line']} | bookline {x['book_line']} books "
               f"{x['books_side']:.1%} (BE {BE6[app]:.1%}) blended {x['chance']:.1%} | kick {x['kickoff']}{tag}")
     print(f"  {app}: distinct games {len(set(gs))}")
