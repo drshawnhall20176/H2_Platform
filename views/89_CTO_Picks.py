@@ -50,7 +50,7 @@ _rows = [dict(r, Type="single") for r in CP.ledger_rows(_today)] + \
         [dict(r, Type=f"{r.get('app')} leg") for r in CP.ledger_rows(_today, CP.KIND_PICKEM)]
 if _rows:
     st.markdown("**Today's CTO picks**")
-    st.dataframe(_pd.DataFrame([{"Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
+    st.dataframe(_pd.DataFrame([{"League": r.get("sport"), "Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
                                  "Price": r.get("price"), "Posted": str(r.get("first_seen") or "")[11:16] + "Z",
                                  "Result": r.get("result") or "open"} for r in _rows]),
                  hide_index=True, width="stretch")
@@ -112,7 +112,9 @@ else:
                        column_config={"sport": None})
     else:
         st.info("Nothing cleared every step in this run — no play is the right play.")
-    if _passes:
+    if not _passes:
+        st.caption("Cleared the funnel but left out: none tonight — every play that cleared made the list.")
+    else:
         with st.expander(f"Cleared the funnel but left out ({len(_passes)}) — same game or past the cap"):
             _CL.auto_table(_pd.DataFrame([{"League": _q["League"], "sport": _q["League"], "Player": _q.get("player"),
                                          "Pick": f"{_q['side']} {_q['line']:g} {_q['market']}",
