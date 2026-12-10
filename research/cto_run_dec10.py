@@ -56,6 +56,17 @@ for sk in SPORTS:
     except Exception as e:  # noqa: BLE001
         print(f"  REVIEW error {type(e).__name__}")
     reads = MV.latest_reads(sk, day)
+    mm = spec.market_map or {}
+    if reads:
+        r0 = next(iter(reads.values()))
+        print("  READ KEYS", sorted(r0.keys()))
+        print("  READ MARKETS", sorted({str(r.get("market")) for r in reads.values()})[:40])
+        print("  MAP", dict(list(mm.items())[:40]))
+    if rows:
+        print("  CARD KEYS", sorted(rows[0].keys()))
+    for r in reads.values():
+        if not r.get("market_key"):
+            r["market_key"] = mm.get(r.get("market")) or MV.market_of(r.get("market"))
     by_mk = {}
     for r in reads.values():
         if r.get("player") and r.get("market_key"):
