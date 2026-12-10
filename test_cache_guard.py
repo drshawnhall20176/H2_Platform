@@ -128,7 +128,7 @@ def test_cap_arenas_asks_for_two_heaps_once(monkeypatch):
     lib = _FakeLibc()
     assert CG.cap_arenas(libc=lib) is True
     assert CG.cap_arenas(libc=lib) is True
-    assert lib.calls == [("mallopt", -8, 2)]
+    assert lib.calls == [("mallopt", -8, 2), ("mallopt", -3, 65536), ("mallopt", -1, 131072)]
 
 
 def test_tidy_trims_at_most_once_a_minute(monkeypatch):
