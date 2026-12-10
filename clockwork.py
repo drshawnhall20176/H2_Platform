@@ -46,7 +46,9 @@ WORKFLOWS = ("warm-slates", "settle-results", "capture-closing-lines", "capture-
              "refs",
              # Dec 9: GitHub started Tuesday's recap at 7:21 PM ET instead of 8:47 AM (both crons ~10.5 h late);
              # it posts once a week ("already posted" otherwise), so a dispatch can't double it
-             "weekly-recap")
+             "weekly-recap",
+             # Dec 10: the Capper Filter (4:00 and 6:15 PM ET; the CTO's picks submit from it)
+             "capper-filter")
 # Inputs for a dispatch, where the defaults would change what the run does. A run started by clockwork (GitHub's
 # token) doesn't set off the workflow_run chain the scheduled one would, so morning-brief is dispatched on its own
 # crons -- as "auto" (whatever note is due, never resent), which also runs the morning review when it's due.

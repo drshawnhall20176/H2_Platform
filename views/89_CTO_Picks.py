@@ -58,6 +58,67 @@ for _e in CP.entry_results(_yd):
     st.caption(f"Yesterday's {_e['app']} entry: {_e['hits']} of {_e['hits'] + _e['misses']} hit"
                + (f", {_e['pushes']} push" if _e["pushes"] else "") + (f", {_e['open']} open" if _e["open"] else ""))
 st.divider()
+# Dec 10 (owner): the Capper Filter -- the pro capper's funnel, run at 4:00 and 6:15 PM ET (capper_filter.py). The CTO's
+# daily picks submit from this list, so both always agree.
+import capper_filter as _CF
+import card_links as _CL
+st.markdown("### 🎯 Capper Filter")
+st.caption("The professional capper's funnel over every league's props, refreshed at **4:00 PM** and **6:15 PM ET** "
+           "(after the injury and lineup news). A play survives only if: the sharp books' no-vig chance beats the best "
+           f"price's break-even by {_CF.EDGE_MIN:.0%}+ · the model leans the same way (within {_CF.MODEL_SLACK:.0%} of "
+           f"break-even) · nobody is listed out or questionable · one play per game, at most {_CF.PER_LEAGUE} per league. "
+           "Zero plays in a league is an answer, not a gap. The CTO's picks are taken from this list.")
+_cf_runs = _CF.runs(_today)
+_cf_tot, _cf_yd = CP.ledger_record("2026-12-10", _yd, _CF.KIND), CP.ledger_record(_yd, _yd, _CF.KIND)
+C.record_pair(_cf_tot, _cf_yd, _yd, total_label=f"Filter plays ({C.since_label('2026-12-10')})",
+              total_help="Every play the filter listed, one unit at the price shown when it first appeared, graded "
+                         "from the box score each morning.")
+if not _cf_runs:
+    st.caption("No Capper Filter run yet today — the first is at 4:00 PM ET.")
+else:
+    _labels = [f"{r.get('label')}" for r in _cf_runs]
+    _pick = st.radio("Run", list(range(len(_cf_runs))), index=len(_cf_runs) - 1, horizontal=True,
+                     format_func=lambda i: _labels[i] + (" (latest)" if i == len(_cf_runs) - 1 else ""),
+                     key="cf_run")
+    _run = _cf_runs[_pick]
+    _funnel, _plays, _passes = [], [], []
+    for _sk, _res in (_run.get("leagues") or {}).items():
+        if "error" in _res:
+            _funnel.append({"League": _sk, "Props": "feed error"})
+            continue
+        _s = _res.get("stats") or {}
+        _funnel.append({"League": _sk, "Props": _s.get("props"), "Sharp-priced": _s.get("sharp_priced"),
+                        "Price edge": _s.get("price_edge"), "Model agrees": _s.get("model_agrees"),
+                        "News OK": _s.get("news_ok"), "Plays": len(_res.get("picks") or [])})
+        for _p in _res.get("picks") or []:
+            try:
+                _ko = _dt.fromisoformat(str(_p["kickoff"]).replace("Z", "+00:00")).astimezone(
+                    _pytz.timezone("US/Eastern")).strftime("%-I:%M %p")
+            except Exception:                                   # noqa: BLE001
+                _ko = ""
+            _plays.append({"League": _sk, "sport": _sk, "Time": _ko, "Game": _p.get("game"), "Player": _p.get("player"),
+                           "Pick": f"{_p['side']} {_p['line']:g} {_p['market']}",
+                           "Best price": f"{_p['price']:+d} {_p.get('book') or ''}",
+                           "Needs": f"{_p['break_even']:.1%}", "Sharp books": f"{_p['sharp']:.1%}",
+                           "Model": f"{_p['model']:.1%}" if _p.get("model") is not None
+                           else f"proj {_p.get('projection')} at {_p.get('model_line')}",
+                           "Edge": f"{_p['edge']:+.1%}", "News": _p.get("news")})
+        _passes += [dict(_q, League=_sk) for _q in _res.get("passes") or []]
+    st.markdown(f"**The funnel — {_run.get('label')}**")
+    st.dataframe(_pd.DataFrame(_funnel), hide_index=True, width="stretch")
+    if _plays:
+        st.markdown(f"**Plays — {len(_plays)}** (biggest edge first within each league)")
+        _CL.auto_table(_pd.DataFrame(_plays), key="cf_plays", hide_index=True, width="stretch",
+                       column_config={"sport": None})
+    else:
+        st.info("Nothing cleared every step in this run — no play is the right play.")
+    if _passes:
+        with st.expander(f"Cleared the funnel but left out ({len(_passes)}) — same game or past the cap"):
+            _CL.auto_table(_pd.DataFrame([{"League": _q["League"], "sport": _q["League"], "Player": _q.get("player"),
+                                         "Pick": f"{_q['side']} {_q['line']:g} {_q['market']}",
+                                         "Edge": f"{_q['edge']:+.1%}", "Why": _q.get("why")} for _q in _passes]),
+                           key="cf_passes", hide_index=True, width="stretch", column_config={"sport": None})
+st.divider()
 st.markdown("### 💵 Your money on CTO picks")
 
 sp = CP.split(bets)
