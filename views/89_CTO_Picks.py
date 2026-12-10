@@ -50,7 +50,7 @@ _rows = [dict(r, Type="single") for r in CP.ledger_rows(_today)] + \
         [dict(r, Type=f"{r.get('app')} leg") for r in CP.ledger_rows(_today, CP.KIND_PICKEM)]
 if _rows:
     st.markdown("**Today's CTO picks**")
-    st.dataframe(_pd.DataFrame([{"Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
+    st.dataframe(_pd.DataFrame([{"League": r.get("sport"), "Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
                                  "Price": r.get("price"), "Posted": str(r.get("first_seen") or "")[11:16] + "Z",
                                  "Result": r.get("result") or "open"} for r in _rows]),
                  hide_index=True, width="stretch")
