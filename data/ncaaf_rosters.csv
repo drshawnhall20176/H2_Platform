@@ -15810,6 +15810,6 @@ id,first_name,last_name,name,team,position,year,jersey,height,weight
 5460676,Mickey,Widner,Mickey Widner,Air Force,LS,1,49.0,70.0,175.0
 5460677,Grady,Kinsey,Grady Kinsey,Air Force,RB,1,32.0,,
 5460678,Micheleau,Frederique,Micheleau Frederique,Miami,WR,1,38.0,73.0,175.0
-5478875,Jayden,Gray,Jayden Gray,Air Force,,2026,,,
-5479851,Brayden,DeVito,Brayden DeVito,Air Force,,2026,,,
-5479852,Kalil,Mazone,Kalil Mazone,Air Force,,2026,,,
+5478875,Jayden,Gray,Jayden Gray,Air Force,DB,2026,,,
+5479851,Brayden,DeVito,Brayden DeVito,Air Force,RB,2026,,,
+5479852,Kalil,Mazone,Kalil Mazone,Air Force,RB,2026,,,
