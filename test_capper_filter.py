@@ -24,13 +24,22 @@ def test_price_edge_must_clear_two_points():
     assert [p["player"] for p in out["picks"]] == ["B"] and out["stats"]["price_edge"] == 1
 
 
-def test_model_must_agree_side_and_be_near_break_even():
-    rows = [_row("A", "g1", 0.60, -110), _row("B", "g2", 0.60, -110), _row("C", "g3", 0.60, -110)]
+def test_model_must_agree_side_and_clear_break_even():
+    rows = [_row("A", "g1", 0.60, -110), _row("B", "g2", 0.60, -110), _row("C", "g3", 0.60, -110),
+            _row("D", "g4", 0.60, -110)]
     reads = {("a", "Shots on Goal"): _read(side="Over", chance=0.60),      # model leans Over: out
-             ("b", "Shots on Goal"): _read(chance=0.49),                   # 49% < 52.4% - 2: out
-             ("c", "Shots on Goal"): _read(chance=0.51)}                   # within 2 points: in
+             ("b", "Shots on Goal"): _read(chance=0.49),                   # 49% < 52.4%: out
+             ("c", "Shots on Goal"): _read(chance=0.51),                   # Dec 11: under the break-even is out too
+             ("d", "Shots on Goal"): _read(chance=0.53)}                   # clears 52.4%: in
     out = CF.screen(rows, reads, norm, lambda p: None)
-    assert [p["player"] for p in out["picks"]] == ["C"]
+    assert [p["player"] for p in out["picks"]] == ["D"]
+
+
+def test_tonights_fox_case_is_out():
+    """Dec 11: Fox Under 5.5 Assists at +100 -- sharp 52.4%, model 48.5% on the Under. The model leans Over: no play."""
+    rows = [_row("Fox", "g1", 0.524, 100, line=5.5, market="Assists")]
+    reads = {("fox", "Assists"): _read(chance=0.485, line=5.5, proj=5.86)}
+    assert CF.screen(rows, reads, norm, lambda p: None)["picks"] == []
 
 
 def test_other_line_uses_projection_side():
