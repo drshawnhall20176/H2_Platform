@@ -52,17 +52,39 @@ def test_the_page_is_owner_office_only():
     assert '"Live Calculator"}' in open("streamlit_app.py").read()          # in owner_only_titles
 
 
-def test_the_page_runs():
+def test_the_page_runs(monkeypatch):
     from streamlit.testing.v1 import AppTest
+    import live_calc as LC
+    store = {}
+    monkeypatch.setattr(LC, "load_slots", lambda day, get=None: dict((store.get(LC.SLOTS_KEY) or {}).get("slots") or {}))
     at = AppTest.from_file("views/90_Live_Calculator.py", default_timeout=60)
     at.secrets["AUDIENCE"] = "owner"
     at.run()
-    assert not at.exception
-    for k, v in (("lc_away", "Besiktas"), ("lc_home", "Dubai"), ("lc_clock", "6:22")):
+    assert not at.exception and len(at.tabs) == LC.SLOTS
+    for k, v in (("lc1_away", "Besiktas"), ("lc1_home", "Dubai"), ("lc1_clock", "6:22")):
         at.text_input(key=k).input(v)
-    for k, v in (("lc_pre_spread", -7.6), ("lc_pre_total", 171.6), ("lc_away_score", 22), ("lc_home_score", 34),
-                 ("lc_period", 2), ("lc_ls", -13.5), ("lc_hsp", -120), ("lc_asp", -110)):
+    for k, v in (("lc1_pre_spread", -7.6), ("lc1_pre_total", 171.6), ("lc1_away_score", 22), ("lc1_home_score", 34),
+                 ("lc1_period", 2), ("lc1_ls", -13.5), ("lc1_hsp", -120), ("lc1_asp", -110)):
         at.number_input(key=k).set_value(v)
     at.run()
     assert not at.exception
     assert any("PROJECTED FINAL" in m.value for m in at.markdown)
+    assert at.tabs[1].label == "2 · Besiktas @ Dubai" and at.tabs[0].label == "Game 1"
+
+
+def test_a_games_pre_game_half_is_saved_for_the_day_and_cleared():
+    store = {}
+    get = lambda k, d=None: store.get(k, d)                                    # noqa: E731
+    save = lambda k, v: store.__setitem__(k, v)                                # noqa: E731
+    pre = {"fmt": FIBA, "away": "Besiktas", "home": "Dubai", "pre_spread": -7.6, "pre_total": 171.6,
+           "away_score": 22}                                                   # the live half isn't saved
+    LC.save_slot("2026-12-11", 2, pre, get, save)
+    LC.save_slot("2026-12-11", 0, {"away": "A", "home": "B"}, get, save)
+    got = LC.load_slots("2026-12-11", get)
+    assert got["2"] == {k: pre[k] for k in LC.PRE_FIELDS} and set(got) == {"0", "2"}
+    assert LC.load_slots("2026-12-12", get) == {}                              # a new day starts empty
+    LC.save_slot("2026-12-11", 2, None, get, save)
+    assert set(LC.load_slots("2026-12-11", get)) == {"0"}
+    LC.save_slot("2026-12-11", 0, {"fmt": FIBA}, get, save)                    # only a format left: nothing to keep
+    assert LC.load_slots("2026-12-11", get) == {}
+    assert LC.tab_label(0, None, "B") == "Game 1" and LC.tab_label(3, "A", "B") == "4 · A @ B"
