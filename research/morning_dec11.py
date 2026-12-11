@@ -4,7 +4,7 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import model_store as MS  # noqa: E402
 import pick_ledger as PL  # noqa: E402
-for aud in ("members", "discord", "public", "owner"):
+for aud in ():
     hist = MS.get_setting(f"memory_history:{aud}", None) or []
     if not hist:
         continue
@@ -15,5 +15,5 @@ for sp in ("NBA", "NHL", "NCAAMB", "NFL"):
     got = PL.load("capper", sp, "2026-12-10")
     for r in sorted(got["rows"].values(), key=lambda r: r.get("first_seen") or ""):
         print(f"CAPPER {sp} {r.get('player')} {r.get('side')} {r.get('line')} {r.get('market')} "
-              f"{r.get('price')} -> {r.get('result')} | close {json.dumps(r.get('close'))[:120]}")
+              f"{r.get('price')} -> {r.get('result')} | close {r.get("close_line")} {r.get("close_price")} {r.get("clv_mark")} {r.get("clv_pct")} {r.get("close_src")}")
     print(f"CAPPER {sp} graded_at {got['graded_at']}")
