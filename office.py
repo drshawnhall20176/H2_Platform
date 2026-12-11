@@ -19,6 +19,7 @@ from typing import Optional
 PAGES = {
     "87": "📒 MONEY",  # Dec 5 (owner): every pick record in one table, heads the section
     "89": "📒 MONEY",  # Dec 7 (owner): the CTO's own picks, tracked over time
+    "90": "📒 MONEY",  # Dec 11 (owner): the Live Calculator, for live games in leagues with no feed
     "64": "📒 MONEY", "68": "📒 MONEY", "80": "📒 MONEY", "18": "📒 MONEY", "19": "📒 MONEY", "42": "📒 MONEY", "48": "📒 MONEY", "51": "📒 MONEY",
     "16": "🔍 GRADING & PROOF", "17": "🔍 GRADING & PROOF", "40": "🔍 GRADING & PROOF", "41": "🔍 GRADING & PROOF",
     "56": "🔍 GRADING & PROOF", "65": "🔍 GRADING & PROOF",

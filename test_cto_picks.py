@@ -42,7 +42,8 @@ def test_page_renders(monkeypatch):
 def test_registered_office_only():
     import office as OF
     assert OF.is_office_page("89")
-    assert '"CTO Picks"}' in open("streamlit_app.py").read()
+    src = open("streamlit_app.py").read()
+    assert '"CTO Picks"}' in src or '"CTO Picks",' in src[src.index("owner_only_titles"):src.index("owner_only_titles") + 2000]
 
 
 def test_fix_fields_result():
