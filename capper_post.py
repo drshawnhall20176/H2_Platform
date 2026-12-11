@@ -1,7 +1,8 @@
 """capper_post.py -- Dec 11 (owner: "Let's do the Capper posts to Discord now so the members get used to it ... the
 initial posts and any revisions when they run").
 
-The Capper Filter (capper_filter.py) runs at 4:00 PM and 6:15 PM ET. After each run this posts to the Discord channel
+The Capper Filter (capper_filter.py) runs at 4:00 PM and 6:15 PM ET, plus 10:50 AM on weekends for the noon games
+(Dec 11). After each run this posts to the Discord channel
 (DISCORD_WEBHOOK_URL):
 
   * the FIRST run of the day posts the card: the record so far leads it (wins and losses, 1 unit a play at the posted
@@ -166,7 +167,7 @@ def card_text(day: str, run: Dict, rec: Dict, yesterday: str, y_rows: Sequence[D
             lines += [play_line(p) for p in plays if p["sport"] == sk]
             lines.append("")
         lines.append("Bet them early: the edge is the price now, and it tends to move toward these plays by game "
-                     "time. A 6:15 PM check posts anything that changes.")
+                     "time. Later checks today post anything that changes.")
     lines += ["Every play is saved before its game and graded the next morning — wins and losses, in this channel.",
               f"_{AT.DISCLAIMER}_"]
     return "\n".join(lines)
@@ -190,7 +191,7 @@ def update_text(day: str, run: Dict, posted_keys: Sequence[str], posted_plays: S
                      "on the record)")
         lines += [f"{SPORT_ICON.get(p['sport'], '•')} " + play_line(p).lstrip("• ") for p in dropped]
         lines.append("")
-    lines.append("Everything else from the 4:00 card stands.")
+    lines.append("Everything else from today's card stands.")
     return "\n".join(lines)
 
 

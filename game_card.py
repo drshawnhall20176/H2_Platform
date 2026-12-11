@@ -173,7 +173,8 @@ def meters_html(g: Dict) -> str:
     return out
 
 
-def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc", day: Optional[str] = None) -> None:
+def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc", day: Optional[str] = None,
+           w: Optional[Dict] = None) -> None:
     """Draw the card. `props`: H2's player picks in this game (board rows), each can open its player card. `day`:
     the slate date, for football's weather under the lines."""
     import streamlit as st
@@ -212,6 +213,11 @@ def render(g: Dict, props: Optional[List[Dict]] = None, key: str = "gc", day: Op
     st.caption("The dashed teal zone on the first meter is the close-gap rule: the model within 2 points of the "
                "market's spread. Blowout risk is simulated around the market's spread and total; in a likely blowout "
                "starters can sit late. Last meetings are context only — tested, they add nothing to the chances.")
+    if w is not None:                                           # Dec 11 (owner): log it right under H2's read, not
+        try:                                                    # at the bottom of the card under all the research
+            _log_boxes(g, w, day or "", key)
+        except Exception:                                       # noqa: BLE001 -- the card never breaks on the log box
+            pass
     props = [p for p in props or [] if p.get("player") or p.get("Player")]
     if props:
         import player_card as PC
@@ -637,7 +643,7 @@ def render_extras(g: Dict, w: Dict, day: str, key: str, soft_spots: bool = True)
             _sgp_tool(g.get("away") or "", g.get("home") or "", day, key)
         except Exception:                                       # noqa: BLE001
             pass
-    _log_boxes(g, w, day, key)
+    # Dec 11: the log boxes moved up under H2's read (render(..., w=)) -- none here
 
 
 def render_soft_spots(g: Dict, w: Dict, day: str) -> None:

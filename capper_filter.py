@@ -173,7 +173,37 @@ def summary(result: Dict) -> str:
     return "\n".join(parts)
 
 
+LATE_MIN = 60                  # a scheduled run that starts this late skips itself
+
+
+def minutes_late(cron: str, now: Optional[datetime] = None) -> Optional[float]:
+    """How late a scheduled run started against its cron slot ("M H * * ..." in UTC); None when it can't tell.
+    Dec 11: GitHub started the Dec 10 6:15 PM run at 7:02 AM the next morning -- a stray run under the wrong day."""
+    try:
+        minute, hour = (int(x) for x in str(cron).split()[:2])
+    except (TypeError, ValueError):
+        return None
+    now = now or datetime.now(timezone.utc)
+    slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if slot > now:
+        slot -= timedelta(days=1)
+    return (now - slot).total_seconds() / 60
+
+
+def _output(name: str, value: str) -> None:
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a") as f:
+            f.write(f"{name}={value}\n")
+
+
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     lab = sys.argv[1] if len(sys.argv) > 1 else None
+    late = minutes_late(os.environ.get("SCHEDULE") or "") if os.environ.get("SCHEDULE") else None
+    if late is not None and late > LATE_MIN:
+        print(f"scheduled run started {late:.0f} min after its slot ({os.environ.get('SCHEDULE')}): skipped")
+        _output("ran", "false")
+        sys.exit(0)
     print(summary(run(label=lab)))
+    _output("ran", "true")
