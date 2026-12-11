@@ -10,11 +10,6 @@ for sp in ("NBA", "NHL"):
 eng = sports.get("NFL").engine
 res = eng.get_player_results("2026-12-10") or {}
 print("NFL results", len(res))
-for pid, r in res.items():
-    if not isinstance(r, dict):
-        continue
-    if str(r.get("team", "")).upper() in ("MIN", "NE") or any(k in r for k in ("rush_yds", "rec_yds", "rec")):
-        keep = {k: v for k, v in r.items() if k in ("name", "team", "rush_yds", "rec_yds", "rec", "receptions",
-                                                     "rushing_yards", "receiving_yards")}
-        if keep.get("team") in (None, "MIN", "NE") or True:
-            print("BOX", keep)
+for pid, r in sorted(res.items(), key=lambda kv: -(kv[1].get("rushing_yards", 0) + kv[1].get("receiving_yards", 0))):
+    if r.get("rushing_yards") or r.get("receiving_yards"):
+        print(f"BOX {r.get('name')} rush {r.get('rushing_yards'):g} rec {r.get('receptions'):g} recyds {r.get('receiving_yards'):g}")
