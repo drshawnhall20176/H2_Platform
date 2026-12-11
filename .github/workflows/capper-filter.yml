@@ -12,6 +12,10 @@ on:
       label:
         description: "Run label shown on the page (optional)"
         required: false
+      post:
+        description: "Also post this run to Discord (scheduled runs always post)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,3 +41,11 @@ jobs:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           LABEL: ${{ inputs.label }}
         run: python capper_filter.py "$LABEL"
+      # Dec 11 (owner: "do the Capper posts to Discord now ... the initial posts and any revisions"): the day's first
+      # run posts the card (record first); a later run posts only what changed (capper_post.py)
+      - name: Post to Discord
+        if: github.event_name == 'schedule' || inputs.post
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python capper_post.py post
