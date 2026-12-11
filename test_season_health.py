@@ -73,3 +73,15 @@ def test_an_overnight_scan_is_not_late_before_the_first_morning_scan():
     assert early["NBA long-shot scan"]["status"] == "ok" and "next scan after 9 AM" in early["NBA long-shot scan"]["note"]
     late = rows_at(datetime(2026, 12, 11, 15, 0, tzinfo=timezone.utc))              # 10 AM ET
     assert late["NBA long-shot scan"]["status"] == "stale"
+
+
+def test_yesterdays_rule_refit_is_current_before_the_morning_jobs():
+    """Dec 11: the rule scoreboard refits ~6:40 AM ET, so at 5:38 AM yesterday's refit read yellow with nothing late."""
+    def row_at(now):
+        store = {"rules:scoreboard": {"day": "2026-12-10"}, "shutoff:status": {"day": "2026-12-11"}}
+        return {r["name"]: r for r in SH.checks(
+            now=now, get=lambda k, d=None: store.get(k, d), review=lambda sp, d: True, rss=lambda: 500.0,
+            in_season=lambda sp: False, has_games=lambda sp, d: True, fit_dates=lambda: [],
+            file_mtime=lambda p: None, pickem_app="pick6")}["Rule scoreboard"]
+    assert row_at(datetime(2026, 12, 11, 10, 38, tzinfo=timezone.utc))["status"] == "ok"      # 5:38 AM ET
+    assert row_at(datetime(2026, 12, 11, 15, 0, tzinfo=timezone.utc))["status"] == "stale"   # 10 AM ET
