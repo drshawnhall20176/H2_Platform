@@ -16,6 +16,11 @@ Log itself. quick_log.py already populates player_id on every bet it logs, so th
 its own for new bets going forward — it does not (and should not) reach backward and modify a
 bet just because a plausible name match exists.
 
+Dec 11: one exception, kept narrow. NBA / NHL / college box scores carry no names, so a bet typed into the Bet Log by
+name never settled at all (the form promised it would). Such a bet now settles from the day's kickoff snapshots graded
+against the box scores (_name_actuals) -- the same actuals the model's own pick records are graded with -- only for
+players the model posted that day, never for a name seen on two teams, and never on a result exactly on the line.
+
 Only ever settles "win" or "loss" -- grade_play's own docstring is explicit that a .5 line
 structurally cannot push, and virtually every market this platform's own build_best_bets
 produces uses .5 lines for exactly that reason. A push is never fabricated; if a market's line
@@ -85,6 +90,48 @@ def _ids_by_name(bets: List[Dict], results: Dict) -> Dict[str, object]:
     return out
 
 
+def _name_actuals(sport_key: str, date_str: str) -> Dict[Tuple[str, str], float]:
+    """Dec 11: {(player name, market): actual} from the day's kickoff snapshots, graded against the box scores by the
+    Postgame Review -- the same actuals the model's own pick records are graded with (pick_ledger.prop_actuals).
+    NBA / NHL / college box scores are keyed by player ID with no name, so a bet typed into the Bet Log by name never
+    settled; this is its name match. Only players the model posted that day are covered, and a name seen on two
+    teams is dropped rather than guessed."""
+    import model_store as MS
+    import pick_records as PRK
+    import postgame as PG
+    import props_engine as PE
+    snaps = MS.load_snapshots(sport_key, [date_str])
+    if not snaps:
+        return {}
+    res = PG.fetch_results(sport_key, date_str, sorted({(s["team"], s["opp"]) for s in snaps}))
+    teams: Dict[str, set] = {}
+    acts: Dict[Tuple[str, str], float] = {}
+    for g in PG.grade(snaps, res):
+        if g.get("actual") is None:
+            continue
+        nm = PE.norm_name(g.get("player") or "")
+        teams.setdefault(nm, set()).add(g.get("team"))
+        acts[(nm, PRK.COMBO_KEY.get(g.get("market"), g.get("market")))] = float(g["actual"])
+    return {k: v for k, v in acts.items() if len(teams[k[0]]) == 1}
+
+
+def settle_by_name(bet: Dict, actuals: Dict[Tuple[str, str], float]) -> Optional[str]:
+    """win / loss for an Over / Under bet from the name-keyed actuals; None when the player or market isn't there, the
+    side isn't Over / Under, or the result lands exactly on the line (left for a hand settlement, never guessed)."""
+    import pick_records as PRK
+    import props_engine as PE
+    if bet.get("side") not in ("Over", "Under") or bet.get("line") is None or not bet.get("player"):
+        return None
+    mk = PRK.COMBO_KEY.get(bet.get("market"), bet.get("market"))
+    act = actuals.get((PE.norm_name(bet["player"]), mk))
+    if act is None:
+        return None
+    line = float(bet["line"])
+    if act == line:
+        return None
+    return "win" if (act > line) == (bet["side"] == "Over") else "loss"
+
+
 def settle_for_sport(sport_key: str, sport_bets: List[Dict]) -> Dict:
     """Settle one sport's open bets. Groups by slate_date (one get_player_results call per real
     date present among these bets, not one call per bet) since a real slate reuses the same date
@@ -114,11 +161,23 @@ def settle_for_sport(sport_key: str, sport_bets: List[Dict]) -> Dict:
         if not results:
             continue   # that date's games aren't final yet -- a later run will catch it
         known = _ids_by_name(date_bets, results)
+        named = None
         for b in date_bets:
             if b.get("player_id") is None:
                 pid = known.get(_norm(b.get("player")))
                 if pid is None:
-                    skipped_no_player_id.append(b["id"])
+                    if named is None and b.get("player") and b.get("side") in ("Over", "Under"):
+                        # Dec 11: once per date, only when a bet needs it
+                        try:
+                            named = _name_actuals(sport_key, date_str)
+                        except Exception as ex:                 # noqa: BLE001
+                            print(f"  (name match unavailable {sport_key} {date_str}: {type(ex).__name__})")
+                            named = {}
+                    by_name = settle_by_name(b, named or {})
+                    if by_name is not None:
+                        settled[b["id"]] = by_name
+                    else:
+                        skipped_no_player_id.append(b["id"])
                     continue
                 b = dict(b, player_id=pid)
             result = settle_bet(b, results)

@@ -219,3 +219,40 @@ def test_roll_tickets_decides_parlays_whose_legs_settled(monkeypatch):
     monkeypatch.setattr(S.B, "ticket_settlements", lambda bets: [{"id": 516, "ticket": "NBA 3-leg Nov 5", "result": "win"}])
     monkeypatch.setattr(S.B, "update_bet", lambda i, **kw: updates.append((i, kw)))
     assert S.roll_tickets() == 1 and updates == [(516, {"result": "win"})]
+
+
+def test_nba_nhl_bets_without_id_settle_by_name(monkeypatch):
+    """Dec 11: NBA / NHL box scores carry no names, so a bet typed in by name never settled. It now settles from the
+    day's graded snapshots; a player the model didn't post, a non Over/Under side, and a result on the line stay open."""
+    class Eng:
+        @staticmethod
+        def get_player_results(date_str):
+            return {3134907: {"fg3m": 3.0}}                     # ID-keyed, no names
+
+    class Sp:
+        engine = Eng
+
+    monkeypatch.setattr(S.sports, "get", lambda k: Sp)
+    calls = []
+    monkeypatch.setattr(S, "_name_actuals", lambda sp, d: calls.append(d) or {
+        ("ayo dosunmu", "Threes Made"): 2.0, ("aaron nesmith", "Threes Made"): 2.0, ("vince dunn", "Shots on Goal"): 3.0})
+    bets = [{"id": 1, "slate_date": "2026-12-10", "player": "Ayo Dosunmu", "player_id": None,
+             "market": "Threes Made", "side": "Under", "line": 2.5},
+            {"id": 2, "slate_date": "2026-12-10", "player": "Aaron Nesmith", "player_id": None,
+             "market": "Threes Made", "side": "Under", "line": 1.5},
+            {"id": 3, "slate_date": "2026-12-10", "player": "Vince Dunn", "player_id": None,
+             "market": "Shots on Goal", "side": "Over", "line": 3},       # exactly on the line: left open
+            {"id": 4, "slate_date": "2026-12-10", "player": "Not Posted", "player_id": None,
+             "market": "Points", "side": "Over", "line": 9.5}]
+    rep = S.settle_for_sport("NBA", bets)
+    assert rep["settled"] == {1: "win", 2: "loss"}
+    assert rep["skipped_no_player_id"] == [3, 4]
+    assert calls == ["2026-12-10"]                              # one lookup per date
+
+
+def test_settle_by_name_needs_over_under_and_player():
+    acts = {("jane doe", "Points"): 12.0}
+    assert S.settle_by_name({"player": "Jane Doe", "market": "Points", "side": "Over", "line": 10.5}, acts) == "win"
+    assert S.settle_by_name({"player": "Jane Doe", "market": "Points", "side": "Yes", "line": 10.5}, acts) is None
+    assert S.settle_by_name({"player": None, "market": "Points", "side": "Over", "line": 10.5}, acts) is None
+    assert S.settle_by_name({"player": "Jane Doe", "market": "Points", "side": "Over", "line": None}, acts) is None
