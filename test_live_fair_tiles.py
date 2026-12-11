@@ -1,0 +1,31 @@
+"""Dec 11 (owner: "the fair live projections are non-descript and can be easily missed"): the Live Games card shows
+the projected final and the fair live spread / total as tiles, each beside the book's live line."""
+
+
+def _helpers():
+    src = open("views/54_Live_Games.py").read()
+    ns = {}
+    exec(src[src.index("def book_lines"):src.index("def _bets_table")], ns)
+    return ns["book_lines"], ns["fair_tiles"]
+
+
+BETS = [{"bet": "Dubai Basketball -16.5"}, {"bet": "Dubai Basketball to win"}, {"bet": "Over 170.5"},
+        {"bet": "Under 170.5"}, {"bet": "Besiktas Fuzul Istanbul +16.5"}]
+G = {"home": "Dubai Basketball", "away": "Besiktas Fuzul Istanbul"}
+
+
+def test_book_lines_read_the_live_bets():
+    book_lines, _ = _helpers()
+    assert book_lines(BETS, "Dubai Basketball") == (-16.5, 170.5)
+    assert book_lines(BETS, "Besiktas Fuzul Istanbul") == (16.5, 170.5)       # the same line, from the other side
+    assert book_lines([], "x") == (None, None)
+
+
+def test_tiles_show_the_fair_numbers_beside_the_book():
+    _, fair_tiles = _helpers()
+    t = fair_tiles(G, {"bets": BETS, "fair_spread": -19, "fair_total": 171}, 95, 76)
+    assert [x["value"] for x in t] == ["95–76", "Dubai Basketball -19", "171"]
+    assert "book Dubai Basketball -16.5" in t[1]["label"] and "book 170.5" in t[2]["label"]
+    t = fair_tiles(G, {"bets": [], "fair_spread": 4.5, "fair_total": 150}, 70, 74)   # away favored, no live line
+    assert t[0]["value"] == "74–70" and "Besiktas" in t[0]["label"].split("·")[1].split(" over ")[0]
+    assert t[1]["value"] == "Besiktas Fuzul Istanbul -4.5" and "book" not in t[1]["label"]
