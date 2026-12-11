@@ -7,6 +7,8 @@ on:
   schedule:
     - cron: "0 21 * * *"      # 4:00 PM ET (EST)
     - cron: "15 23 * * *"     # 6:15 PM ET (EST)
+    # Dec 11 (owner): weekends add a late-morning run for the noon college games and the 1 PM NFL games
+    - cron: "50 15 * * 6,0"   # 10:50 AM ET (EST), Saturday and Sunday
   workflow_dispatch:
     inputs:
       label:
@@ -36,15 +38,18 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Run the Capper Filter
+        id: filter
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           LABEL: ${{ inputs.label }}
+          # Dec 11: a scheduled run GitHub starts over an hour late skips itself (capper_filter.minutes_late)
+          SCHEDULE: ${{ github.event.schedule }}
         run: python capper_filter.py "$LABEL"
       # Dec 11 (owner: "do the Capper posts to Discord now ... the initial posts and any revisions"): the day's first
       # run posts the card (record first); a later run posts only what changed (capper_post.py)
       - name: Post to Discord
-        if: github.event_name == 'schedule' || inputs.post
+        if: (github.event_name == 'schedule' && steps.filter.outputs.ran == 'true') || inputs.post
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
