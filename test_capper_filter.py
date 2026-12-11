@@ -60,3 +60,21 @@ def test_record_kind_is_graded():
     import pick_ledger as PL
     import inspect
     assert "capper" in inspect.signature(PL.grade_day).parameters["kinds"].default
+
+
+def test_a_scheduled_run_that_starts_over_an_hour_late_skips_itself():
+    """Dec 11: GitHub started the Dec 10 6:15 PM run at 7:02 AM the next morning. A run that late skips itself."""
+    from datetime import datetime, timezone
+    import capper_filter as CF
+    on_time = datetime(2026, 12, 11, 23, 22, tzinfo=timezone.utc)            # 6:22 PM ET, 7 min after 23:15
+    assert round(CF.minutes_late("15 23 * * *", on_time)) == 7
+    stray = datetime(2026, 12, 11, 12, 2, tzinfo=timezone.utc)               # 7:02 AM ET, the next morning
+    assert CF.minutes_late("15 23 * * *", stray) > CF.LATE_MIN
+    weekend = datetime(2026, 12, 12, 16, 5, tzinfo=timezone.utc)             # Saturday 11:05 AM ET
+    assert round(CF.minutes_late("50 15 * * 6,0", weekend)) == 15
+    assert CF.minutes_late("not a cron") is None
+
+
+def test_the_weekend_morning_run_is_scheduled():
+    src = open(".github/workflows/capper-filter.yml").read()
+    assert '"50 15 * * 6,0"' in src and "steps.filter.outputs.ran == 'true'" in src
