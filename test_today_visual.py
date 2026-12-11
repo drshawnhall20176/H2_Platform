@@ -394,12 +394,19 @@ def test_game_card_extras_render_and_offer_owner_log_boxes(monkeypatch):
                                                  "def": {"Duke Blue Devils": 1.0, "Army Black Knights": 0.0}})
         w = dict(_game(), bet_market="Spread")
         g = GC.build(w)
+        GC.render(g, [], key="t", day="2026-11-25", w=w)
+        import streamlit as st
+        st.markdown("END-OF-READ")
         GC.render_extras(g, w, "2026-11-25", "t")
     at = AppTest.from_function(app, default_timeout=60).run()
     assert not at.exception
     assert any("Scoring — our model" in m.value for m in at.markdown) and any("Offense" in m.value for m in at.markdown)
     labels = [c.label for c in at.checkbox]
     assert any(l.startswith("📏 Line pick") for l in labels) and any(l.startswith("Winner pick") for l in labels)
+    # Dec 11 (owner): the log boxes sit under H2's read, above the research -- not at the bottom of the card
+    md = [m.value for m in at.markdown]
+    assert md.index("**Log it** (only you see this)") < md.index("END-OF-READ")
+    assert md.count("**Log it** (only you see this)") == 1
 
 
 def test_line_moves_biggest_first_with_direction():
@@ -591,3 +598,13 @@ def test_no_prop_card_renders(monkeypatch):
     stat = [p for p in at.pills if p.label == "Stat"][0]
     assert stat.value == "pts" and "Pts+Reb+Ast" in stat.options
     assert [p for p in at.pills if p.label == "Games shown"][0].options == ["L5", "L10", "L20"]
+
+
+def test_player_card_log_box_sits_under_the_read():
+    """Dec 11 (owner): on the player card the log box comes right after the read, before the context, matchup, news
+    and long shots -- decide and log on one screen."""
+    import inspect
+    import player_card as PC
+    src = inspect.getsource(PC.render)
+    assert src.index('st.markdown("**The read**")') < src.index("log_box(p, sport)") < src.index("PCX.render(p, sport)")
+    assert src.count("log_box(p, sport)") == 1
