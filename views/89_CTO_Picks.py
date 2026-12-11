@@ -50,10 +50,12 @@ _rows = [dict(r, Type="single") for r in CP.ledger_rows(_today)] + \
         [dict(r, Type=f"{r.get('app')} leg") for r in CP.ledger_rows(_today, CP.KIND_PICKEM)]
 if _rows:
     st.markdown("**Today's CTO picks**")
-    st.dataframe(_pd.DataFrame([{"League": r.get("sport"), "Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
-                                 "Price": r.get("price"), "Posted": str(r.get("first_seen") or "")[11:16] + "Z",
-                                 "Result": r.get("result") or "open"} for r in _rows]),
-                 hide_index=True, width="stretch")
+    import card_links as _CLt                                   # Dec 11 (owner): a CTO pick opens its player card
+    _CLt.auto_table(_pd.DataFrame([{"League": r.get("sport"), "sport": r.get("sport"), "Player": r.get("player"),
+                                    "Market": r.get("market"), "Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
+                                    "Price": r.get("price"), "Posted": str(r.get("first_seen") or "")[11:16] + "Z",
+                                    "Result": r.get("result") or "open"} for r in _rows]),
+                    key="cto_today", hide_index=True, width="stretch", column_config={"sport": None, "Player": None, "Market": None})
 for _e in CP.entry_results(_yd):
     st.caption(f"Yesterday's {_e['app']} entry: {_e['hits']} of {_e['hits'] + _e['misses']} hit"
                + (f", {_e['pushes']} push" if _e["pushes"] else "") + (f", {_e['open']} open" if _e["open"] else ""))
@@ -96,7 +98,8 @@ else:
                     _pytz.timezone("US/Eastern")).strftime("%-I:%M %p")
             except Exception:                                   # noqa: BLE001
                 _ko = ""
-            _plays.append({"League": _sk, "sport": _sk, "Time": _ko, "Game": _p.get("game"), "Player": _p.get("player"),
+            _plays.append({"League": _sk, "sport": _sk, "Market": _p.get("market"),   # Dec 11: card opens on this prop
+                           "Time": _ko, "Game": _p.get("game"), "Player": _p.get("player"),
                            "Pick": f"{_p['side']} {_p['line']:g} {_p['market']}",
                            "Best price": f"{_p['price']:+d} {_p.get('book') or ''}",
                            "Needs": f"{_p['break_even']:.1%}", "Sharp books": f"{_p['sharp']:.1%}",
@@ -109,7 +112,7 @@ else:
     if _plays:
         st.markdown(f"**Plays — {len(_plays)}** (biggest edge first within each league)")
         _CL.auto_table(_pd.DataFrame(_plays), key="cf_plays", hide_index=True, width="stretch",
-                       column_config={"sport": None})
+                       column_config={"sport": None, "Market": None})
     else:
         st.info("Nothing cleared every step in this run — no play is the right play.")
     if not _passes:
@@ -117,9 +120,10 @@ else:
     else:
         with st.expander(f"Cleared the funnel but left out ({len(_passes)}) — same game or past the cap"):
             _CL.auto_table(_pd.DataFrame([{"League": _q["League"], "sport": _q["League"], "Player": _q.get("player"),
-                                         "Pick": f"{_q['side']} {_q['line']:g} {_q['market']}",
+                                         "Market": _q.get("market"), "Pick": f"{_q['side']} {_q['line']:g} {_q['market']}",
                                          "Edge": f"{_q['edge']:+.1%}", "Why": _q.get("why")} for _q in _passes]),
-                           key="cf_passes", hide_index=True, width="stretch", column_config={"sport": None})
+                           key="cf_passes", hide_index=True, width="stretch",
+                           column_config={"sport": None, "Market": None})
 st.divider()
 st.markdown("### 💵 Your money on CTO picks")
 
@@ -162,16 +166,21 @@ for b in sorted(cto, key=lambda x: str(x.get("slate_date") or ""), reverse=True)
     rows.append({"Date": str(b.get("slate_date") or "")[:10], "Pick": BL._ticket(b) or BL.bet_label(b),
                  "Book": b.get("book") or "", "Odds": b.get("entry_odds"), "Stake": b.get("stake"),
                  "Legs hit": f"{lw} of {len(lg)}" if lg else "", "Result": BL._result(b) or "open",
-                 "P&L": BL.bet_pnl(b), "Real money": "yes" if b.get("is_real_bet") not in (False, 0) else "paper"})
-st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
-             column_config={"P&L": st.column_config.NumberColumn(format="$%+.2f"),
-                            "Stake": st.column_config.NumberColumn(format="$%.2f")})
+                 "P&L": BL.bet_pnl(b), "Real money": "yes" if b.get("is_real_bet") not in (False, 0) else "paper",
+                 "Player": None if head else b.get("player"), "Market": None if head else b.get("market"),
+                 "Game": b.get("game"), "sport": b.get("sport")})
+import card_links as _CLm                                       # Dec 11 (owner): every pick row opens its card
+_CLm.auto_table(pd.DataFrame(rows), key="cto_money", hide_index=True, width="stretch",
+                column_config={"P&L": st.column_config.NumberColumn(format="$%+.2f"),
+                               "Stake": st.column_config.NumberColumn(format="$%.2f"),
+                               "Player": None, "Market": None, "sport": None})
 
 for b in [x for x in cto if BL.is_parlay_header(x)][:10]:
     lg = CP.legs_of(bets, BL._ticket(b))
     with st.expander(f"{BL._ticket(b)} · {str(b.get('slate_date') or '')[:10]} · {BL._result(b) or 'open'}"):
-        st.dataframe(pd.DataFrame([{"Player": x.get("player"), "Market": x.get("market"), "Side": x.get("side"),
-                                    "Line": x.get("line"), "Result": BL._result(x) or "open"} for x in lg]),
-                     hide_index=True, width="stretch")
+        _CLm.auto_table(pd.DataFrame([{"Player": x.get("player"), "Market": x.get("market"), "Side": x.get("side"),
+                                       "Line": x.get("line"), "Result": BL._result(x) or "open", "Game": x.get("game"),
+                                       "sport": x.get("sport")} for x in lg]),
+                        key=f"cto_legs_{b.get('id')}", hide_index=True, width="stretch", column_config={"sport": None})
         if b.get("notes"):
             st.caption(str(b.get("notes")))

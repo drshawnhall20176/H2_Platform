@@ -14,8 +14,7 @@ LEGACY = re.compile(r"^\d+_")
 EXEMPT = {
     ("views/90_Live_Calculator.py", "editor"): (1, "the owner's typed-in live lines for a game in a league with no feed -- "
                                                    "the platform has no player or game card for it"),
-    ("views/89_CTO_Picks.py", "dataframe"): (4, "the CTO's own tickets and their legs -- bets, not tonight's board; "
-                                             "the Capper Filter's funnel counts (leagues, no players)"),
+    ("views/89_CTO_Picks.py", "dataframe"): (1, "the Capper Filter's funnel counts (leagues, no players)"),
     ("views/10_Hot_Hand_Engine.py", "own-select"): (1, "King of the Court table: a tap already opens the player card"),
     ("views/38_Position_Matchups.py", "own-select"): (3, "taps already open the matchup / player card"),
     ("log_ui.py", "own-select"): (1, "tick-to-log table; picker_for under it opens the cards"),

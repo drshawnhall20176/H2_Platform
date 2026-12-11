@@ -290,6 +290,7 @@ def _entry_box():
             st.markdown(f"- **{x['player']}** {x['side']} {x['app_line']:g} {x['market']}{_px} — "
                         f"**{x['chance']:.0%}** (books at {x['book_line']:g}) · {x['sport']} · {x.get('game') or ''} · "
                         f"{PK.start_label(x.get('kickoff'), _today)}")
+        __import__("card_links").list_picker(entry, key="pk_entry_card")   # Dec 11 (owner): each leg opens its card
         if st.button(f"➕ Use this entry", key="pk_use_entry", help="Put these picks in your entry below"):
             for x in entry:
                 PS.add(x, app)
