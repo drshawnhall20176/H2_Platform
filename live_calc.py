@@ -123,3 +123,44 @@ def bet_fields(b: Dict, home: str, away: str, day: str, stake: float, real: bool
             "entry_odds_source": "manual", "model_prob": round(float(b["chance"]), 4), "stake": float(stake),
             "is_real_bet": bool(real), "book": book, "category": B.default_category("INTL", from_model=True),
             "notes": f"{TAG}:{FORMATS.get(fmt, fmt)} · {state}"}
+
+
+# --------------------------------------------------------------------------- five games, pre-loaded (Dec 11)
+# Owner: "right now I am only able to live calculate 1 game at a time ... could we have the ability to populate at least
+# 5 games? that way we can preload the game data". Each game's pre-game half (format, teams, pre-game spread / total) is
+# saved as it's typed, so a slate loaded before tip-off survives a reload or the Office locking; the live half (score,
+# clock, live lines) changes every minute and stays on the page. A new day starts empty.
+SLOTS = 5
+PRE_FIELDS = ("fmt", "away", "home", "pre_spread", "pre_total")
+SLOTS_KEY = "live_calc:slots"
+
+
+def load_slots(day: str, get=None) -> Dict[str, Dict]:
+    """{"0": {fmt, away, home, pre_spread, pre_total}, ...} saved for `day`; {} on another day or on any error."""
+    try:
+        if get is None:
+            import model_store as MS
+            get = MS.get_setting
+        rec = get(SLOTS_KEY, None) or {}
+    except Exception:                                           # noqa: BLE001 -- the page works without it
+        return {}
+    return dict(rec.get("slots") or {}) if rec.get("day") == day else {}
+
+
+def save_slot(day: str, i: int, data: Optional[Dict], get=None, save=None) -> None:
+    """Saves one game's pre-game half (None clears it). Other games saved today are kept."""
+    try:
+        import model_store as MS
+        slots = load_slots(day, get)
+        clean = {k: (data or {}).get(k) for k in PRE_FIELDS}
+        if data is None or not any(v not in (None, "") for k, v in clean.items() if k != "fmt"):
+            slots.pop(str(i), None)
+        else:
+            slots[str(i)] = clean
+        (save or MS.save_setting)(SLOTS_KEY, {"day": day, "slots": slots})
+    except Exception:                                           # noqa: BLE001
+        pass
+
+
+def tab_label(i: int, away: Optional[str], home: Optional[str]) -> str:
+    return f"{i + 1} · {away} @ {home}" if away and home else f"Game {i + 1}"
