@@ -160,6 +160,11 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
                                 f"{'AM' if FIRST_SCAN_HOUR < 12 else 'PM'})"))
                 continue
             r = _fresh(f"{sp} long-shot scan", rec.get("at"), now, timedelta(hours=4), "scanned")
+            if r["status"] == "stale" and et.hour < FIRST_SCAN_HOUR:
+                # Dec 11: GitHub started the 10:41 PM scan at 1:09 AM, so "today" had a scan by 5 AM -- 4 hours old
+                # with nothing due until morning. Before the first scan an old overnight scan is normal, not late.
+                r["status"] = "ok"
+                r["note"] += f" · next scan after {FIRST_SCAN_HOUR % 12 or 12} {'AM' if FIRST_SCAN_HOUR < 12 else 'PM'}"
             if rec and not rec.get("games"):
                 r["note"] += " · no games left to scan"
             out.append(r)
