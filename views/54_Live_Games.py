@@ -129,9 +129,10 @@ def fair_tiles(g, r, fh: float, fa: float):
     fav = home if fs <= 0 else away
     return [
         {"icon": "🏁", "value": f"{hi:.0f}–{lo:.0f}", "label": f"PROJECTED FINAL · {lead} over {other}"},
-        {"icon": "📐", "value": f"{fav} {-abs(fs):g}",
-         "label": "FAIR LIVE SPREAD" + ("" if bs is None else
-                                        f" · book {home if bs <= 0 else away} {-abs(bs):g}")},
+        # Dec 11: the team in the label, the number in the tile -- a long name broke mid-word in the big type
+        {"icon": "📐", "value": f"{-abs(fs):g}",
+         "label": f"FAIR LIVE SPREAD · {fav}" + ("" if bs is None else
+                                                 f" · book {home if bs <= 0 else away} {-abs(bs):g}")},
         {"icon": "🔢", "value": f"{float(r['fair_total']):g}",
          "label": "FAIR LIVE TOTAL" + ("" if bt is None else f" · book {bt:g}")},
     ]
