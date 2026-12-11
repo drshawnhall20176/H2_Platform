@@ -782,6 +782,12 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
                            f"{sh['needed']:.1%} its price needs to break even.")
         except Exception:                                       # noqa: BLE001
             pass
+    # Dec 11 (owner, "please check placement on the players tab as well"): the log box sits right under the read --
+    # decide and log on one screen -- not at the bottom under the context, matchup, news and long shots
+    try:                                                        # Nov 25: log it from the card (owner build only)
+        log_box(p, sport)
+    except Exception:                                           # noqa: BLE001 -- the card never breaks on the log box
+        pass
     if extras:                                                  # Nov 25 (owner): the Players tab's context, merged in
         try:
             import player_context as PCX
@@ -817,10 +823,6 @@ def render(p: Dict, sport: str, bet: str = "", kpis: Optional[List[Dict]] = None
         st.caption(f"**Game:** {p.get('Game')} · Blowout risk {blow} — starters can sit late in a blowout, which "
                    "hurts Overs and helps Unders.")
     except Exception:                                           # noqa: BLE001
-        pass
-    try:                                                        # Nov 25: log it from the card (owner build only)
-        log_box(p, sport)
-    except Exception:                                           # noqa: BLE001 -- the card never breaks on the log box
         pass
 
 
