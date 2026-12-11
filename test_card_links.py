@@ -143,9 +143,9 @@ def test_list_picker_opens_a_listed_pick_once(monkeypatch):
         import streamlit as st
         import card_links as CL
         opened = st.session_state.setdefault("opened", [])
-        CL.open_any = lambda row: opened.append((row.get("_card"), row.get("player") or row.get("game")))
         CL.list_picker([{"player": "Dylan Harper", "sport": "NBA", "game": "Spurs @ Celtics"},
-                        {"player": "No Sport"}], key="lp")
+                        {"player": "No Sport"}], key="lp",
+                       open_fn=lambda row: opened.append((row.get("_card"), row.get("player") or row.get("game"))))
     at = AppTest.from_function(app, default_timeout=30)
     at.run()
     box = at.selectbox(key="lp")
