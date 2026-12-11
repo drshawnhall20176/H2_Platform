@@ -6,8 +6,9 @@ filter showed). For each league's player props that haven't started:
 
   1. price first   -- the sharp books' (exchanges, Pinnacle, FanDuel) no-vig chance vs the best retail price;
                       the sharp chance must beat that price's break-even by EDGE_MIN
-  2. model agrees  -- the model's saved read leans the same side, and (same line) its chance is no more than
-                      MODEL_SLACK under the break-even; at another line its projection must sit on that side
+  2. model agrees  -- the model's saved read leans the same side, and (same line) its chance is at or above the
+                      price's break-even (Dec 11, owner: "tighten" -- the old 2-point slack let a pick through with
+                      the model leaning the other way); at another line its projection must sit on that side
   3. news check    -- nobody listed out / doubtful / questionable (college has no injury report: said so)
   4. exposure      -- one play per game, at most PER_LEAGUE per league, biggest edge first
 
@@ -25,7 +26,7 @@ KIND = "capper"
 KEY = "capper_filter:{day}"
 SPORTS = ("NBA", "NHL", "NCAAMB", "NFL")
 EDGE_MIN = 0.02
-MODEL_SLACK = 0.02
+MODEL_SLACK = 0.0            # Dec 11 (owner): no slack -- the model must clear the break-even itself
 PER_LEAGUE = 6
 START_BUFFER_MIN = 20          # leave out games starting within this many minutes
 BAD_STATUS = ("out", "doubt", "question")

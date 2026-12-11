@@ -302,6 +302,8 @@ def _lanes_panel():
                         st.caption(_tg.split(" — ")[0])
                 except Exception:                               # noqa: BLE001
                     pass
+            _CL_today = __import__("card_links")                  # Dec 11 (owner): every listed pick opens its card
+            _CL_today.list_picker(core, key="lane_core_card")
         else:
             st.caption("No core play right now — nothing at a short price clears its break-even by 3 points.")
         st.caption("Short-priced player picks (−101 to −200) whose earned chance clears the price by 3+ points, and "
@@ -317,6 +319,7 @@ def _lanes_panel():
                             f"{float(r['price']):+.0f} at {r.get('book')} · {float(r['ev']):+.0%} edge (first seen)"
                             + (f" · **{_u:g} u**" if _u else (" · 📝 tracking — no stake while the lane is losing"
                                                                if _LA.losing(value_rec) else "")))
+            __import__("card_links").list_picker(vals, key="lane_value_card")
         else:
             st.caption("No price edge on today's board yet.")
         st.caption("A licensed book paying more than the market's fair price. Prices move — check it on Best prices.")

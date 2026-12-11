@@ -133,3 +133,24 @@ def test_a_card_from_best_prices_shows_the_rows_exact_bet():
     assert PC.from_row_note(dict(card, Player="Someone Else"), src) == ""
     assert PC.from_row_note(card, dict(src, at=time.time() - 3600)) == ""
     assert PC.from_row_note(card, None) == ""
+
+
+def test_list_picker_opens_a_listed_pick_once(monkeypatch):
+    """Dec 11 (owner): a pick written as a text line (Today's lanes, a pick'em entry, the slip) opens its card."""
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import streamlit as st
+        import card_links as CL
+        opened = st.session_state.setdefault("opened", [])
+        CL.list_picker([{"player": "Dylan Harper", "sport": "NBA", "game": "Spurs @ Celtics"},
+                        {"player": "No Sport"}], key="lp",
+                       open_fn=lambda row: opened.append((row.get("_card"), row.get("player") or row.get("game"))))
+    at = AppTest.from_function(app, default_timeout=30)
+    at.run()
+    box = at.selectbox(key="lp")
+    assert len(box.options) == 2                                        # his card, then the game's; no-sport row left out
+    box.set_value(0).run()
+    assert at.session_state["opened"] == [("player", "Dylan Harper")]
+    at.run()
+    assert at.session_state["opened"] == [("player", "Dylan Harper")]   # not again on the next rerun
