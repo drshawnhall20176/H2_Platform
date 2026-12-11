@@ -32,7 +32,9 @@ for sk in ("NBA", "NHL", "NCAAMB"):
     names = {v: k for k, v in (sports.get(sk).market_map or {}).items()}
     rows = EV.sharp_vs_retail(live, sk, names, gap=0.0, min_retail=2)
     reads = MV.latest_reads(sk, day)
-    props = {(MV.norm_name(p.get("player") or ""), p.get("market")): p for p in TB.load_all_props(sk, day) or []}
+    props = {(MV.norm_name(p.get("player") or ""), p.get("market")): p
+             for p in ((TB.load_props(sk, day) or {}).get("rows") or [])}
+    print(f"=== {sk}: props rows saved: {len(props)}")
     snaps = {(MV.norm_name(s.get("player")), s.get("market")): s for s in MS.load_snapshots(sk, [day]) or []}
     cands = []
     for r in rows:
@@ -55,7 +57,7 @@ for sk in ("NBA", "NHL", "NCAAMB"):
         st = IC.status(sk, r["player"]) if IC.covered(sk) else "n/a"
         fl, fp = s.get("first_line"), s.get("first_over_price") if r["side"] == "Over" else s.get("first_under_price")
         print(f"C {sk} | {r['player']} {r['side']} {r['line']:g} {r['market']} {int(r['best_price']):+d} {r.get('best_book')}"
-              f" | {r.get('game')} {str(r.get('kickoff'))[11:16]}Z | sharp {float(r['sharp']):.3f} be {be:.3f} edge {e:+.3f}"
+              f" | {r.get('game')} {str(r.get('kickoff'))[11:16]}Z | sharp {float(r['sharp']):.3f} be {CF.break_even(r['best_price']):.3f} edge {e:+.3f}"
               f" | model {'' if mch is None else f'{mch:.3f}'} proj {rd.get('projection')} raw {rd.get('projection_raw')}"
               f" | L5 {'' if v5 is None else f'{v5:.1f}'} L20 {'' if v20 is None else f'{v20:.1f}'}"
               f" | min5 {'' if m5 is None else f'{m5:.1f}'} min20 {'' if m20 is None else f'{m20:.1f}'}"
