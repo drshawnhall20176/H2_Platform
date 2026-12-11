@@ -237,6 +237,11 @@ GUIDES: Dict[str, Tuple[str, str, str]] = {
            "book for the same line; side bets are the long-shot finder's best singles and same-game parlays.",
            "Tap a choice and press its button: bets go to your Bet Log at that book and price. Paste capper picks "
            "from Discord to lock them, and copy the members' poll."),
+    "90": ("Live math for games the platform has no feed for: projected final, fair live lines and the edge on each bet.",
+           "The same in-game model as Live Games: the pre-game spread and total plus the score so far, the rest of the "
+           "game at the pre-game rate. It needs the pre-game line -- note it before tip-off.",
+           "Type the pre-game line, the score, quarter and clock, then the books' live lines; tick a bet to log it "
+           "(tracking, tagged live-calc) and settle it in the Bet Log after the game."),
     "89": ("The CTO's own picks, graded like any bet: tickets, every read, and you over the same stretch.",
            "A CTO pick is a Bet Log ticket or single whose name or notes start with \"CTO\". Tickets count once; "
            "reads count every leg; \"You\" is your other bets since the CTO's first pick.",

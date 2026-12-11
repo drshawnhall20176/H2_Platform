@@ -73,7 +73,13 @@ def next_up(later: List[Dict], pre_for: Callable[[Dict], Optional[Dict]], win_ho
     the rest list the start only, so a 60-game college Saturday doesn't make 60 look-ups)."""
     rows = []
     for i, g in enumerate(later):
-        row = {"Start": g.get("detail") or g.get("kickoff"), "Starts in": starts_in(when(g), now),
+        start = g.get("detail")
+        if not start or "T" in str(start) and ":" in str(start) and str(start)[:4].isdigit():
+            # Dec 11: the international feeds carry no start text, so the raw UTC time ("2026-12-11T16:00:00Z")
+            # showed under Time (ET) -- show it as an Eastern clock time
+            dt = when(g)
+            start = dt.strftime("%-I:%M %p") if dt else (start or g.get("kickoff"))
+        row = {"Start": start, "Starts in": starts_in(when(g), now),
                "Game": f"{g.get('away')} @ {g.get('home')}", "Pre-game favorite": "—", "Projected score": "—"}
         pre = pre_for(g) if i < n else None
         if pre and pre.get("model_margin") is not None and pre.get("model_total") is not None:

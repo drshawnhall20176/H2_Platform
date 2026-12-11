@@ -101,6 +101,43 @@ def _tennis_odds(api_key):
     return LG.tennis_live_odds(api_key)
 
 
+def book_lines(bets, home: str):
+    """(the book's live spread for the home side, the book's live total) read off the live bets table; None when the
+    books have no live line. Spread bets read "<team> -16.5", totals "Over 170.5"."""
+    import re
+    spread = total = None
+    for b in bets or []:
+        txt = str(b.get("bet") or "")
+        m = re.match(r"^(Over|Under) (\d+(?:\.\d+)?)$", txt)
+        if m and total is None:
+            total = float(m.group(2))
+            continue
+        m = re.match(r"^(.*) ([+-]\d+(?:\.\d+)?)$", txt)
+        if m and spread is None and "to win" not in txt:
+            v = float(m.group(2))
+            spread = v if m.group(1) == home else -v
+    return spread, total
+
+
+def fair_tiles(g, r, fh: float, fa: float):
+    """The live card's three headline numbers as kpi tiles: projected final, fair live spread, fair live total."""
+    home, away = g["home"], g["away"]
+    lead, other = (home, away) if fh >= fa else (away, home)
+    hi, lo = max(fh, fa), min(fh, fa)
+    bs, bt = book_lines(r.get("bets"), home)
+    fs = float(r["fair_spread"])
+    fav = home if fs <= 0 else away
+    return [
+        {"icon": "🏁", "value": f"{hi:.0f}–{lo:.0f}", "label": f"PROJECTED FINAL · {lead} over {other}"},
+        # Dec 11: the team in the label, the number in the tile -- a long name broke mid-word in the big type
+        {"icon": "📐", "value": f"{-abs(fs):g}",
+         "label": f"FAIR LIVE SPREAD · {fav}" + ("" if bs is None else
+                                                 f" · book {home if bs <= 0 else away} {-abs(bs):g}")},
+        {"icon": "🔢", "value": f"{float(r['fair_total']):g}",
+         "label": "FAIR LIVE TOTAL" + ("" if bt is None else f" · book {bt:g}")},
+    ]
+
+
 def _bets_table(bets):
     df = pd.DataFrame([{"Signal": b["signal"], "Bet": b["bet"], "Price": b["price"], "Model chance": b["chance"],
                         "Edge per $1": b["edge"]} for b in bets])
@@ -517,9 +554,10 @@ def board():
                 p, start_home if fav == g["home"] else 1 - start_home, "tip-off / kickoff")), unsafe_allow_html=True)
             fh = (rd["total"] + rd["margin"]) / 2
             fa = (rd["total"] - rd["margin"]) / 2
-            st.caption(f"Projected final: {g['away']} {fa:.0f} – {g['home']} {fh:.0f} · fair live spread "
-                       f"{g['home']} {r['fair_spread']:+g} · fair live total {r['fair_total']:g} · "
-                       f"pre-game ({'books' if pre.get('source') == 'books' else 'Game Lab'}): {g['home']} "
+            # Dec 11 (owner: "the fair live projections are non-descript and can be easily missed or overlooked"):
+            # the projected final and the fair live spread / total as tiles, each beside the book's live line
+            C.kpi_row(fair_tiles(g, r, fh, fa))
+            st.caption(f"Pre-game ({'books' if pre.get('source') == 'books' else 'Game Lab'}): {g['home']} "
                        f"{-float(pre['model_margin']):+.1f}, total {float(pre['model_total']):.1f} · "
                        f"{rd['minutes_left']:.1f} min left")
             if r["bets"]:
