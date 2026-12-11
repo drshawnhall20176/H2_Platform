@@ -276,6 +276,8 @@ def render_slip(app: str, n_default: Optional[int] = None, key: str = "pks", rer
         if c2.button("✖", key=f"{key}_rm_{i}", help="Remove"):
             remove(legs().index(x))
             st.rerun(scope=rerun_scope)
+    import card_links as _CLs                                   # Dec 11 (owner): each leg opens its card
+    _CLs.list_picker(slip, key=f"{key}_card")
     _sg = same_game_note(slip)                                  # Dec 5 (owner): legs that win or lose together
     if _sg:
         st.warning(_sg)

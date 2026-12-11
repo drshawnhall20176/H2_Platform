@@ -244,6 +244,13 @@ def card_entries(rows: Iterable[Dict]) -> List[Dict]:
     return out
 
 
+def list_picker(rows: Iterable[Dict], key: str, label: str = "Open a card") -> None:
+    """Dec 11 (owner: "I cannot click the CTO pick and open the player card"): a pick list written as text lines
+    (not a table) gets a chooser under it -- each named player, then each game, opens its card. Rows need "sport"."""
+    entries = [e for e in card_entries(r for r in rows or [] if r) if e.get("sport")]
+    card_picker(entries, key, open_any, lambda e: e["_label"], label=label)
+
+
 CARD_COLS = ("Player", "player", "Fighter", "Game", "game")
 
 

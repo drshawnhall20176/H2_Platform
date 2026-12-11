@@ -50,10 +50,12 @@ _rows = [dict(r, Type="single") for r in CP.ledger_rows(_today)] + \
         [dict(r, Type=f"{r.get('app')} leg") for r in CP.ledger_rows(_today, CP.KIND_PICKEM)]
 if _rows:
     st.markdown("**Today's CTO picks**")
-    st.dataframe(_pd.DataFrame([{"League": r.get("sport"), "Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
-                                 "Price": r.get("price"), "Posted": str(r.get("first_seen") or "")[11:16] + "Z",
-                                 "Result": r.get("result") or "open"} for r in _rows]),
-                 hide_index=True, width="stretch")
+    import card_links as _CLt                                   # Dec 11 (owner): a CTO pick opens its player card
+    _CLt.auto_table(_pd.DataFrame([{"League": r.get("sport"), "sport": r.get("sport"), "Player": r.get("player"),
+                                    "Type": r["Type"], "Pick": r.get("pick"), "Game": r.get("game"),
+                                    "Price": r.get("price"), "Posted": str(r.get("first_seen") or "")[11:16] + "Z",
+                                    "Result": r.get("result") or "open"} for r in _rows]),
+                    key="cto_today", hide_index=True, width="stretch", column_config={"sport": None, "Player": None})
 for _e in CP.entry_results(_yd):
     st.caption(f"Yesterday's {_e['app']} entry: {_e['hits']} of {_e['hits'] + _e['misses']} hit"
                + (f", {_e['pushes']} push" if _e["pushes"] else "") + (f", {_e['open']} open" if _e["open"] else ""))
@@ -162,16 +164,20 @@ for b in sorted(cto, key=lambda x: str(x.get("slate_date") or ""), reverse=True)
     rows.append({"Date": str(b.get("slate_date") or "")[:10], "Pick": BL._ticket(b) or BL.bet_label(b),
                  "Book": b.get("book") or "", "Odds": b.get("entry_odds"), "Stake": b.get("stake"),
                  "Legs hit": f"{lw} of {len(lg)}" if lg else "", "Result": BL._result(b) or "open",
-                 "P&L": BL.bet_pnl(b), "Real money": "yes" if b.get("is_real_bet") not in (False, 0) else "paper"})
-st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
-             column_config={"P&L": st.column_config.NumberColumn(format="$%+.2f"),
-                            "Stake": st.column_config.NumberColumn(format="$%.2f")})
+                 "P&L": BL.bet_pnl(b), "Real money": "yes" if b.get("is_real_bet") not in (False, 0) else "paper",
+                 "Player": None if head else b.get("player"), "Game": b.get("game"), "sport": b.get("sport")})
+import card_links as _CLm                                       # Dec 11 (owner): every pick row opens its card
+_CLm.auto_table(pd.DataFrame(rows), key="cto_money", hide_index=True, width="stretch",
+                column_config={"P&L": st.column_config.NumberColumn(format="$%+.2f"),
+                               "Stake": st.column_config.NumberColumn(format="$%.2f"),
+                               "Player": None, "sport": None})
 
 for b in [x for x in cto if BL.is_parlay_header(x)][:10]:
     lg = CP.legs_of(bets, BL._ticket(b))
     with st.expander(f"{BL._ticket(b)} · {str(b.get('slate_date') or '')[:10]} · {BL._result(b) or 'open'}"):
-        st.dataframe(pd.DataFrame([{"Player": x.get("player"), "Market": x.get("market"), "Side": x.get("side"),
-                                    "Line": x.get("line"), "Result": BL._result(x) or "open"} for x in lg]),
-                     hide_index=True, width="stretch")
+        _CLm.auto_table(pd.DataFrame([{"Player": x.get("player"), "Market": x.get("market"), "Side": x.get("side"),
+                                       "Line": x.get("line"), "Result": BL._result(x) or "open", "Game": x.get("game"),
+                                       "sport": x.get("sport")} for x in lg]),
+                        key=f"cto_legs_{b.get('id')}", hide_index=True, width="stretch", column_config={"sport": None})
         if b.get("notes"):
             st.caption(str(b.get("notes")))
