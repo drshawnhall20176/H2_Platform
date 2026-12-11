@@ -116,14 +116,54 @@ def _games(lg: str, day):
     return LG.games(lg, day)
 
 
+# Dec 11 (owner: "none of the 'beta' sports are represented on the main screen"): All sports' live board also lists
+# international hoops, tennis and soccer -- every game labelled with its league / tour -- so a EuroLeague game in
+# progress no longer reads "every league (0)". Their feeds refresh each minute (lighter than the 25 s US feeds), and a
+# feed that fails just drops out of the board.
+BETA_LIVE = ("INTL", "TENNIS", "SOCCER")
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _beta_games(sport: str, day) -> List[Dict]:
+    """[game with "_label"] for one beta sport today, in the board's shape (away, home, scores, state, detail)."""
+    import live_games as LG
+    out: List[Dict] = []
+    if sport == "INTL":
+        import intl_picks as IP
+        on = set(IP.slate_leagues() or [])
+        for lg in [k for k in LG.INTL if not on or k in on]:
+            try:
+                out += [dict(g, _label=LG.TITLE.get(lg, lg)) for g in LG.games(lg, day) or []]
+            except Exception:                                   # noqa: BLE001
+                pass
+    elif sport == "TENNIS":
+        for m in LG.tennis_matches(day) or []:
+            sets = " ".join(f"{a}-{b}" for a, b in zip(m.get("sets1") or [], m.get("sets2") or []))
+            out.append({"away": m.get("p1"), "home": m.get("p2"), "state": m.get("state"), "kickoff": m.get("kickoff"),
+                        "detail": m.get("detail") or "", "_score": sets or "—", "_vs": True,
+                        "_label": f"{m.get('tour') or ''} {m.get('tournament') or ''}".strip() or "Tennis"})
+    elif sport == "SOCCER":
+        import soccer_data as SD
+        import soccer_live as SL
+        import soccer_picks as SPK
+        for lg in SPK.slate_leagues() or []:
+            try:
+                out += [dict(g, _label=SD.LEAGUES.get(lg, {}).get("title") or lg) for g in SL.games(lg, day) or []]
+            except Exception:                                   # noqa: BLE001
+                pass
+    return out
+
+
 def _row(g: Dict, lg: str) -> Dict:
     def n(x):
         try:
             return f"{float(x):g}"
         except (TypeError, ValueError):
             return "—"
-    return {"Sport": lg, "Game": f"{g.get('away')} @ {g.get('home')}",
-            "Score": f"{n(g.get('away_score'))} – {n(g.get('home_score'))}", "Status": g.get("detail") or ""}
+    return {"Sport": g.get("_label") or lg,
+            "Game": f"{g.get('away')} {'vs' if g.get('_vs') else '@'} {g.get('home')}",
+            "Score": g.get("_score") or f"{n(g.get('away_score'))} – {n(g.get('home_score'))}",
+            "Status": g.get("detail") or ""}
 
 
 def live(leagues: Sequence[str] = None) -> None:
@@ -131,14 +171,15 @@ def live(leagues: Sequence[str] = None) -> None:
     import components as C
     import sports
     leagues = [k for k in (leagues or LIVE_LEAGUES) if sports.get(k) and sports.in_season(k)]
+    beta = [k for k in BETA_LIVE if sports.get(k) and sports.in_season(k)]
     today = datetime.now(ET).date()
 
     @st.fragment(run_every=60)
     def _board():
         now, later, done = [], [], []
-        for lg in leagues:
+        for lg in leagues + beta:
             try:
-                gs = _games(lg, today) or []
+                gs = (_beta_games(lg, today) if lg in BETA_LIVE else _games(lg, today)) or []
             except Exception:                                   # noqa: BLE001
                 gs = []
             for g in gs:
@@ -158,12 +199,13 @@ def live(leagues: Sequence[str] = None) -> None:
             st.caption("Later today: " + " · ".join(
                 f"{sports.get(lg).icon} {lg} {sum(1 for x, _ in later if x == lg)} games"
                 + (f" from {first[lg].astimezone(ET).strftime('%-I:%M %p')}" if lg in first else "")
-                for lg in leagues if any(x == lg for x, _ in later)))
+                for lg in leagues + beta if any(x == lg for x, _ in later)))
         if done:
             with st.expander(f"Final today ({len(done)})"):
                 CL.auto_table(pd.DataFrame([_row(g, lg) for lg, g in done]), key="live_all_done", hide_index=True,
                               width="stretch")
         st.caption("Scores update every minute.")
     _board()
-    league_buttons(leagues, "live_league_btn", "Pick a league for live win chances, projected finals, fair live "
-                                               "lines and live player props:")
+    league_buttons(leagues + beta, "live_league_btn", "Pick a league for live win chances, projected finals, fair "
+                                                      "live lines and live player props (🌍 🎾 ⚽ are beta — tracking "
+                                                      "only):")
