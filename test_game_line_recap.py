@@ -25,7 +25,7 @@ def test_grade_day_groups_money_agree_pick_and_winner():
 def test_recap_waits_for_finals_and_reads_plainly():
     rows = _rows()
     txt = GLR.recap_text("NCAAMB", "2026-11-23", grade=lambda lg, d: GLR.grade_day(lg, d, rows=rows))
-    assert "game lines recap" in txt and "💰 Money picks 1–0" in txt and "Pick column 1–1" in txt
+    assert "game lines recap" in txt and "💰 Money picks 1–0" in txt and "Line pick (model favors) 1–1" in txt
     rows2 = _rows() + [dict(_rows()[1], final=None), dict(_rows()[1], final=None)]
     assert GLR.recap_text("NCAAMB", "2026-11-23", grade=lambda lg, d: GLR.grade_day(lg, d, rows=rows2)) == ""
 
@@ -33,5 +33,5 @@ def test_recap_waits_for_finals_and_reads_plainly():
 def test_window_totals_the_days():
     rows = _rows()
     w = GLR.window("NCAAMB", "2026-11-23", days=3, grade=lambda lg, d: GLR.grade_day(lg, d, rows=rows))
-    assert len(w) == 4 and w[-1]["Date"] == "Last 3 days" and w[-1]["Pick column"].startswith("3–3")
+    assert len(w) == 4 and w[-1]["Date"] == "Last 3 days" and w[-1]["Line pick (model favors)"].startswith("3–3")
 

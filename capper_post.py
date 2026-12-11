@@ -66,10 +66,18 @@ def run_plays(run: Dict) -> List[Dict]:
     return out
 
 
+def book_name(key) -> str:
+    try:
+        from odds_api import ALL_BOOKS
+        return ALL_BOOKS.get(key, key) or "best price"
+    except Exception:                                           # noqa: BLE001
+        return key or "best price"
+
+
 def play_line(p: Dict) -> str:
     when = _time_et(p.get("kickoff"))
     return (f"• **{p.get('player')} {p.get('side')} {float(p.get('line')):g} {p.get('market')}** "
-            f"{_price(p.get('price'))} ({p.get('book') or 'best price'}) · edge {float(p.get('edge') or 0):+.1%}"
+            f"{_price(p.get('price'))} ({book_name(p.get('book'))}) · edge {float(p.get('edge') or 0):+.1%}"
             + (f" · {p.get('game')}" if p.get("game") else "") + (f" · {when}" if when else ""))
 
 

@@ -57,3 +57,31 @@ def test_no_football_review_is_expected_the_day_after_no_football():
                      in_season=lambda sp: sp in ("NBA", "NFL", "NCAAF"), has_games=lambda sp, d: True,
                      fit_dates=lambda: [], file_mtime=lambda p: None, pickem_app="pick6")
     assert {r["name"]: r["status"] for r in rows}["NFL morning review"] == "stale"
+
+
+def test_an_overnight_scan_is_not_late_before_the_first_morning_scan():
+    """Dec 11: GitHub ran the 10:41 PM scan at 1:09 AM, so at 5:38 AM 'today' had a 4-hour-old scan and every
+    long-shot row went yellow. Before the first morning scan that is normal; after it, 4 hours old is still late."""
+    def rows_at(now):
+        at = datetime(2026, 12, 11, 6, 9, tzinfo=timezone.utc).isoformat()          # 1:09 AM ET
+        store = {f"longshots:{sp}:2026-12-11": {"at": at, "games": 3} for sp in ("NBA", "NFL", "NCAAF")}
+        return {r["name"]: r for r in SH.checks(
+            now=now, get=lambda k, d=None: store.get(k, d), review=lambda sp, d: True, rss=lambda: 500.0,
+            in_season=lambda sp: sp == "NBA", has_games=lambda sp, d: True, fit_dates=lambda: [],
+            file_mtime=lambda p: None, pickem_app="pick6")}
+    early = rows_at(datetime(2026, 12, 11, 10, 38, tzinfo=timezone.utc))            # 5:38 AM ET
+    assert early["NBA long-shot scan"]["status"] == "ok" and "next scan after 9 AM" in early["NBA long-shot scan"]["note"]
+    late = rows_at(datetime(2026, 12, 11, 15, 0, tzinfo=timezone.utc))              # 10 AM ET
+    assert late["NBA long-shot scan"]["status"] == "stale"
+
+
+def test_yesterdays_rule_refit_is_current_before_the_morning_jobs():
+    """Dec 11: the rule scoreboard refits ~6:40 AM ET, so at 5:38 AM yesterday's refit read yellow with nothing late."""
+    def row_at(now):
+        store = {"rules:scoreboard": {"day": "2026-12-10"}, "shutoff:status": {"day": "2026-12-11"}}
+        return {r["name"]: r for r in SH.checks(
+            now=now, get=lambda k, d=None: store.get(k, d), review=lambda sp, d: True, rss=lambda: 500.0,
+            in_season=lambda sp: False, has_games=lambda sp, d: True, fit_dates=lambda: [],
+            file_mtime=lambda p: None, pickem_app="pick6")}["Rule scoreboard"]
+    assert row_at(datetime(2026, 12, 11, 10, 38, tzinfo=timezone.utc))["status"] == "ok"      # 5:38 AM ET
+    assert row_at(datetime(2026, 12, 11, 15, 0, tzinfo=timezone.utc))["status"] == "stale"   # 10 AM ET

@@ -399,7 +399,7 @@ def test_game_card_extras_render_and_offer_owner_log_boxes(monkeypatch):
     assert not at.exception
     assert any("Scoring — our model" in m.value for m in at.markdown) and any("Offense" in m.value for m in at.markdown)
     labels = [c.label for c in at.checkbox]
-    assert any(l.startswith("📏 Line pick") for l in labels) and any(l.startswith("Likely winner") for l in labels)
+    assert any(l.startswith("📏 Line pick") for l in labels) and any(l.startswith("Winner pick") for l in labels)
 
 
 def test_line_moves_biggest_first_with_direction():

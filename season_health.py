@@ -160,6 +160,11 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
                                 f"{'AM' if FIRST_SCAN_HOUR < 12 else 'PM'})"))
                 continue
             r = _fresh(f"{sp} long-shot scan", rec.get("at"), now, timedelta(hours=4), "scanned")
+            if r["status"] == "stale" and et.hour < FIRST_SCAN_HOUR:
+                # Dec 11: GitHub started the 10:41 PM scan at 1:09 AM, so "today" had a scan by 5 AM -- 4 hours old
+                # with nothing due until morning. Before the first scan an old overnight scan is normal, not late.
+                r["status"] = "ok"
+                r["note"] += f" · next scan after {FIRST_SCAN_HOUR % 12 or 12} {'AM' if FIRST_SCAN_HOUR < 12 else 'PM'}"
             if rec and not rec.get("games"):
                 r["note"] += " · no games left to scan"
             out.append(r)
@@ -197,8 +202,14 @@ def checks(now: Optional[datetime] = None, get: Optional[Callable] = None, revie
         try:
             rec = get(key, None) or {}
             ok = str(rec.get("day") or "") == day
-            out.append(_row(name, "ok" if ok else ("stale" if rec else "missing"), _parse(rec.get("at")),
-                            "refit this morning" if ok else f"last refit for {rec.get('day') or 'never'}"))
+            # Dec 11: the rule scoreboard refits ~6:40 AM ET; before the morning's jobs are due, yesterday's refit is
+            # the current one, not a late one (it read yellow at 5:38 AM with nothing late)
+            early = (not ok and et.hour < FIRST_SCAN_HOUR
+                     and str(rec.get("day") or "") == (et - timedelta(days=1)).strftime("%Y-%m-%d"))
+            out.append(_row(name, "ok" if (ok or early) else ("stale" if rec else "missing"), _parse(rec.get("at")),
+                            "refit this morning" if ok else
+                            f"yesterday's refit; today's runs this morning" if early else
+                            f"last refit for {rec.get('day') or 'never'}"))
         except Exception:                                               # noqa: BLE001
             continue
 

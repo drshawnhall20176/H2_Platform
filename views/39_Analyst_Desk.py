@@ -653,8 +653,8 @@ with tab_proof:
             if _gl:
                 _cl.auto_table(pd.DataFrame(_gl), width="stretch", hide_index=True)
                 st.caption("1 unit per pick at the price on the board. 💰 Money picks are the tested tag; ✅ Model & "
-                           "market agree is the candidate rule being tracked; the Pick and Likely-winner columns are "
-                           "information, shown so the whole board is accountable.")
+                           "market agree is the candidate rule being tracked; the Line pick and Winner pick (the Games "
+                           "board's columns) are information, shown so the whole board is accountable.")
             else:
                 st.caption("No graded game lines in the last 7 days.")
             st.markdown("#### 🎯 Player-prop calls")
