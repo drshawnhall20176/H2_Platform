@@ -147,6 +147,23 @@ st.caption("Pick'em legs carry no price of their own: each is scored at the pric
            "entry break even (Pick6 5× → 58.5% a leg → −141; PrizePicks and Underdog 6× → 55.0% → −122). A player who doesn't play is a void. The rules behind "
            "each lane are on Today; nothing here is ever removed or re-priced.")
 
+try:                                                            # Dec 12 (owner): a league off the record, tracked
+    import tracking_gate as _TG
+    for _sp in _TG.PAUSED:
+        _ts = _TG.status(_sp)
+        if not _ts:
+            continue
+        _tr = _ts["record"]
+        st.markdown(f"#### 📝 {_sp} — tracking only, off the record since {_ts['since']}")
+        st.caption(f"Why: {_ts['why']}. Its picks are still captured when shown and graded every night, but they "
+                   f"don't count above or go to the Discord picks. It comes {_ts['bar']}."
+                   + (" ✅ It has met the bar and is back on the record." if _ts["back"] else ""))
+        st.markdown(f"**{_tr['w']}–{_tr['l']}**" + (f"–{_tr['p']}" if _tr["p"] else "")
+                    + f" · {_tr['units']:+.2f} u" + (f" · {_tr['roi']:+.1%} ROI" if _tr.get("roi") is not None else "")
+                    + f" · {_tr['open']} open")
+except Exception:                                               # noqa: BLE001 -- the record page never breaks on this
+    pass
+
 st.divider()
 st.markdown("### Before the baseline (archived)")
 arc = OF.archive()
