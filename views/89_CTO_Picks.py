@@ -163,7 +163,8 @@ for b in sorted(cto, key=lambda x: str(x.get("slate_date") or ""), reverse=True)
     head = BL.is_parlay_header(b)
     lg = CP.legs_of(bets, BL._ticket(b)) if head else []
     lw = sum(BL._result(x) == "win" for x in lg)
-    rows.append({"Date": str(b.get("slate_date") or "")[:10], "Pick": BL._ticket(b) or BL.bet_label(b),
+    rows.append({"League": b.get("sport") or "",                # Dec 12: each bet's own league, not the sidebar's
+                 "Date": str(b.get("slate_date") or "")[:10], "Pick": BL._ticket(b) or BL.bet_label(b),
                  "Book": b.get("book") or "", "Odds": b.get("entry_odds"), "Stake": b.get("stake"),
                  "Legs hit": f"{lw} of {len(lg)}" if lg else "", "Result": BL._result(b) or "open",
                  "P&L": BL.bet_pnl(b), "Real money": "yes" if b.get("is_real_bet") not in (False, 0) else "paper",
@@ -178,7 +179,8 @@ _CLm.auto_table(pd.DataFrame(rows), key="cto_money", hide_index=True, width="str
 for b in [x for x in cto if BL.is_parlay_header(x)][:10]:
     lg = CP.legs_of(bets, BL._ticket(b))
     with st.expander(f"{BL._ticket(b)} · {str(b.get('slate_date') or '')[:10]} · {BL._result(b) or 'open'}"):
-        _CLm.auto_table(pd.DataFrame([{"Player": x.get("player"), "Market": x.get("market"), "Side": x.get("side"),
+        _CLm.auto_table(pd.DataFrame([{"League": x.get("sport") or "", "Player": x.get("player"),
+                                       "Market": x.get("market"), "Side": x.get("side"),
                                        "Line": x.get("line"), "Result": BL._result(x) or "open", "Game": x.get("game"),
                                        "sport": x.get("sport")} for x in lg]),
                         key=f"cto_legs_{b.get('id')}", hide_index=True, width="stretch", column_config={"sport": None})
