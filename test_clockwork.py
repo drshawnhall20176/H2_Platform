@@ -51,3 +51,12 @@ def test_schedules_are_read_from_main_and_fall_back_to_the_checkout():
 def test_clockwork_starts_the_pickem_warmup():
     import clockwork as C
     assert "warm-pickem" in C.WORKFLOWS and C.crons_of("warm-pickem")
+
+
+def test_capper_dispatch_posts_to_discord():
+    """Dec 12: clockwork started both of Dec 11's Capper runs and neither posted -- its dispatch must turn the post on,
+    and the workflow's Post step must accept that input."""
+    import os
+    assert CW.INPUTS["capper-filter"] == {"post": "true"}
+    wf = open(os.path.join(CW.WF_DIR, "capper-filter.yml")).read()
+    assert "inputs.post" in wf and "post:" in wf
