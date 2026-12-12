@@ -55,7 +55,10 @@ WORKFLOWS = ("warm-slates", "settle-results", "capture-closing-lines", "capture-
 # Nov 29 (audit: Pick'em's first open took 99-124 s when its 10-minute lines had lapsed between 20-minute dispatches):
 # each warm-pickem run stays up 16 minutes and reopens the board every 8, so the lines never lapse.
 INPUTS = {"morning-brief": {"kind": "auto"}, "community-post": {"kind": "auto"}, "warm-pickem": {"loop": "16"},
-          "live-capture": {"loop": "28"}}
+          "live-capture": {"loop": "28"},
+          # Dec 12: a Capper run clockwork starts for a skipped schedule posts to Discord like the scheduled one would
+          # (Dec 11's 4:08 and 6:23 runs were clockwork's, and neither posted -- the step needs post on a dispatch)
+          "capper-filter": {"post": "true"}}
 WORKFLOWS = WORKFLOWS + tuple(k for k in INPUTS if k not in WORKFLOWS)
 DELAY = 8           # minutes after a due time before stepping in
 GRACE = 40          # minutes after a due time when it's let go
