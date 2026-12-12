@@ -290,10 +290,14 @@ def _lanes_panel():
         if core:
             for r in core:
                 import staking as _SKt
-                _u = _LA.stake_for("core", core_rec, _SKt.units(r.get('earned') or r.get('chance'), r['price']))
+                _u = _LA.stake_for("core", core_rec, _SKt.units(r.get('earned') or r.get('chance'), r['price']),
+                                   r.get("sport"))
+                import tracking_gate as _TGc
                 st.markdown(f"- **{r.get('pick')}** {float(r['price']):+.0f} · earned "
                             f"{float(r.get('earned') or r.get('chance')):.0%} vs {_LA.needed(r['price']):.0%} needed"
-                            + (f" · **{_u:g} u**" if _u else (" · 📝 tracking — no stake while the lane is losing"
+                            + (f" · **{_u:g} u**" if _u else (f" · {_TGc.note(r.get('sport'))}"
+                                                               if _TGc.is_tracking(r.get("sport")) else
+                                                               " · 📝 tracking — no stake while the lane is losing"
                                                                if _LA.losing(core_rec) else "")))
                 try:
                     import bet_timing as _BTt
@@ -314,10 +318,13 @@ def _lanes_panel():
         if vals:
             for r in vals:
                 import staking as _SKv
-                _u = _LA.stake_for("value", value_rec, _SKv.units(r.get('fair'), r['price']))
+                _u = _LA.stake_for("value", value_rec, _SKv.units(r.get('fair'), r['price']), r.get("sport"))
+                import tracking_gate as _TGv
                 st.markdown(f"- **{r.get('player')} {r.get('side')} {r.get('line')} {r.get('market')}** "
                             f"{float(r['price']):+.0f} at {r.get('book')} · {float(r['ev']):+.0%} edge (first seen)"
-                            + (f" · **{_u:g} u**" if _u else (" · 📝 tracking — no stake while the lane is losing"
+                            + (f" · **{_u:g} u**" if _u else (f" · {_TGv.note(r.get('sport'))}"
+                                                               if _TGv.is_tracking(r.get("sport")) else
+                                                               " · 📝 tracking — no stake while the lane is losing"
                                                                if _LA.losing(value_rec) else "")))
             __import__("card_links").list_picker(vals, key="lane_value_card")
         else:
