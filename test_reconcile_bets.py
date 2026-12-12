@@ -47,3 +47,21 @@ def test_open_intl_slip_bets_settle_from_every_international_archive():
     got = R.settle_open(today=date(2026, 11, 19), bets=bets, load=lambda lg: finals.get(lg, []),
                         update=lambda i, result: wrote.__setitem__(i, result))
     assert wrote == {767: "win", 765: "loss"} and len(got) == 2
+
+
+def test_a_loose_name_that_matches_several_games_settles_on_the_full_match():
+    """Dec 12: Tennessee State @ Western Illinois sat open -- the loose match also hit two other "State" / "Illinois"
+    games the same night, so it refused to pick. The game both names fully match is the one."""
+    import reconcile_bets as RB
+    finals = [{"date": "2026-12-10", "away_team": "Southeast Missouri State Redhawks", "home_team": "Southern Illinois Salukis",
+               "away_points": 55.0, "home_points": 77.0},
+              {"date": "2026-12-11", "away_team": "Long Beach State Beach", "home_team": "Illinois State Redbirds",
+               "away_points": 54.0, "home_points": 78.0},
+              {"date": "2026-12-12", "away_team": "Tennessee State Tigers", "home_team": "Western Illinois Leathernecks",
+               "away_points": 70.0, "home_points": 56.0}]
+    spread = {"game": "Tennessee State @ Western Illinois", "slate_date": "2026-12-11", "market": "Spread",
+              "side": "Tennessee State", "line": -11.5}
+    g = RB.find_final(spread, finals)
+    assert g is finals[2]
+    assert RB.grade(spread, g) == "win"                                         # won by 14
+    assert RB.grade(dict(spread, market="Total", side="Over", line=145.5), g) == "loss"   # 126 total
