@@ -151,11 +151,16 @@ def losing(rec: Dict) -> bool:
     return status(rec).startswith("⛔")
 
 
-def stake_for(lane: str, rec: Dict, units) -> Optional[float]:
+def stake_for(lane: str, rec: Dict, units, sport: Optional[str] = None) -> Optional[float]:
     """Dec 2 (scrub: a ⛔ losing Value lane handed out 1 u under a "½ unit" header): no stake while the lane's record
-    is losing (its picks show as tracking), and never more than the lane's own unit."""
+    is losing (its picks show as tracking), and never more than the lane's own unit. Dec 12: none for a league that is
+    off the Official record (tracking_gate)."""
     if losing(rec) or not units:
         return None
+    if sport:
+        import tracking_gate as TG
+        if TG.is_tracking(sport):
+            return None
     return round(min(float(units), LANE_UNITS.get(lane, 1.0)), 2)
 
 

@@ -98,7 +98,10 @@ def capture(day: str, core: Sequence[Dict] = (), value: Sequence[Dict] = (), pic
     for r in rows:
         if r.get("sport") in SPORTS and eligible(day, r, now):
             by.setdefault(r["sport"], []).append(r)
-    return sum(add(KIND, sp, day, rs, now) for sp, rs in by.items())
+    import tracking_gate as TG                                  # Dec 12 (owner): a paused league is tracked, not counted
+    return sum(add(TG.TRACK_KIND if TG.is_tracking(sp) else KIND, sp, day,
+                   [dict(r, kind=TG.TRACK_KIND) for r in rs] if TG.is_tracking(sp) else rs, now)
+               for sp, rs in by.items())
 
 
 def capture_today(day: str, rows: Sequence[Dict], today_ev: Sequence[Dict], core_rec: Dict, value_rec: Dict,
