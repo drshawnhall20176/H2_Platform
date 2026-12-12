@@ -128,6 +128,12 @@ def run(day: Optional[str] = None, now: Optional[datetime] = None, label: Option
         res = screen(rows, MV.latest_reads(sk, day), MV.norm_name, lambda p, _s=sk: IC.status(_s, p),
                      has_report=IC.covered(sk))
         res["stats"] = dict({"props": len(live)}, **res["stats"])
+        import tracking_gate as TG                              # Dec 12 (owner): a league off the Official record
+        if TG.is_tracking(sk) and res.get("picks"):            # posts no plays -- they show as passes
+            res["passes"] = [dict(p, why="tracking only — off the record until it earns its way back")
+                             for p in res["picks"]] + res["passes"]
+            res["picks"] = []
+            res["stats"]["plays"] = 0
         res["passes"] = res["passes"][:5]
         out["leagues"][sk] = res
     if save:
