@@ -103,6 +103,11 @@ def find_final(bet: Dict, finals: List[Dict]) -> Optional[Dict]:
         sw = I.find_team([g["home_team"]], away, True) and I.find_team([g["away_team"]], home, True)
         if hm or sw:
             hits.append(g)
+    if len(hits) > 1:                                           # Dec 12: "Tennessee State @ Western Illinois" also
+        strict = [g for g in hits                               # loosely matched SE Missouri St @ Southern Illinois and
+                  if (I.find_team([g["home_team"]], home) and I.find_team([g["away_team"]], away))   # Long Beach St @
+                  or (I.find_team([g["home_team"]], away) and I.find_team([g["away_team"]], home))]  # Illinois St --
+        hits = strict                                           # the game both names fully match wins, if just one
     return hits[0] if len(hits) == 1 else None
 
 
